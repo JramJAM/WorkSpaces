@@ -1,0 +1,18 @@
+# Build JAM Workspace
+
+Use Windows 11 x64, the .NET 10 x64 SDK with Windows Desktop support, and PowerShell 7. The tested SDK is 10.0.405. The application uses WPF and Windows APIs. There are no third-party application libraries. The SDK may need access to NuGet for the single-file publishing tools on first use.
+
+Run these commands from the project root in PowerShell.
+
+```powershell
+dotnet build src/Workspace.csproj -c Release
+dotnet run --project tests/WorkspaceTests.csproj -c Release
+./scripts/build.ps1
+& './dist/windows/JAM Workspace.exe'
+```
+
+The test program requires an interactive Windows desktop. It launches a disposable copy of itself, limits native placement to that process and uses synthetic data for all interface tests. To save window captures, supply an existing empty directory outside the repository after `--` on the test command. Review the PNGs and metadata before use. The capture harness uses the system solid background in place of the compositor backdrop.
+
+The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and both relative image links, and preserve user files when updating the project distribution.
+
+For a portable ZIP, build into a fresh folder named JAM Workspace and use PowerShell's `Compress-Archive -LiteralPath` on that folder with a new destination ZIP. Keep the executable and lowercase `app` together. Extract the whole ZIP in a new location to verify it. The runtime is installed separately. Never include a profile, local settings or build intermediates.

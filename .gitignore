@@ -1,0 +1,14 @@
+/build/
+/dist/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.log
+*.tmp
+*.bak
+*.dmp
+workspaces*.json
+Thumbs.db
+Desktop.ini

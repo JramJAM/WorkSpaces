@@ -1,0 +1,55 @@
+# JAM Workspace
+
+## Overview
+
+JAM Workspace saves the way you arrange windows across your displays. Give each layout a name and select **Restore** whenever you want to use it again. Other apps stay open.
+
+![Two saved workspaces with display previews and Restore buttons](docs/screenshots/workspaces.png)
+
+## System Requirements
+
+- Windows 11 on an x64 PC
+- Microsoft .NET 10 Desktop Runtime for Windows x64
+
+## Installation
+
+1. Use the complete Windows build. If you have the source code, follow the build instructions in the source file `docs/development.md` to create it.
+2. Keep **JAM Workspace.exe** and the **app** folder together in a folder of your choice.
+3. Double-click **JAM Workspace.exe**. If Windows asks for a runtime, install the x64 Desktop Runtime listed above and try again.
+
+## Getting Started
+
+1. Open the apps you want. Move and resize their windows, or maximize them. Leave them visible.
+2. Choose **New workspace** and enter a name.
+3. Check the windows you want to include. Use the display, size and small diagram to tell windows apart. If you move a window while choosing, select **Refresh**.
+4. Select **Save**. You can keep up to 250 workspaces with up to 64 windows each.
+
+## How to Use
+
+### Restore a layout
+
+Select **Restore** beside the workspace name. JAM Workspace looks for matching windows, including minimized ones. It can open many local programs and packaged Windows apps. It waits for new windows to appear and reports the result for each one. Use **Cancel** or Esc to stop further work. Any apps already opened or moved stay where they are.
+
+The layout covers window positions, sizes and maximized state. Your apps decide which documents, tabs or accounts to open. If several windows belong to the same app, JAM Workspace uses their original identities while available. It skips uncertain matches. When one saved window and one available window belong to the same app, it uses that window, even if the contents changed.
+
+### Change or delete a workspace
+
+- To rename a workspace, select **Edit**, change the name and select **Save**.
+- To update positions, arrange the windows, select **Edit**, then **Refresh**. Check the previews before saving. Uncheck a window to remove it. An entry marked **Saved position only** keeps its previous position until you replace or remove it.
+- To remove the layout, select **Edit**, then **Delete** and confirm. This leaves the apps open.
+
+![Editing a sample layout with windows on two displays](docs/screenshots/editor.png)
+
+### Keep your layouts private
+
+JAM Workspace works offline. It keeps your names, app paths or package IDs, window and process identifiers, display details and positions in your Windows profile. It never uploads layouts or sends telemetry. It does not record window titles, contents, screenshots or command lines.
+
+To find the files, paste `%LOCALAPPDATA%\JAM Workspace` into File Explorer. The current file is `workspaces.json`. The previous save may remain in `workspaces.json.bak`. Both are readable by your account. Keep them private and use only your own trusted files because they identify programs to launch.
+
+## Troubleshooting
+
+- **A window is missing from the list.** Unminimize it on this desktop, then select **Refresh**. Some dialogs, system windows and protected apps are unavailable.
+- **An app did not open.** Check the system tray or start it yourself. Apps that need special launch options may require this step. If an app has moved, remove its old entry and select its current window.
+- **Several windows look alike.** Arrange the intended windows, select **Edit** and **Refresh**, then replace any unmatched entries with the current windows. Reopening several closed windows of the same app may require manual setup.
+- **A window has moved or changed size.** A missing display falls back to the main display. Positions adapt to the usable display area. Apps can impose size limits or override placement. Reconnect the display and restore again before updating the saved layout.
+- **The file cannot be read.** Close the app. Move the damaged file to a safe location. If a backup exists, copy it to `workspaces.json` and reopen the app. Without a replacement file, the app starts empty.
