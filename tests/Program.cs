@@ -220,6 +220,9 @@ static class Program
         await Capture("empty");
         Invoke("+  New workspace");
         await Until(() => All<CheckBox>(ui).Count() == 5);
+        Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "new workspace has no empty notice");
+        Invoke("Save");
+        Check(ui.Notice.IsVisible && ui.Notice.Text.Length > 0, "validation still visible");
         All<TextBox>(ui).Single().Text = "Planning";
         foreach (var choice in All<CheckBox>(ui).Where(c => new[] { D.Name, E.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
             choice.IsChecked = true;
@@ -239,6 +242,7 @@ static class Program
         await Until(() => All<CheckBox>(ui).Count() == 5);
         Check(All<CheckBox>(ui).Any(c => c.IsChecked == true && AutomationProperties.GetName(c).Contains("Minimized")),
               "edit picker checks minimized window");
+        Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "edit workspace has no empty notice");
         await Capture("editor");
         desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
         All<TextBox>(ui).Single().Text = "Studio";

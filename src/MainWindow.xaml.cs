@@ -101,6 +101,7 @@ public partial class MainWindow : Window
     void Tell(string message)
     {
         Notice.Text = message;
+        Notice.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (UIElementAutomationPeer.FromElement(Notice) is { } peer)
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }

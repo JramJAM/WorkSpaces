@@ -105,7 +105,7 @@ public partial class MainWindow
                 UpdateCount();
                 Tell(choices.Count == 0 ? "Open an app, then select Refresh." :
                     matches.Count < selected.Length ? "Some windows couldn't be matched. Uncheck saved positions to replace them." :
-                    "Visible and minimized windows are included. Titles and contents stay private.");
+                    "");
             }
             catch (Exception) { Tell("Couldn't list windows. Try Refresh again."); }
             finally
