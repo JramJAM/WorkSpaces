@@ -13,9 +13,12 @@ JAM WorkSpaces saves the way you arrange windows across your displays. Give each
 
 ## Installation
 
-1. Use the complete Windows build. If you have the source code, follow the build instructions in the source file `docs/development.md` to create it.
-2. Keep **JAM WorkSpaces.exe** and the **app** folder together in a folder of your choice.
-3. Double-click **JAM WorkSpaces.exe**. If you had a shortcut to the previous executable, update it to point to this file. If Windows asks for a runtime, install the x64 Desktop Runtime listed above and try again.
+1. Open the [latest JAM WorkSpaces release](https://github.com/JramJAM/WorkSpaces/releases/latest). Under **Assets**, download the **JAM WorkSpaces** ZIP for Windows. Skip the source code archives.
+2. In File Explorer, right-click the ZIP and choose **Extract All**. Choose a new folder and finish extracting the entire ZIP.
+3. Open the extracted **JAM WorkSpaces** folder. Keep **JAM WorkSpaces.exe** and the **app** folder together. You can read this guide offline in `app/README.md`.
+4. Double-click **JAM WorkSpaces.exe**. If Windows asks for a runtime, install the x64 Desktop Runtime listed above and try again.
+
+If you used an earlier build, close it first. Leave your saved layouts in your Windows profile and update any shortcuts to point to the new executable.
 
 ## Getting Started
 
