@@ -27,7 +27,7 @@ static class Program
         internal override Live[] Scan() => Delay-- > 0 ? [] : Open;
         internal override Display[] Displays() => [MainScreen, Left];
         internal override bool Launch(AppId app) { Launches++; return app == A.App; }
-        internal override Task<bool> Place(Live window, Box box, bool maximize, CancellationToken token)
+        internal override Task<bool> Place(Live window, Box box, bool maximize, bool minimize, CancellationToken token)
         {
             Moves++;
             return Task.FromResult(window != E);
@@ -87,11 +87,32 @@ static class Program
         catch (OperationCanceledException) { Check(true, "cancellation"); }
     }
 
+    [System.Runtime.InteropServices.DllImport("user32")]
+    static extern bool ShowWindowAsync(nint window, int command);
+
+    // Restrict restore discovery to the test executable identified by our own child.
+    sealed class ChildDesktop(string signal) : Desktop
+    {
+        internal Process? Child;
+        internal override Live[] Scan()
+        {
+            if (Child == null && File.Exists(signal) && int.TryParse(File.ReadAllText(signal), out int pid))
+            {
+                Child = Process.GetProcessById(pid);
+                if (Child.MainModule?.FileName != Environment.ProcessPath)
+                    throw new Exception("Unexpected child executable");
+            }
+            return Child == null ? [] : Native.Scan(Child.Id);
+        }
+        internal override bool Launch(AppId app) => app.Exe == Environment.ProcessPath && Native.Launch(app);
+    }
+
     static async Task RealWindow(string root)
     {
         // Launch only this test executable. The child identifies itself using an isolated file.
         string signal = Path.Combine(root, "child");
         Environment.SetEnvironmentVariable("JAM_DISPOSABLE", signal);
+        var desktop = new ChildDesktop(signal);
         Process? child = null;
         try
         {
@@ -109,10 +130,47 @@ static class Program
             Check(await Native.PlaceAsync(w, target, false, default), "native position and size");
             Check(await Native.PlaceAsync(w, area, true, default), "native maximize");
             Check(await Native.PlaceAsync(w, target, false, default), "native normal restore");
+            Live Current() => Native.Scan(child.Id).Single();
+            ShowWindowAsync((nint)w.Handle, 6);
+            await Until(() => Current().Minimized);
+            var small = Current();
+            Check(!small.Maximized && small.Bounds != area && Current() == small, "capture without unminimizing");
+            var moved = small.Bounds with { X = area.X + 95, Y = area.Y + 90 };
+            Check(await Native.PlaceAsync(small, moved, false, default, true) &&
+                Current().Bounds == moved, "change restore bounds while minimized");
+            Check(await Native.PlaceAsync(small, area, true, default), "visible layout overrides minimized");
+            ShowWindowAsync((nint)w.Handle, 6);
+            await Until(() => Current().Minimized);
+            Check(Current().Maximized && Current().Bounds != area, "capture prior maximize");
+            Check(await Native.PlaceAsync(w, target, false, default), "restore normal from minimized maximize");
+            Check(await Native.PlaceAsync(w, moved, true, default, true), "minimize to reopen maximized");
+            ShowWindowAsync((nint)w.Handle, 9);
+            await Until(() => !Current().Minimized);
+            Check(Current().Maximized, "Windows restores prior maximize");
+            Check(await Native.PlaceAsync(w, moved, false, default, true), "override maximize with minimized normal");
+            ShowWindowAsync((nint)w.Handle, 9);
+            await Until(() => !Current().Minimized);
+            Check(!Current().Maximized, "Windows restores normal");
+
+            var layout = new Layout("Sample", [small with { Bounds = moved }]);
+            var run = new Restore(desktop, 30, 150);
+            Check((await run.Run(layout, new Progress<string>(), default)).Single().Placed &&
+                  Current().Minimized && Current().Bounds == moved, "minimize reused window");
+            child.CloseMainWindow();
+            Check(child.WaitForExit(4000), "close before relaunch");
+            child.Dispose();
+            child = null;
+            desktop.Child = null;
+            File.Delete(signal);
+            var result = await run.Run(layout, new Progress<string>(), default);
+            child = desktop.Child;
+            Check(result.Single().Placed && child != null && child.Id != w.Pid &&
+                  Current().Minimized && Current().Bounds == moved, "relaunch and apply minimized layout");
         }
         finally
         {
             Environment.SetEnvironmentVariable("JAM_DISPOSABLE", null);
+            child ??= desktop.Child;
             if (child != null && !child.HasExited && child.MainModule?.FileName == Environment.ProcessPath)
             {
                 child.CloseMainWindow();
@@ -138,7 +196,8 @@ static class Program
     static async Task Screens(Application app, string folder, string? shots)
     {
         var store = new Store(folder);
-        var desktop = new Fake();
+        var minimized = B with { Minimized = true };
+        var desktop = new Fake { Open = [A, minimized, C, D, E] };
         var ui = new MainWindow(store, desktop) { ShowActivated = false };
         // Mica is composed outside WPF. Use its system opaque fallback for offline captures.
         ui.SetResourceReference(Control.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
@@ -167,16 +226,21 @@ static class Program
         Invoke("Save");
         Invoke("+  New workspace");
         await Until(() => All<CheckBox>(ui).Count() == 5);
+        Check(All<CheckBox>(ui).Any(c => AutomationProperties.GetName(c).Contains("Minimized")), "new picker includes minimized");
         All<TextBox>(ui).Single().Text = "Art studio";
         foreach (var choice in All<CheckBox>(ui).Where(c => new[] { A.Name, B.Name, C.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
             choice.IsChecked = true;
         Invoke("Save");
         Check(store.Load().First().Windows.Length == 3, "picker and multiple saves");
         await Capture("workspaces");
-        desktop.Open = [A with { Bounds = B.Bounds }, B, C, D, E];
+        Check(store.Load().First().Windows.Contains(minimized), "minimized state persisted");
+        desktop.Open = [A with { Bounds = B.Bounds }, minimized, C, D, E];
         Invoke("Edit Art studio");
         await Until(() => All<CheckBox>(ui).Count() == 5);
+        Check(All<CheckBox>(ui).Any(c => c.IsChecked == true && AutomationProperties.GetName(c).Contains("Minimized")),
+              "edit picker checks minimized window");
         await Capture("editor");
+        desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
         All<TextBox>(ui).Single().Text = "Studio";
         Invoke("Save");
         Check(store.Load().First().Name == "Studio" && store.Load().First().Windows.Contains(A), "rename keeps saved geometry");
@@ -186,6 +250,8 @@ static class Program
         await Until(() => All<Button>(ui).Any(b => b.IsEnabled && AutomationProperties.GetName(b) == "Save"));
         Invoke("Save");
         Check(store.Load().First().Windows.Single(w => w.Name == A.Name).Bounds == B.Bounds, "refresh updates geometry");
+        Check(store.Load().First().Windows.Single(w => w.Name == A.Name).Minimized &&
+              !store.Load().First().Windows.Single(w => w.Name == B.Name).Minimized, "refresh both state changes");
         Invoke("Restore Studio");
         await Until(() => All<TextBlock>(ui).Any(t => t.Text == "Workspace restored"));
         Check(true, "restore through the interface with simulated apps");

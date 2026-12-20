@@ -41,8 +41,11 @@ internal static partial class Native
 
             bool minimized = IsIconic(hwnd);
             bool maximized = IsZoomed(hwnd);
-            // Minimized windows remain matchable, but have no visible bounds to capture.
-            var bounds = minimized || maximized ? screen.Work : Frame(hwnd, rect).Bounds;
+            var bounds = maximized ? screen.Work : Frame(hwnd, rect).Bounds;
+            if (minimized)
+            {
+                if (!ReadMinimized(hwnd, out bounds, out maximized)) return true;
+            }
             if (!bounds.Valid || bounds.W < 48 || bounds.H < 32) return true;
             if (Identity(pid, out long started) is not { } app) return true;
             string name = app.Exe.Length > 0 ? Path.GetFileNameWithoutExtension(app.Exe)

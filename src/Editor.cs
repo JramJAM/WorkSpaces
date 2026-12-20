@@ -11,7 +11,7 @@ public partial class MainWindow
         if (active != null) return;
         Page(previous == null ? "New workspace" : "Edit workspace",
             previous == null ? "Arrange your windows, then refresh to capture their current sizes and positions." :
-            "Saved positions are kept until you select Refresh to capture the current layout.");
+            "Select Refresh to update saved positions and minimized states before saving.");
         back = () => { if (Discard()) Home(); };
         var name = new TextBox { Text = previous?.Name ?? "", MaxLength = 64, Margin = new(0, 5, 1, 12) };
         AutomationProperties.SetName(name, "Workspace name");
@@ -61,11 +61,13 @@ public partial class MainWindow
         }
         Footer.Children.Add(count);
 
-        void Add(Live item, bool selected, bool unavailable)
+        void Add(Live item, bool selected, bool unavailable, Live? current = null)
         {
             var info = new StackPanel { Margin = new(9, 1, 0, 1) };
             info.Children.Add(Text(item.Name, bold: true));
             var description = (unavailable ? "Saved position only  ·  " : "") + item.Position;
+            if (current != null && current.Minimized != item.Minimized)
+                description += current.Minimized ? "  ·  Now minimized" : "  ·  Now visible";
             info.Children.Add(Text(description, true));
             var choice = new CheckBox { Content = info, IsChecked = selected,
                 VerticalContentAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -86,7 +88,7 @@ public partial class MainWindow
             Tell("Finding open windows…");
             try
             {
-                var open = (await Task.Run(desktop.Scan, cancel.Token)).Where(w => !w.Minimized)
+                var open = (await Task.Run(desktop.Scan, cancel.Token))
                     .OrderBy(w => w.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
                 if (closed) return;
                 var matches = Matching.Pair(selected, open);
@@ -97,13 +99,13 @@ public partial class MainWindow
                 foreach (var window in open.OrderByDescending(originals.ContainsKey))
                 {
                     bool wasSelected = originals.TryGetValue(window, out var saved);
-                    Add(!capture && saved != null ? saved : window, wasSelected, false);
+                    Add(!capture && saved != null ? saved : window, wasSelected, false, window);
                 }
                 if (capture && matches.Any(p => p.Key != p.Value)) dirty = true;
                 UpdateCount();
-                Tell(choices.Count == 0 ? "Open or unminimize an app, then select Refresh." :
+                Tell(choices.Count == 0 ? "Open an app, then select Refresh." :
                     matches.Count < selected.Length ? "Some windows couldn't be matched. Uncheck saved positions to replace them." :
-                    "Minimized windows are hidden. Window titles and contents stay private.");
+                    "Visible and minimized windows are included. Titles and contents stay private.");
             }
             catch (Exception) { Tell("Couldn't list windows. Try Refresh again."); }
             finally

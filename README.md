@@ -19,9 +19,9 @@ JAM Workspace saves the way you arrange windows across your displays. Give each 
 
 ## Getting Started
 
-1. Open the apps you want. Move and resize their windows, or maximize them. Leave them visible.
+1. Open the apps you want. Arrange the windows you want to see. Minimize any that you want to keep on the taskbar.
 2. Choose **New workspace** and enter a name.
-3. Check the windows you want to include. Use the display, size and small diagram to tell windows apart. If you move a window while choosing, select **Refresh**.
+3. Check the windows you want to include. Use the display, size and small diagram to tell windows apart. Both visible and minimized windows are listed. If you move or minimize a window while choosing, select **Refresh**.
 4. Select **Save**. You can keep up to 250 workspaces with up to 64 windows each.
 
 ## How to Use
@@ -30,12 +30,14 @@ JAM Workspace saves the way you arrange windows across your displays. Give each 
 
 Select **Restore** beside the workspace name. JAM Workspace looks for matching windows, including minimized ones. It can open many local programs and packaged Windows apps. It waits for new windows to appear and reports the result for each one. Use **Cancel** or Esc to stop further work. Any apps already opened or moved stay where they are.
 
-The layout covers window positions, sizes and maximized state. Your apps decide which documents, tabs or accounts to open. If several windows belong to the same app, JAM Workspace uses their original identities while available. It skips uncertain matches. When one saved window and one available window belong to the same app, it uses that window, even if the contents changed.
+Windows saved as **Minimized** return to the taskbar. An app may appear briefly while starting. JAM Workspace remembers the normal window size and position, and whether the window should reopen maximized, when Windows supplies those details.
+
+The layout covers window positions, sizes and window states. Your apps decide which documents, tabs or accounts to open. If several windows belong to the same app, JAM Workspace uses their original identities while available. It skips uncertain matches. When one saved window and one available window belong to the same app, it uses that window, even if the contents changed.
 
 ### Change or delete a workspace
 
 - To rename a workspace, select **Edit**, change the name and select **Save**.
-- To update positions, arrange the windows, select **Edit**, then **Refresh**. Check the previews before saving. Uncheck a window to remove it. An entry marked **Saved position only** keeps its previous position until you replace or remove it.
+- To update positions or minimized states, arrange or minimize the windows, select **Edit**, then **Refresh**. Check the previews before saving. Uncheck a window to remove it. An entry marked **Saved position only** keeps its previous position until you replace or remove it.
 - To remove the layout, select **Edit**, then **Delete** and confirm. This leaves the apps open.
 
 ![Editing a sample layout with windows on two displays](docs/screenshots/editor.png)
@@ -48,7 +50,7 @@ To find the files, paste `%LOCALAPPDATA%\JAM Workspace` into File Explorer. The 
 
 ## Troubleshooting
 
-- **A window is missing from the list.** Unminimize it on this desktop, then select **Refresh**. Some dialogs, system windows and protected apps are unavailable.
+- **A window is missing from the list.** Check that it has a window on this desktop, then select **Refresh**. Apps hidden in the system tray may need to be opened first. Some dialogs, system windows and protected apps are unavailable.
 - **An app did not open.** Check the system tray or start it yourself. Apps that need special launch options may require this step. If an app has moved, remove its old entry and select its current window.
 - **Several windows look alike.** Arrange the intended windows, select **Edit** and **Refresh**, then replace any unmatched entries with the current windows. Reopening several closed windows of the same app may require manual setup.
 - **A window has moved or changed size.** A missing display falls back to the main display. Positions adapt to the usable display area. Apps can impose size limits or override placement. Reconnect the display and restore again before updating the saved layout.

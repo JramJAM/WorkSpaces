@@ -5,8 +5,8 @@ internal class Desktop
     internal virtual Live[] Scan() => Native.Scan();
     internal virtual Display[] Displays() => Native.Displays();
     internal virtual bool Launch(AppId app) => Native.Launch(app);
-    internal virtual Task<bool> Place(Live window, Box box, bool maximize, CancellationToken token) =>
-        Native.PlaceAsync(window, box, maximize, token);
+    internal virtual Task<bool> Place(Live window, Box box, bool maximize, bool minimize, CancellationToken token) =>
+        Native.PlaceAsync(window, box, maximize, token, minimize);
 }
 
 internal record Outcome(string Name, bool Placed, string Message);
@@ -72,8 +72,9 @@ internal sealed class Restore(Desktop desktop, int attempts = 48, int interval =
                         status.Report($"Positioning {item.Name}…");
                         var (box, fallback) = item.Map(desktop.Displays());
                         used.Add(live.Handle);
-                        bool placed = await desktop.Place(live, box, item.Maximized, token);
+                        bool placed = await desktop.Place(live, box, item.Maximized, item.Minimized, token);
                         Finish(placed, !placed ? "Couldn't confirm placement. Check size or permissions." :
+                            item.Minimized ? (fallback ? "Minimized. Will open on the main display." : "Minimized") :
                             fallback ? "Saved display missing. Moved to the main display." :
                             launched.Contains(key) ? "Opened and positioned" : "Positioned");
                     }

@@ -27,11 +27,13 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
     {
         get
         {
-            if (Maximized) return $"{Screen.Label}  ·  Maximized";
+            if (Maximized) return Minimized ? $"{Screen.Label}  ·  Minimized (opens maximized)" :
+                $"{Screen.Label}  ·  Maximized";
             var area = Screen.Work;
             double center = (Bounds.X - area.X + Bounds.W * .5) / area.W;
             var side = center < .39 ? "Left" : center > .61 ? "Right" : "Center";
-            return $"{Screen.Label}  ·  {side}  ·  {Bounds.W} × {Bounds.H}";
+            var state = Minimized ? "Minimized" : "Visible";
+            return $"{Screen.Label}  ·  {state}  ·  {side}  ·  {Bounds.W} × {Bounds.H}";
         }
     }
 
@@ -40,7 +42,7 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
         var matching = screens.FirstOrDefault(s => s.Id == Screen.Id);
         var area = (matching ?? screens.FirstOrDefault(s => s.Primary) ?? screens.First()).Work;
         var old = Screen.Work;
-        if (Maximized) return (area, matching == null);
+        if (Maximized && !Minimized) return (area, matching == null);
         // Map both edges so adjacent windows share the same rounding boundary.
         int X(int x) => area.X + (int)Math.Round((x - old.X) * (double)area.W / old.W);
         int Y(int y) => area.Y + (int)Math.Round((y - old.Y) * (double)area.H / old.H);

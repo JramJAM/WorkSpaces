@@ -2,7 +2,7 @@ namespace Jam;
 
 internal static partial class Native
 {
-    internal static async Task<bool> PlaceAsync(Live window, Box target, bool maximize, CancellationToken token)
+    internal static async Task<bool> PlaceAsync(Live window, Box target, bool maximize, CancellationToken token, bool minimize = false)
     {
         const int restore = 9, showMaximized = 3;
         const uint noActivate = 16, noOwnerZOrder = 512, asyncWindowPos = 16384;
@@ -13,6 +13,7 @@ internal static partial class Native
         var area = new Rect { Left = target.X, Top = target.Y, Right = target.X + target.W, Bottom = target.Y + target.H };
         var destination = MonitorFromRect(area, 0);
         if (destination == 0) return false;
+        if (minimize) return await MinimizeAsync(window, target, destination, maximize, token);
         bool OnDestination() => MonitorFromWindow(hwnd, 0) == destination;
         if (maximize && IsZoomed(hwnd) && !IsIconic(hwnd) && OnDestination())
             return SetWindowPos(hwnd, 0, 0, 0, 0, 0, flags | 3);
