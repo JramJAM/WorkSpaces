@@ -40,6 +40,31 @@ static class Program
         Console.WriteLine("PASS " + label);
     }
 
+    static void Profiles(string root)
+    {
+        var current = Path.Combine(root, "JAM WorkSpaces");
+        var legacy = Path.Combine(root, "JAM Workspace");
+        Check(Store.ProfileFolder(root) == current && !Directory.Exists(root), "new profile uses plural name");
+        var old = new Store(legacy);
+        old.Save([new("Studio", [A, B])]);
+        old.Save([new("Studio", [C])]);
+        var path = Path.Combine(legacy, "workspaces.json");
+        var original = File.ReadAllBytes(path);
+        var backup = File.ReadAllBytes(path + ".bak");
+        var upgraded = new Store(Store.ProfileFolder(root));
+        Check(upgraded.Load().Single().Windows.Single() == C && original.SequenceEqual(File.ReadAllBytes(path)) &&
+              backup.SequenceEqual(File.ReadAllBytes(path + ".bak")) && !Directory.Exists(current),
+              "upgrade reads original data in place without touching either save");
+        upgraded.Save([new("Studio", [A])]);
+        Check(old.Load().Single().Windows.Single() == A, "earlier version can read updated layouts");
+        File.Move(path, path + ".saved");
+        Check(Store.ProfileFolder(root) == legacy, "legacy backup remains discoverable");
+        File.Move(path + ".saved", path);
+        new Store(current).Save([new("Planning", [D])]);
+        Check(Store.ProfileFolder(root) == current && old.Load().Single().Windows.Single() == A,
+              "both profiles remain independent");
+    }
+
     static async Task Logic(string root)
     {
         Check(!Store.IsLocalProfile("relative") && !Store.IsLocalProfile(@"\\example\share") &&
@@ -202,6 +227,8 @@ static class Program
         // Mica is composed outside WPF. Use its system opaque fallback for offline captures.
         ui.SetResourceReference(Control.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         ui.Show();
+        Check(ui.Title == "JAM WorkSpaces" &&
+              typeof(MainWindow).Assembly.GetName().Name == ui.Title, "application title and assembly name");
         async Task Capture(string name)
         {
             await Task.Delay(300);
@@ -235,6 +262,7 @@ static class Program
             choice.IsChecked = true;
         Invoke("Save");
         Check(store.Load().First().Windows.Length == 3, "picker and multiple saves");
+        Check(ui.Heading.Text == ui.Title, "home heading matches application name");
         await Capture("workspaces");
         Check(store.Load().First().Windows.Contains(minimized), "minimized state persisted");
         desktop.Open = [A with { Bounds = B.Bounds }, minimized, C, D, E];
@@ -285,10 +313,11 @@ static class Program
         }
         app.Startup += async (_, _) =>
         {
-            var root = Directory.CreateTempSubdirectory("WorkspaceTests-");
+            var root = Directory.CreateTempSubdirectory("WorkSpacesTests-");
             int result = 0;
             try
             {
+                Profiles(Path.Combine(root.FullName, "profiles"));
                 await Logic(Path.Combine(root.FullName, "store"));
                 await RealWindow(root.FullName);
                 await Screens(app, Path.Combine(root.FullName, "ui"), args.FirstOrDefault());

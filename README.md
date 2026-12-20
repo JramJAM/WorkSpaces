@@ -1,8 +1,8 @@
-# JAM Workspace
+# JAM WorkSpaces
 
 ## Overview
 
-JAM Workspace saves the way you arrange windows across your displays. Give each layout a name and select **Restore** whenever you want to use it again. Other apps stay open.
+JAM WorkSpaces saves the way you arrange windows across your displays. Give each layout a name and select **Restore** whenever you want to use it again. Other apps stay open.
 
 ![Two saved workspaces with display previews and Restore buttons](docs/screenshots/workspaces.png)
 
@@ -14,8 +14,8 @@ JAM Workspace saves the way you arrange windows across your displays. Give each 
 ## Installation
 
 1. Use the complete Windows build. If you have the source code, follow the build instructions in the source file `docs/development.md` to create it.
-2. Keep **JAM Workspace.exe** and the **app** folder together in a folder of your choice.
-3. Double-click **JAM Workspace.exe**. If Windows asks for a runtime, install the x64 Desktop Runtime listed above and try again.
+2. Keep **JAM WorkSpaces.exe** and the **app** folder together in a folder of your choice.
+3. Double-click **JAM WorkSpaces.exe**. If you had a shortcut to the previous executable, update it to point to this file. If Windows asks for a runtime, install the x64 Desktop Runtime listed above and try again.
 
 ## Getting Started
 
@@ -28,11 +28,11 @@ JAM Workspace saves the way you arrange windows across your displays. Give each 
 
 ### Restore a layout
 
-Select **Restore** beside the workspace name. JAM Workspace looks for matching windows, including minimized ones. It can open many local programs and packaged Windows apps. It waits for new windows to appear and reports the result for each one. Use **Cancel** or Esc to stop further work. Any apps already opened or moved stay where they are.
+Select **Restore** beside the workspace name. JAM WorkSpaces looks for matching windows, including minimized ones. It can open many local programs and packaged Windows apps. It waits for new windows to appear and reports the result for each one. Use **Cancel** or Esc to stop further work. Any apps already opened or moved stay where they are.
 
-Windows saved as **Minimized** return to the taskbar. An app may appear briefly while starting. JAM Workspace remembers the normal window size and position, and whether the window should reopen maximized, when Windows supplies those details.
+Windows saved as **Minimized** return to the taskbar. An app may appear briefly while starting. JAM WorkSpaces remembers the normal window size and position, and whether the window should reopen maximized, when Windows supplies those details.
 
-The layout covers window positions, sizes and window states. Your apps decide which documents, tabs or accounts to open. If several windows belong to the same app, JAM Workspace uses their original identities while available. It skips uncertain matches. When one saved window and one available window belong to the same app, it uses that window, even if the contents changed.
+The layout covers window positions, sizes and window states. Your apps decide which documents, tabs or accounts to open. If several windows belong to the same app, JAM WorkSpaces uses their original identities while available. It skips uncertain matches. When one saved window and one available window belong to the same app, it uses that window, even if the contents changed.
 
 ### Change or delete a workspace
 
@@ -44,9 +44,11 @@ The layout covers window positions, sizes and window states. Your apps decide wh
 
 ### Keep your layouts private
 
-JAM Workspace works offline. It keeps your names, app paths or package IDs, window and process identifiers, display details and positions in your Windows profile. It never uploads layouts or sends telemetry. It does not record window titles, contents, screenshots or command lines.
+JAM WorkSpaces works offline. It keeps your names, app paths or package IDs, window and process identifiers, display details and positions in your Windows profile. It never uploads layouts or sends telemetry. It does not record window titles, contents, screenshots or command lines.
 
-To find the files, paste `%LOCALAPPDATA%\JAM Workspace` into File Explorer. The current file is `workspaces.json`. The previous save may remain in `workspaces.json.bak`. Both are readable by your account. Keep them private and use only your own trusted files because they identify programs to launch.
+If you saved layouts before the app was renamed, JAM WorkSpaces keeps using `%LOCALAPPDATA%\JAM Workspace`. You can keep your existing files where they are. If both folders contain saved data, the newer folder name takes priority.
+
+For a fresh installation, paste `%LOCALAPPDATA%\JAM WorkSpaces` into File Explorer. The current file is `workspaces.json`. The previous save may remain in `workspaces.json.bak`. Both are readable by your account. Keep them private and use only your own trusted files because they identify programs to launch.
 
 ## Troubleshooting
 

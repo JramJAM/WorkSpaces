@@ -7,10 +7,11 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Share the original mutex so both versions cannot write the same layouts concurrently.
         var single = new Mutex(true, @"Local\JAM.Workspace.Desktop", out bool first);
         if (!first)
         {
-            MessageBox.Show("JAM Workspace is already open. Switch to it using the taskbar.", "JAM Workspace");
+            MessageBox.Show("JAM WorkSpaces is already open. Switch to it using the taskbar.", "JAM WorkSpaces");
             single.Dispose();
             Shutdown();
             return;
@@ -18,7 +19,7 @@ public partial class App : Application
         var folder = Store.DefaultFolder;
         if (!Store.IsLocalProfile(folder))
         {
-            MessageBox.Show("Windows local app data is unavailable. Check your profile and try again.", "JAM Workspace");
+            MessageBox.Show("Windows local app data is unavailable. Check your profile and try again.", "JAM WorkSpaces");
             single.Dispose();
             Shutdown();
             return;

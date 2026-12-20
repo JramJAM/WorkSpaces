@@ -10,6 +10,6 @@
     <ApplicationManifest>../src/app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../src/Workspace.csproj"/>
+    <ProjectReference Include="../src/WorkSpaces.csproj"/>
   </ItemGroup>
 </Project>

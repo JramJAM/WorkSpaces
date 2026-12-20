@@ -7,10 +7,10 @@ $Output = [IO.Path]::GetFullPath($Output, $PWD.Path)
 if (Test-Path -LiteralPath $Output) {
     throw 'Choose a new output folder. Existing distributions are left untouched.'
 }
-dotnet publish (Join-Path $root 'src/Workspace.csproj') -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $Output
+dotnet publish (Join-Path $root 'src/WorkSpaces.csproj') -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $Output
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 $files = @(Get-ChildItem -LiteralPath $Output -Force)
-if ($files.Count -ne 1 -or $files[0].Name -cne 'JAM Workspace.exe') { throw 'Unexpected publish contents.' }
+if ($files.Count -ne 1 -or $files[0].Name -cne 'JAM WorkSpaces.exe') { throw 'Unexpected publish contents.' }
 $support = Join-Path $Output 'app'
 $images = Join-Path $support 'docs/screenshots'
 New-Item -ItemType Directory -Path $images | Out-Null

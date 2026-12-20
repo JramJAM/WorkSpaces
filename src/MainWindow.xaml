@@ -1,7 +1,7 @@
 <Window x:Class="Jam.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="JAM Workspace" Width="780" Height="662" MinWidth="560" MinHeight="420"
+ Title="JAM WorkSpaces" Width="780" Height="662" MinWidth="560" MinHeight="420"
  WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
  <Grid Margin="30,24,30,22">
   <Grid.RowDefinitions>

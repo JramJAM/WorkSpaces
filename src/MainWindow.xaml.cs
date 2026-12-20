@@ -66,7 +66,7 @@ public partial class MainWindow : Window
         catch (Exception)
         {
             Page("Can't read workspaces", "Your saved file has been left untouched.");
-            Rows.Children.Add(Text("Close JAM Workspace and open %LOCALAPPDATA%\\JAM Workspace. " +
+            Rows.Children.Add(Text($"Close JAM WorkSpaces and open %LOCALAPPDATA%\\{store.FolderName}. " +
                 "Keep a copy of workspaces.json, then move it out of the folder. If available, copy " +
                 "workspaces.json.bak to workspaces.json before reopening the app."));
             Actions.Children.Add(Command("Retry", LoadLayouts));
@@ -143,7 +143,7 @@ public partial class MainWindow : Window
     void Home()
     {
         dirty = false;
-        Page("Workspaces", layouts.Length == 0 ? "Save your first window layout." :
+        Page("JAM WorkSpaces", layouts.Length == 0 ? "Save your first window layout." :
             "Restore a layout to open missing apps and put windows back in place.");
         var create = Command("+  New workspace", () => Edit(null), true);
         Actions.Children.Add(create);

@@ -59,9 +59,21 @@ internal record Library(int Version, Layout[] Layouts);
 
 internal sealed class Store(string folder)
 {
-    internal static string DefaultFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-            Environment.SpecialFolderOption.DoNotVerify), "JAM Workspace");
+    internal static string DefaultFolder => ProfileFolder(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+
+    // Reuse the original profile in place so upgrades and rollbacks share one file.
+    internal static string ProfileFolder(string localData)
+    {
+        var current = Path.Combine(localData, "JAM WorkSpaces");
+        var legacy = Path.Combine(localData, "JAM Workspace");
+        static bool HasData(string directory) =>
+            File.Exists(Path.Combine(directory, "workspaces.json")) ||
+            File.Exists(Path.Combine(directory, "workspaces.json.bak"));
+        return !HasData(current) && HasData(legacy) ? legacy : current;
+    }
+
+    internal string FolderName => Path.GetFileName(folder);
 
     internal static bool IsLocalProfile(string location)
     {
