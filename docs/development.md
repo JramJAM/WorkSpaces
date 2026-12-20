@@ -15,6 +15,8 @@ The Windows launcher is `JAM WorkSpaces.exe`. Keep the original single-instance 
 
 The test program requires an interactive Windows desktop. It launches a disposable copy of itself, limits native placement to that process and uses synthetic data for all interface tests. To save window captures, supply an existing empty directory outside the repository after `--` on the test command. Review the PNGs and metadata before use. The capture harness uses the system solid background in place of the compositor backdrop.
 
-The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and both relative image links, and preserve user files when updating the project distribution.
+The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and all three relative image links, and preserve user files when updating the project distribution.
+
+Run the staged launcher with `--smoke-test` to render a disabled window with an empty temporary profile. It closes automatically and returns zero on success. This check can run alongside the normal instance. The independent theme collection in `assets/modern-color-schemes.json` is embedded in the executable. The tests check each choice, persistence, reset, simulated appearance changes and the picker with synthetic workspaces.
 
 For a portable ZIP, build into a fresh folder named JAM WorkSpaces and use PowerShell's `Compress-Archive -LiteralPath` on that folder with a new destination named `JAM WorkSpaces.zip`. Keep the executable and lowercase `app` together. Extract the whole ZIP in a new location to verify it. The runtime is installed separately. Never include a profile, local settings or build intermediates.

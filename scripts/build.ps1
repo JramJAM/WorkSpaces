@@ -15,7 +15,7 @@ $support = Join-Path $Output 'app'
 $images = Join-Path $support 'docs/screenshots'
 New-Item -ItemType Directory -Path $images | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $support
-foreach ($image in 'workspaces.png', 'editor.png') {
+foreach ($image in 'workspaces.png', 'editor.png', 'themes.png') {
     Copy-Item -LiteralPath (Join-Path $root "docs/screenshots/$image") -Destination $images
 }
 Write-Output "Ready at $Output"

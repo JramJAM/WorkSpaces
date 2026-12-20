@@ -13,6 +13,7 @@
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../assets/modern-color-schemes.json" LogicalName="modern-color-schemes.json"/>
     <InternalsVisibleTo Include="WorkSpacesTests"/>
   </ItemGroup>
 </Project>

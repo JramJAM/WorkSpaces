@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Jam;
 
-static class Program
+static partial class Program
 {
     static readonly Display Left = new("left", "Display 1", new(-1600, 0, 1600, 960), false);
     static readonly Display MainScreen = new("main", "Display 2", new(0, 0, 1920, 1080), true);
@@ -224,19 +224,23 @@ static class Program
         var minimized = B with { Minimized = true };
         var desktop = new Fake { Open = [A, minimized, C, D, E] };
         var ui = new MainWindow(store, desktop) { ShowActivated = false };
-        // Mica is composed outside WPF. Use its system opaque fallback for offline captures.
-        ui.SetResourceReference(Control.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         ui.Show();
         Check(ui.Title == "JAM WorkSpaces" &&
               typeof(MainWindow).Assembly.GetName().Name == ui.Title, "application title and assembly name");
-        async Task Capture(string name)
+        async Task Capture(string name, Window? window = null)
         {
             await Task.Delay(300);
-            ui.UpdateLayout();
+            window ??= ui;
+            // Mica is composed outside WPF. Use its system opaque fallback for offline captures.
+            if (window.Background is not SolidColorBrush { Color.A: 255 })
+                window.SetResourceReference(Control.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+            window.UpdateLayout();
             if (shots == null) return;
 
-            var image = new RenderTargetBitmap((int)((FrameworkElement)ui.Content).ActualWidth + 60, (int)((FrameworkElement)ui.Content).ActualHeight + 46, 96, 96, PixelFormats.Pbgra32);
-            image.Render(ui);
+            var content = (FrameworkElement)window.Content;
+            var image = new RenderTargetBitmap((int)content.ActualWidth + (int)(content.Margin.Left + content.Margin.Right),
+                (int)content.ActualHeight + (int)(content.Margin.Top + content.Margin.Bottom), 96, 96, PixelFormats.Pbgra32);
+            image.Render(window);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(image));
             using var file = File.Create(Path.Combine(shots, name + ".png"));
@@ -264,6 +268,58 @@ static class Program
         Check(store.Load().First().Windows.Length == 3, "picker and multiple saves");
         Check(ui.Heading.Text == ui.Title, "home heading matches application name");
         await Capture("workspaces");
+        Check(ui.OpenThemes.TranslatePoint(new Point(), ui).X < ui.SwitchAppearance.TranslatePoint(new Point(), ui).X,
+              "palette precedes appearance toggle");
+        ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(store.Appearance.Load().Dark.HasValue, "switch to opposite Windows mode");
+        ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(store.Appearance.Load() == new Appearance(), "switch back to system");
+        void Pick(int index, string? shot = null)
+        {
+            Exception? failure = null;
+            _ = ui.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(async () =>
+            {
+                var picker = ui.OwnedWindows.OfType<ThemePicker>().Single();
+                try
+                {
+                    Check(picker.Choices.Children.Count == 23, "system plus all theme cards");
+                    var option = (RadioButton)picker.Choices.Children[index];
+                    option.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+                    Check(option.IsChecked == true && store.Appearance.Load().Theme == (ColorTheme?)option.Tag,
+                          "card applies and saves immediately");
+                    if (shot != null) await Capture(shot, picker);
+                    if (index == 1)
+                    {
+                        picker.Update(store.Appearance.Load(), true, 1.5, null);
+                        picker.UpdateLayout();
+                        var preview = (FrameworkElement)option.Template.FindName("Sample", option);
+                        Check(!preview.IsVisible && picker.Done.IsVisible, "scaled contrast picker hides samples");
+                        picker.Update(store.Appearance.Load(), false, 1, null);
+                        picker.UpdateLayout();
+                        Check(preview.IsVisible, "samples return after contrast");
+                    }
+                    picker.Width = 520;
+                    await Until(() => picker.Choices.ColumnDefinitions.Count == 1);
+                }
+                catch (Exception error) { failure = error; }
+                finally { picker.Done.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+            }));
+            ui.UpdateLayout();
+            Invoke("Color themes");
+            ui.UpdateLayout();
+            if (failure != null) throw failure;
+        }
+        Pick(1, "themes");
+        await Capture("sage");
+        Pick(2, "themes-dark");
+        await Capture("blush");
+        ui.ApplyAppearance(false, true);
+        Check(app.ThemeMode == ThemeMode.System && store.Appearance.Load().Theme == ColorTheme.All[1],
+              "contrast suspends custom colors without changing preference");
+        ui.ApplyAppearance(false, false);
+        ui.UpdateLayout();
+        Check(app.ThemeMode == ThemeMode.Dark && ui.MoonIcon.IsVisible, "custom dark restored");
+        Pick(0);
         Check(store.Load().First().Windows.Contains(minimized), "minimized state persisted");
         desktop.Open = [A with { Bounds = B.Bounds }, minimized, C, D, E];
         Invoke("Edit Art studio");
@@ -272,6 +328,14 @@ static class Program
               "edit picker checks minimized window");
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "edit workspace has no empty notice");
         await Capture("editor");
+        Pick(2);
+        await Capture("editor-dark");
+        ui.Width = 560;
+        await Capture("editor-narrow");
+        Check(ui.Footer.ActualWidth > 0 && ui.Footer.TranslatePoint(new Point(ui.Footer.ActualWidth, 0), ui).X <=
+              ui.OpenThemes.TranslatePoint(new Point(), ui).X, "editor and appearance controls stay separate");
+        ui.Width = 780;
+        Pick(0);
         desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
         All<TextBox>(ui).Single().Text = "Studio";
         Invoke("Save");
@@ -288,12 +352,18 @@ static class Program
         await Until(() => All<TextBlock>(ui).Any(t => t.Text == "Workspace restored"));
         Check(true, "restore through the interface with simulated apps");
         Invoke("Done");
+        ui.ApplyAppearance(false, false);
+        Check(ui.SunIcon.Visibility == Visibility.Visible, "simulated system light updates the toggle");
+        ui.ApplyAppearance(true, false);
+        Check(ui.MoonIcon.Visibility == Visibility.Visible, "simulated system dark updates the toggle");
         app.ThemeMode = ThemeMode.Dark;
         await Capture("dark");
+        ui.ApplyAppearance(false, false);
         app.ThemeMode = ThemeMode.Light;
         ui.Width = 570;
         await Capture("light");
         ui.Close();
+        Reopen(store, desktop);
     }
 
     [STAThread]
@@ -318,6 +388,7 @@ static class Program
             try
             {
                 Profiles(Path.Combine(root.FullName, "profiles"));
+                Preferences(Path.Combine(root.FullName, "preferences"));
                 await Logic(Path.Combine(root.FullName, "store"));
                 await RealWindow(root.FullName);
                 await Screens(app, Path.Combine(root.FullName, "ui"), args.FirstOrDefault());

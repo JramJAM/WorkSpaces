@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         this.store = store;
         this.desktop = desktop;
+        InitializeAppearance();
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 12);
         Loaded += (_, _) => { ScaleText(); LoadLayouts(); };
         SystemEvents.UserPreferenceChanged += PreferenceChanged;
@@ -42,7 +43,12 @@ public partial class MainWindow : Window
     }
 
     void PreferenceChanged(object sender, UserPreferenceChangedEventArgs e) =>
-        Dispatcher.BeginInvoke(ScaleText);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (closed) return;
+            ScaleText();
+            RefreshAppearance();
+        });
 
     void ScaleText()
     {

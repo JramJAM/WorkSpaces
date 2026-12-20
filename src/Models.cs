@@ -74,6 +74,7 @@ internal sealed class Store(string folder)
     }
 
     internal string FolderName => Path.GetFileName(folder);
+    internal AppearanceStore Appearance { get; } = new(folder);
 
     internal static bool IsLocalProfile(string location)
     {

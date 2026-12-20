@@ -7,6 +7,18 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Verify the packaged launcher without opening a profile or competing for the live mutex.
+        if (e.Args is ["--smoke-test"])
+        {
+            var temporary = System.IO.Directory.CreateTempSubdirectory("WorkSpacesSmoke-");
+            Exit += (_, _) => temporary.Delete();
+            var sample = new MainWindow(new Store(temporary.FullName), new Desktop())
+                { IsEnabled = false, ShowActivated = false };
+            sample.ContentRendered += (_, _) => Shutdown(sample.OpenThemes.IsVisible &&
+                sample.SwitchAppearance.IsVisible && ColorTheme.All.Length > 0 ? 0 : 1);
+            sample.Show();
+            return;
+        }
         // Share the original mutex so both versions cannot write the same layouts concurrently.
         var single = new Mutex(true, @"Local\JAM.Workspace.Desktop", out bool first);
         if (!first)

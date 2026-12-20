@@ -42,6 +42,16 @@ The layout covers window positions, sizes and window states. Your apps decide wh
 
 ![Editing a sample layout with windows on two displays](docs/screenshots/editor.png)
 
+### Choose a color theme
+
+Select the **palette** at the bottom right to open **Color themes**. Each of the 22 built-in themes shows a sample workspace and five colors. Select a card or use the arrow keys to try it. Home and End go to the first and last choices. A checkmark shows your selection. Changes apply immediately and stay in effect when you choose **Done** or press Esc.
+
+![Color themes with Concrete Sage selected and sample workspace cards](docs/screenshots/themes.png)
+
+The **sun** means light mode is active and the **moon** means dark mode is active. Select it to switch to the opposite Windows mode and leave any custom theme. JAM WorkSpaces remembers your choice. Switching to the mode Windows is using resumes **System Default**.
+
+Choose **System Default** or hold Shift while selecting the sun or moon to follow Windows appearance and accent changes again. This is the starting setting. Windows contrast themes take priority.
+
 ### Keep your layouts private
 
 JAM WorkSpaces works offline. It keeps your names, app paths or package IDs, window and process identifiers, display details and positions in your Windows profile. It never uploads layouts or sends telemetry. It does not record window titles, contents, screenshots or command lines.
@@ -52,6 +62,7 @@ For a fresh installation, paste `%LOCALAPPDATA%\JAM WorkSpaces` into File Explor
 
 ## Troubleshooting
 
+- **A color choice does not stay saved.** Check disk space and write access to your settings folder. The app saves colors separately in `appearance.txt`. If the saved choice is unavailable, the app follows Windows until you choose another theme.
 - **A window is missing from the list.** Check that it has a window on this desktop, then select **Refresh**. Apps hidden in the system tray may need to be opened first. Some dialogs, system windows and protected apps are unavailable.
 - **An app did not open.** Check the system tray or start it yourself. Apps that need special launch options may require this step. If an app has moved, remove its old entry and select its current window.
 - **Several windows look alike.** Arrange the intended windows, select **Edit** and **Refresh**, then replace any unmatched entries with the current windows. Reopening several closed windows of the same app may require manual setup.

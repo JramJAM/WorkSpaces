@@ -1,0 +1,67 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Jam;
+
+static partial class Program
+{
+    static void Preferences(string directory)
+    {
+        var settings = new AppearanceStore(directory);
+        var file = Path.Combine(directory, "appearance.txt");
+        var system = new Appearance();
+        Check(settings.Load() == system && !Directory.Exists(directory), "system default without writes");
+        foreach (bool dark in new[] { false, true })
+        {
+            var manual = system.Toggle(dark, false);
+            settings.Save(manual);
+            Check(manual.Dark == !dark && new AppearanceStore(directory).Load() == manual &&
+                  manual.Toggle(dark, false) == system, "manual switch persists and returns to system");
+        }
+
+        var themes = ColorTheme.All;
+        Check(themes.Length == 22 && themes.Select(t => t.Id).Distinct().Count() == 22 &&
+              themes.All(t => t.Swatches.Length == 5 && t.Roles.Values.All(t.Swatches.Contains)
+                  && t.Brushes().Count > 0), "complete bundled theme collection");
+        foreach (var theme in themes)
+        {
+            var choice = new Appearance(Theme: theme);
+            settings.Save(choice);
+            if (new AppearanceStore(directory).Load() != choice ||
+                choice.Toggle(theme.Dark, false) != new Appearance(!theme.Dark) ||
+                choice.Toggle(!theme.Dark, false) != system || choice.Toggle(true, true) != system)
+                throw new Exception("Theme round trip or reset failed for " + theme.Name);
+        }
+        Check(true, "every custom theme reopens, exits to standard colors and respects contrast");
+
+        File.WriteAllText(file, "theme:missing");
+        Check(settings.Load() == system && settings.Warning != null && File.ReadAllText(file) == "theme:missing",
+              "unknown preference preserved with warning");
+        settings.Save(system);
+        Check(File.ReadAllText(Directory.GetFiles(directory, "*.damaged").Single()) == "theme:missing" &&
+              settings.Load() == system && settings.Warning == null, "repair preserves damaged preference");
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            settings.Save(new(true));
+            Check(settings.Warning != null, "failed appearance write reported");
+        }
+        Check(settings.Load() == system && Directory.GetFiles(directory, "*.tmp").Length == 0,
+              "failed write keeps prior setting and removes temporary file");
+    }
+
+    static void Reopen(Store store, Desktop desktop)
+    {
+        var theme = ColorTheme.All.First(t => t.Dark);
+        store.Appearance.Save(new(Theme: theme));
+        var ui = new MainWindow(store, desktop) { ShowActivated = false };
+        ui.Show();
+        ui.UpdateLayout();
+        Check(ui.MoonIcon.IsVisible && ui.Background == theme.Roles["appBackground"] &&
+              All<Button>(ui).Any(b => b.Background == theme.Roles["primaryAction"]),
+              "reopened window uses saved background, buttons and moon");
+        ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ui.UpdateLayout();
+        Check(ui.SunIcon.IsVisible && store.Appearance.Load().Theme == null, "toggle leaves custom theme");
+        ui.Close();
+    }
+}

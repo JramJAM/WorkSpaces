@@ -12,3 +12,5 @@
 workspaces*.json
 Thumbs.db
 Desktop.ini
+appearance.txt
+*.damaged

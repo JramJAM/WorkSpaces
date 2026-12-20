@@ -24,7 +24,51 @@
   </ScrollViewer>
   <StackPanel Grid.Row="3" Margin="0,12,0,0">
    <TextBlock x:Name="Notice" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
-   <DockPanel x:Name="Footer" Margin="0,6,0,0"/>
+   <TextBlock x:Name="AppearanceNotice" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Visibility="Collapsed"/>
+   <Grid Margin="0,6,0,0">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition/>
+     <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <DockPanel x:Name="Footer"/>
+    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,1,0">
+     <Button Name="OpenThemes" Margin="0,0,6,0" Width="34" Height="34"
+              VerticalAlignment="Center" Padding="0" FontSize="18"
+              AutomationProperties.Name="Color themes" ToolTip="Color themes">
+      <Viewbox Width="19" Height="19">
+        <Canvas Width="24" Height="24" IsHitTestVisible="False">
+          <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                StrokeThickness="1.8" StrokeLineJoin="Round"
+                Data="M12,2 C6,2 2,6 2,12 C2,18 7,22 12,22 C15,22 15,20 14,18 C13,16 14,15 16,15 L18,15 C21,15 22,13 22,11 C22,6 17,2 12,2 Z"/>
+          <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+            <Path.Data>
+              <GeometryGroup>
+                <EllipseGeometry Center="6.5,12" RadiusX="1.6" RadiusY="1.6"/>
+                <EllipseGeometry Center="9,7.5" RadiusX="1.6" RadiusY="1.6"/>
+                <EllipseGeometry Center="14,6.8" RadiusX="1.6" RadiusY="1.6"/>
+                <EllipseGeometry Center="18,10" RadiusX="1.6" RadiusY="1.6"/>
+              </GeometryGroup>
+            </Path.Data>
+          </Path>
+        </Canvas>
+      </Viewbox>
+     </Button>
+     <Button Name="SwitchAppearance"
+              Width="34" Height="34" Padding="0" VerticalAlignment="Center"
+              ToolTipService.ShowOnDisabled="True">
+      <Viewbox Width="19" Height="19" IsHitTestVisible="False">
+        <Canvas Width="24" Height="24">
+          <Path Name="SunIcon" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                Data="M8 12 A4 4 0 1 1 16 12 A4 4 0 1 1 8 12 Z M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22
+                      M6 6 L4.93 4.93 M18 6 L19.07 4.93 M6 18 L4.93 19.07 M18 18 L19.07 19.07"/>
+          <Path Name="MoonIcon" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeLineJoin="Round"
+                Data="M21 12.8 A9 9 0 1 1 11.2 3 A7 7 0 0 0 21 12.8 Z"/>
+        </Canvas>
+      </Viewbox>
+     </Button>
+    </StackPanel>
+   </Grid>
   </StackPanel>
  </Grid>
 </Window>
