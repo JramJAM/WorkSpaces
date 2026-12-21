@@ -24,6 +24,7 @@ static partial class Program
     {
         internal Live[] Open = [A, B, C, D, E];
         internal int Launches, Moves, Delay;
+        internal bool ScanFails;
         internal List<Live> Focused = [];
         internal List<Live> Placements = [];
         internal CancellationTokenSource? Stop;
@@ -36,7 +37,7 @@ static partial class Program
             token.ThrowIfCancellationRequested();
             return Task.FromResult(window != E);
         }
-        internal override Live[] Scan() => Delay-- > 0 ? [] : Open;
+        internal override Live[] Scan() => ScanFails ? throw new IOException() : Delay-- > 0 ? [] : Open;
         internal Display[] Monitors = [MainScreen, Left];
         internal List<Box> Targets = [];
         internal override Display[] Displays() => Monitors;
@@ -291,26 +292,28 @@ static partial class Program
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Capture("empty");
         Invoke("+  New workspace");
-        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
+        var editor = await ReadyEditor(ui, 5);
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "new workspace has no empty notice");
-        Check(All<CheckBox>(ui.Fields).Single().IsChecked == false, "new workspace defaults to Focus mode off");
+        Check(editor.FocusMode.IsChecked == false, "new workspace defaults to Focus mode off");
         Invoke("Save");
         Check(ui.Notice.IsVisible && ui.Notice.Text.Length > 0, "validation still visible");
-        All<TextBox>(ui).Single().Text = "Planning";
-        foreach (var choice in All<CheckBox>(ui).Where(c => new[] { D.Name, E.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
+        editor.WorkspaceName.Text = "Planning";
+        Invoke("Save");
+        Check(ui.Notice.IsVisible && store.Load().Length == 0, "a named workspace still requires a window");
+        foreach (var choice in All<CheckBox>(editor.WindowsList).ToArray().Where(c => new[] { D.Name, E.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
             choice.IsChecked = true;
         Invoke("Save");
         Invoke("+  New workspace");
-        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
-        Check(All<CheckBox>(ui).Any(c => AutomationProperties.GetName(c).Contains("Minimized")), "new picker includes minimized");
-        All<TextBox>(ui).Single().Text = "Art studio";
-        foreach (var choice in All<CheckBox>(ui).Where(c => new[] { A.Name, B.Name, C.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
+        editor = await ReadyEditor(ui, 5);
+        Check(All<CheckBox>(editor.WindowsList).Any(c => AutomationProperties.GetName(c).Contains("Minimized")), "new picker includes minimized");
+        editor.WorkspaceName.Text = "Art studio";
+        foreach (var choice in All<CheckBox>(editor.WindowsList).ToArray().Where(c => new[] { A.Name, B.Name, C.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
             choice.IsChecked = true;
         Invoke("Save");
         Check(store.Load().First().Windows.Length == 3, "picker and multiple saves");
         Check(ui.Heading.Text == ui.Title, "home heading matches application name");
         await Capture("workspaces");
-        await VisualEditorTests(ui, Capture);
+        await VisualEditorTests(ui);
         Check(ui.OpenThemes.TranslatePoint(new Point(), ui).X < ui.SwitchAppearance.TranslatePoint(new Point(), ui).X,
               "palette precedes appearance toggle");
         ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -354,11 +357,21 @@ static partial class Program
         }
         Pick(1, "themes");
         await Capture("sage");
-        var preview = new VisualEditor(ui, [A, B, C], desktop.Monitors) { ShowActivated = false };
-        preview.Show();
-        await Capture("visual-light", preview);
-        Check(preview.Background == ColorTheme.All[0].Roles["appBackground"], "visual editor follows the active theme");
-        preview.Close();
+        Invoke("Edit Art studio");
+        editor = await ReadyEditor(ui, 5);
+        await Capture("visual-light");
+        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), ColorTheme.All[0].Roles["appBackground"]),
+              "the embedded editor inherits the active theme");
+        Invoke("Cancel");
+        Check(ui.Heading.Text == ui.Title && store.Load().First().Windows.Contains(minimized),
+              "cancel returns to workspaces and preserves saved windows");
+        desktop.ScanFails = true;
+        Invoke("Edit Art studio");
+        editor = await ReadyEditor(ui, 3);
+        Check(ui.Notice.Text.Contains("Couldn't list") && editor.Result.SequenceEqual(store.Load().First().Windows),
+              "a failed scan leaves the saved draft available");
+        desktop.ScanFails = false;
+        Invoke("Cancel");
         Pick(2, "themes-dark");
         await Capture("blush");
         ui.ApplyAppearance(false, true);
@@ -371,27 +384,36 @@ static partial class Program
         Check(store.Load().First().Windows.Contains(minimized), "minimized state persisted");
         desktop.Open = [A with { Bounds = B.Bounds }, minimized, C, D, E];
         Invoke("Edit Art studio");
-        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
-        Check(All<CheckBox>(ui).Any(c => c.IsChecked == true && AutomationProperties.GetName(c).Contains("Minimized")),
+        editor = await ReadyEditor(ui, 5);
+        Check(All<CheckBox>(editor.WindowsList).Any(c => c.IsChecked == true && AutomationProperties.GetName(c).Contains("Minimized")),
               "edit picker checks minimized window");
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "edit workspace has no empty notice");
         await Capture("editor");
         Pick(2);
         await Capture("editor-dark");
+        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), ColorTheme.All[1].Roles["appBackground"]),
+              "the open canvas follows a live theme change");
+        double fontSize = ui.FontSize;
+        ui.FontSize = 21;
+        await Capture("editor-scaled");
+        Check(editor.Board.ActualHeight >= 160 && editor.WindowScroll.ScrollableHeight > 0,
+              "larger text preserves the canvas and lets the sidebar scroll");
+        ui.FontSize = fontSize;
         ui.Width = 560;
         await Capture("editor-narrow");
-        Check(ui.Footer.ActualWidth > 0 && ui.Footer.TranslatePoint(new Point(ui.Footer.ActualWidth, 0), ui).X <=
+        Check(editor.Board.ActualWidth > 0 && editor.Board.ActualHeight > 0 && ui.Footer.ActualWidth > 0 && ui.Footer.TranslatePoint(new Point(ui.Footer.ActualWidth, 0), ui).X <=
               ui.OpenThemes.TranslatePoint(new Point(), ui).X, "editor and appearance controls stay separate");
         ui.Width = 780;
         Pick(0);
         desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
-        All<CheckBox>(ui.Fields).Single().IsChecked = true;
-        All<TextBox>(ui).Single().Text = "Studio";
+        editor.FocusMode.IsChecked = true;
+        editor.WorkspaceName.Text = "Studio";
         Invoke("Save");
         Check(store.Load().First().Name == "Studio" && store.Load().First().Windows.Contains(A), "rename keeps saved geometry");
+        ui.UpdateLayout();
         Invoke("Edit Studio");
-        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
-        Check(All<CheckBox>(ui.Fields).Single().IsChecked == true &&
+        editor = await ReadyEditor(ui, 5);
+        Check(editor.FocusMode.IsChecked == true &&
               !store.Load().Last().FocusMode, "Focus mode saved independently and reopened");
         Invoke("Refresh");
         await Until(() => All<Button>(ui).Any(b => b.IsEnabled && AutomationProperties.GetName(b) == "Save"));
@@ -449,9 +471,10 @@ static partial class Program
         await Until(() => ui.Rows.IsEnabled);
         Check(HasButton("Undo Studio") && store.Load().First().Windows.Any(w => w.SameWindow(A) && w.Bounds == B.Bounds),
               "Quick Update preserves row Undo");
+        ui.UpdateLayout();
         Invoke("Edit Studio");
-        await Until(() => All<CheckBox>(ui.Rows).Count() == 4);
-        All<TextBox>(ui).Single().Text = "Design";
+        editor = await ReadyEditor(ui, 4);
+        editor.WorkspaceName.Text = "Design";
         Invoke("Save");
         Check(HasButton("Undo Design") && HasButton("Apply Planning"), "Undo follows a renamed workspace");
 
@@ -512,6 +535,7 @@ static partial class Program
             {
                 MatchingTests.Run();
                 MonitorProfileTests(Path.Combine(root.FullName, "monitors"));
+                await DraftTests(Path.Combine(root.FullName, "draft"));
                 await TrayTests(Path.Combine(root.FullName, "tray"));
                 await RestoreTests();
                 Profiles(Path.Combine(root.FullName, "profiles"));

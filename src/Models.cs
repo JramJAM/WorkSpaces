@@ -28,7 +28,7 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
     internal bool SameWindow(Live other) => SameApp(other) && Pid == other.Pid &&
         Handle == other.Handle && Started == other.Started && Started > 0;
 
-    internal string Position
+    internal string LocationSummary
     {
         get
         {
@@ -38,9 +38,11 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
             double center = (Bounds.X - area.X + Bounds.W * .5) / area.W;
             var side = center < .39 ? "Left" : center > .61 ? "Right" : "Center";
             var state = Minimized ? "Minimized" : "Visible";
-            return $"{Screen.Label}  ·  {state}  ·  {side}  ·  {Bounds.W} × {Bounds.H}";
+            return $"{Screen.Label}  ·  {state}  ·  {side}";
         }
     }
+
+    internal string Position => Maximized ? LocationSummary : $"{LocationSummary}  ·  {Bounds.W} × {Bounds.H}";
 
     internal (Box Target, bool Fallback) Map(Display[] screens)
     {

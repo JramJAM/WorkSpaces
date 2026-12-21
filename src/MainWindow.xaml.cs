@@ -23,12 +23,16 @@ public partial class MainWindow : Window
     CancellationTokenSource? active;
     bool dirty, closed, onList;
     Action? back;
-    internal MainWindow(Store store, Desktop desktop)
+    readonly Func<string, bool> confirm;
+
+    internal MainWindow(Store store, Desktop desktop, Func<string, bool>? confirm = null)
     {
         InitializeComponent();
         this.store = store;
         this.desktop = desktop;
+        this.confirm = confirm ?? Confirm;
         InitializeAppearance();
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width - 12);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 12);
         Loaded += FirstLoad;
         void FirstLoad(object sender, RoutedEventArgs e)
@@ -50,6 +54,12 @@ public partial class MainWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
+            if (EditorHost.Content is VisualEditor editor && editor.CancelGesture())
+            {
+                e.Handled = true;
+                return;
+            }
+            if (e.OriginalSource is ComboBox { IsDropDownOpen: true } or ComboBoxItem) return;
             if (active != null) active.Cancel();
             else back?.Invoke();
             e.Handled = true;
@@ -92,7 +102,7 @@ public partial class MainWindow : Window
 
     bool Confirm(string question) => MessageBox.Show(this, question, Title,
         MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
-    bool Discard() => !dirty || Confirm("Discard your unsaved changes?");
+    bool Discard() => !dirty || confirm("Discard your unsaved changes?");
 
     void LoadLayouts()
     {
@@ -130,9 +140,12 @@ public partial class MainWindow : Window
         Heading.Text = title;
         Hint.Text = hint;
         Actions.Children.Clear();
-        Fields.Children.Clear();
+        EditorHost.Content = null;
+        EditorHost.Visibility = Visibility.Collapsed;
+        Scroll.Visibility = Visibility.Visible;
         Rows.Children.Clear();
         Footer.Children.Clear();
+        Footer.LastChildFill = true;
         Tell("");
         back = null;
         Scroll.ScrollToHome();

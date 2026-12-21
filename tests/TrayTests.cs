@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using Jam;
 
 static partial class Program
@@ -52,29 +51,18 @@ static partial class Program
             Check(desktop.Targets.Last() == D.Bounds, "tray reads current displays before each Apply");
 
             Invoke(Command("Capture new workspace"));
-            await Until(() => ui.Rows.IsEnabled && ui.Heading.Text == "New workspace");
-            Check(ui.IsVisible && All<CheckBox>(ui.Rows).Single().IsChecked == true &&
+            var editor = await ReadyEditor(ui, 1);
+            Check(ui.IsVisible && ui.Heading.Text == "New workspace" && editor.Result.SequenceEqual([D]) &&
                   !Command("Apply workspace").IsEnabled && !Command("Capture new workspace").IsEnabled,
                   "tray capture goes directly to review and protects work in progress");
-            All<TextBox>(ui).Single().Text = "Captured";
-            void Arrange(bool accept)
-            {
-                _ = ui.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
-                {
-                    var editor = ui.OwnedWindows.OfType<VisualEditor>().Single();
-                    editor.Monitor.SelectedIndex = 1;
-                    editor.State.SelectedIndex = 2;
-                    if (accept) editor.Done.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    else editor.Close();
-                }));
-                Click("Visual layout");
-            }
-            Arrange(false);
-            Check(!All<CheckBox>(ui.Rows).Any(c => AutomationProperties.GetName(c).Contains("Minimized")),
-                  "cancel visual changes keeps the original selection");
-            Arrange(true);
+            editor.WorkspaceName.Text = "Captured";
+            editor.Monitor.SelectedIndex = 1;
+            editor.State.SelectedIndex = 2;
+            Check(All<CheckBox>(editor.WindowsList).Single() is { IsChecked: true } selected &&
+                  AutomationProperties.GetName(selected).Contains("Minimized"),
+                  "canvas changes update the checked sidebar description");
             Check(store.Load().Length == 1 && desktop.Moves == 3 && desktop.Launches == 0,
-                  "accepting a visual draft does not move windows or write the file");
+                  "editing a visual draft does not move windows or write the file");
             Click("Save");
             var saved = store.Load().First();
             Check(!ui.IsVisible && saved.Name == "Captured" && saved.Windows.Single().Minimized &&
@@ -89,7 +77,7 @@ static partial class Program
                   MonitorProfiles.Select(updated, [Left, MainScreen]).Windows.Single().Minimized,
                   "Quick Update creates a profile without overwriting the visual arrangement");
             Click("Edit Captured");
-            await Until(() => ui.Rows.IsEnabled);
+            await ReadyEditor(ui, 1);
             desktop.Monitors = [MainScreen, Left];
             Click("Save");
             Check(ui.Notice.Text.Contains("changed") && ui.Heading.Text == "Edit workspace",

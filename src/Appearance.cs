@@ -130,9 +130,6 @@ public partial class MainWindow
         RefreshAppearance();
     }
 
-    internal void StyleEditor(VisualEditor editor) =>
-        ColorTheme.StyleWindow(editor, SystemParameters.HighContrast ? null : choice.Theme);
-
     void RefreshAppearance() => ApplyAppearance(WindowsDark(), SystemParameters.HighContrast);
 
     internal void ApplyAppearance(bool systemDark, bool contrast)
@@ -148,7 +145,6 @@ public partial class MainWindow
         palette = custom?.Brushes();
         if (palette != null) Resources.MergedDictionaries.Add(palette);
         ColorTheme.StyleWindow(this, custom);
-        foreach (var editor in OwnedWindows.OfType<VisualEditor>()) ColorTheme.StyleWindow(editor, custom);
         SunIcon.Visibility = dark ? Visibility.Collapsed : Visibility.Visible;
         MoonIcon.Visibility = dark ? Visibility.Visible : Visibility.Collapsed;
         var action = contrast ? "Use system default" : dark ? "Switch to light mode" : "Switch to dark mode";

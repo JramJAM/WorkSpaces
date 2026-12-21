@@ -1,58 +1,50 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using Geometry = Jam.VisualEditorGeometry;
 
 namespace Jam;
 
-internal partial class VisualEditor : Window
+internal partial class VisualEditor : UserControl
 {
     readonly Display[] displays;
-    readonly Live[] original;
-    readonly ContentControl[] tiles;
+    readonly List<WindowChoice> choices = [];
+    int index = -1;
+    WindowChoice? Current => index < 0 ? null : choices[index];
     Rect[] frames = [];
     bool updating;
     sealed record Gesture(Point Start, Live Item, bool Resize);
     Gesture? gesture;
 
-    internal Live[] Result { get; }
-    int Index => Member.SelectedIndex;
+    internal event Action? Changed;
+    internal Live[] Result => choices.Where(c => c.Included).Select(c => c.Item).ToArray();
 
-    internal VisualEditor(MainWindow owner, Live[] selected, Display[] displays)
+    internal VisualEditor(Display[] displays)
     {
         InitializeComponent();
-        Owner = owner;
-        SourceInitialized += (_, _) => owner.StyleEditor(this);
-        Resources.MergedDictionaries.Add(owner.Resources);
-        SetBinding(FontSizeProperty, new Binding(nameof(FontSize)) { Source = owner });
-        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
-        MinWidth = Math.Min(Width, 550);
-        MinHeight = Math.Min(Height, 380);
-
         this.displays = displays;
-        original = selected;
-        Result = [.. selected];
-        tiles = selected.Select((_, i) => MakeTile(i)).ToArray();
-        Member.ItemsSource = selected.Select((item, i) => $"{i + 1}. {item.Name}").ToArray();
         Monitor.ItemsSource = displays.Select(d => d.Label).ToArray();
-        Member.SelectionChanged += (_, _) => SelectWindow();
-        Member.SelectedIndex = 0;
         Monitor.SelectionChanged += (_, _) =>
         {
-            if (!updating && Monitor.SelectedIndex >= 0)
-                Change(Geometry.Transfer(Result[Index], displays[Monitor.SelectedIndex]));
+            if (!updating && Current != null && Monitor.SelectedIndex >= 0)
+                Change(Geometry.Transfer(Current.Item, displays[Monitor.SelectedIndex]));
         };
         State.SelectionChanged += (_, _) =>
         {
-            if (!updating && State.SelectedIndex >= 0)
-                Change(Result[Index] with { Maximized = State.SelectedIndex is 1 or 3,
+            if (!updating && Current != null && State.SelectedIndex >= 0)
+                Change(Current.Item with { Maximized = State.SelectedIndex is 1 or 3,
                     Minimized = State.SelectedIndex >= 2, NormalPlacement = null });
         };
-        Reset.Click += (_, _) => Change(original[Index]);
-        Done.Click += (_, _) => DialogResult = true;
+        Reset.Click += (_, _) => { if (Current != null) Change(Current.Original); };
+        Tools.SizeChanged += (_, _) =>
+        {
+            bool compact = Tools.ActualWidth < FontSize * 33;
+            Grid.SetRow(Reset, compact ? 1 : 0);
+            Grid.SetColumn(Reset, compact ? 0 : 2);
+            Grid.SetColumnSpan(Reset, compact ? 2 : 1);
+            Reset.Margin = compact ? new(0, 8, 0, 0) : new(12, 0, 0, 0);
+        };
         Board.SizeChanged += (_, _) => DrawMonitors();
         Board.MouseLeftButtonDown += (_, _) => Board.Focus();
         Board.MouseMove += (_, e) =>
@@ -61,8 +53,13 @@ internal partial class VisualEditor : Window
                 Change(Geometry.Drag(drag.Item, displays, frames, drag.Start, e.GetPosition(Board), drag.Resize));
         };
         Board.MouseLeftButtonUp += (_, _) => Board.ReleaseMouseCapture();
-        Board.LostMouseCapture += (_, _) => gesture = null;
+        Board.LostMouseCapture += (_, _) =>
+        {
+            if (gesture is { } drag && Current?.Item != drag.Item) Changed?.Invoke();
+            gesture = null;
+        };
         Board.PreviewKeyDown += Navigate;
+        SelectWindow(-1);
     }
 
     ContentControl MakeTile(int index)
@@ -75,10 +72,10 @@ internal partial class VisualEditor : Window
         tile.MouseLeftButtonDown += (_, e) =>
         {
             bool resize = e.OriginalSource is Border { Name: "Grip" };
-            Member.SelectedIndex = index;
+            SelectWindow(index);
             Board.Focus();
             if (Board.CaptureMouse())
-                gesture = new(e.GetPosition(Board), Result[index], resize);
+                gesture = new(e.GetPosition(Board), choices[index].Item, resize);
             e.Handled = true;
         };
         return tile;
@@ -115,69 +112,90 @@ internal partial class VisualEditor : Window
             Canvas.SetTop(label, frame.Bottom + 8);
             Board.Children.Add(label);
         }
-        for (int i = 0; i < tiles.Length; i++)
+        for (int i = 0; i < choices.Count; i++)
         {
-            Board.Children.Add(tiles[i]);
+            if (!choices[i].Included) continue;
+            Board.Children.Add(choices[i].Tile);
             DrawTile(i);
         }
     }
 
     void DrawTile(int i)
     {
-        var item = Result[i];
+        var item = choices[i].Item;
         var screen = Geometry.Screen(item, displays);
-        var tile = tiles[i];
+        var tile = choices[i].Tile;
         var name = $"{i + 1}. {item.Name}";
         var state = item.Minimized ? "Minimized" : item.Maximized ? "Maximized" : "";
-        tile.Content = state == "" ? name : $"{name}  ·  {state}";
+        var bounds = Geometry.Preview(item, screen, frames[Array.IndexOf(displays, screen)]);
+        tile.Content = bounds.Width < 5 * FontSize ? $"{i + 1}" :
+            state == "" || bounds.Width < 14 * FontSize ? name : $"{name}  ·  {state}";
         tile.ToolTip = $"{name}  ·  {item.Position}";
         AutomationProperties.SetName(tile, tile.ToolTip.ToString());
-        if (frames.Length > 0)
-            Locate(tile, Geometry.Preview(item, screen, frames[Array.IndexOf(displays, screen)]));
+        Locate(tile, bounds);
     }
 
-    void SelectWindow()
+    internal void SelectWindow(int next)
     {
         Board.ReleaseMouseCapture();
-        for (int i = 0; i < tiles.Length; i++)
+        Current?.Highlight(false);
+        index = next;
+        Current?.Highlight(true);
+        Board.Focusable = Tools.IsEnabled = Current != null;
+        if (Current == null)
         {
-            tiles[i].Tag = i == Index ? "Selected" : null;
-            Panel.SetZIndex(tiles[i], i == Index ? 1 : 0);
+            Monitor.SelectedIndex = State.SelectedIndex = -1;
+            ActiveName.Text = "";
+            Details.Text = "Check a window to add it to the layout.";
+            AutomationProperties.SetName(Board, Details.Text);
+            return;
         }
-        Change(Result[Index]);
+        Current.Row.BringIntoView();
+        ActiveName.Text = $"{index + 1}. {Current.Item.Name}";
+        ShowPlacement(Current.Item);
     }
 
     void Change(Live item)
     {
-        Result[Index] = item;
+        if (Current == null || Current.Item == item) return;
+        Current.Item = item;
+        Current.Describe();
+        ShowPlacement(item);
+        DrawTile(index);
+        if (gesture == null) Changed?.Invoke();
+    }
+
+    void ShowPlacement(Live item)
+    {
         var screen = Geometry.Screen(item, displays);
         var box = Geometry.Visible(item, screen);
         updating = true;
         Monitor.SelectedIndex = Array.IndexOf(displays, screen);
         State.SelectedIndex = (item.Minimized ? 2 : 0) + (item.Maximized ? 1 : 0);
         updating = false;
-        Reset.IsEnabled = item != original[Index];
+        Reset.IsEnabled = item != Current?.Original;
         var fallback = screen.Id != item.Screen.Id ? "Saved display disconnected. Preview on " : "";
         Details.Text = $"{fallback}{screen.Label}  ·  Left {box.X - screen.Work.X}  ·  Top {box.Y - screen.Work.Y}  ·  {box.W} × {box.H}";
         AutomationProperties.SetName(Board, $"{item.Name}, {Details.Text}");
-        DrawTile(Index);
+    }
+
+    internal bool CancelGesture()
+    {
+        if (gesture is not { } drag) return false;
+        Change(drag.Item);
+        gesture = null;
+        Board.ReleaseMouseCapture();
+        return true;
     }
 
     void Navigate(object sender, KeyEventArgs e)
     {
-        if (gesture is { } drag && e.Key == Key.Escape)
-        {
-            Board.ReleaseMouseCapture();
-            Change(drag.Item);
-            e.Handled = true;
-            return;
-        }
-        if (gesture != null || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) return;
+        if (Current == null || gesture != null || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) return;
         int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? 1 : 10;
         int dx = e.Key switch { Key.Left => -step, Key.Right => step, _ => 0 };
         int dy = e.Key switch { Key.Up => -step, Key.Down => step, _ => 0 };
         if (dx == 0 && dy == 0) return;
-        var item = Result[Index];
+        var item = Current.Item;
         Change(Geometry.Adjust(item, Geometry.Screen(item, displays), dx, dy,
             Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)));
         e.Handled = true;
