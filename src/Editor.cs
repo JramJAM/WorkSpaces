@@ -20,11 +20,11 @@ public partial class MainWindow
         Fields.Children.Add(name);
         var focus = new CheckBox
         {
-            Content = Text("Focus mode  ·  Minimize other windows when restoring"),
+            Content = Text("Focus mode  ·  Minimize other windows when applying"),
             IsChecked = previous?.FocusMode ?? false,
             Margin = new(0, 0, 0, 10)
         };
-        AutomationProperties.SetName(focus, "Focus mode, minimize other windows when restoring");
+        AutomationProperties.SetName(focus, "Focus mode, minimize other windows when applying");
         focus.Click += (_, _) => dirty = true;
         Fields.Children.Add(focus);
         Fields.Children.Add(Text("Open windows", bold: true));
@@ -51,7 +51,7 @@ public partial class MainWindow
             var windows = Selection();
             if (windows.Length is < 1 or > 64) { Tell("Select between 1 and 64 windows."); return; }
             var updated = new Layout(title, windows, focus.IsChecked == true);
-            Save(previous == null ? [updated, ..layouts] : layouts.Select(l => l == previous ? updated : l).ToArray());
+            Save(previous == null ? [updated, ..layouts] : layouts.Select(l => l == previous ? updated : l).ToArray(), updated);
         }
 
         var save = Command("Save", Apply, true);

@@ -413,17 +413,59 @@ static partial class Program
               refreshed.FocusMode && ui.Notice.Text.Contains("Kept 1") && desktop.Moves == 0 &&
               desktop.Launches == 0, "Quick Update saves only matched members without moving or launching");
         desktop.Open = [A, B, C, D];
-        Invoke("Restore Studio");
-        await Until(() => ui.Heading.Text == "Workspace restored");
-        Check(desktop.Focused.SequenceEqual([D]) && All<Button>(ui).Any(b => Equals(b.Content, "Undo Restore")),
-              "restore and Focus mode offer immediate undo");
-        await Capture("restore");
+        bool HasButton(string label) => All<Button>(ui).Any(b => AutomationProperties.GetName(b) == label);
+        bool OnList() => ui.Heading.Text == ui.Title && !HasButton("Done") &&
+            !All<Button>(ui.Footer).Any() && !HasButton("Undo Restore");
+        Check(OnList() && HasButton("Apply Studio") && HasButton("Apply Planning"),
+              "each workspace starts with Apply and the footer has no Undo");
+        Invoke("Apply Studio");
+        await Until(() => OnList() && HasButton("Undo Studio"));
+        Check(desktop.Focused.SequenceEqual([D]) && HasButton("Apply Planning") && !HasButton("Apply Studio"),
+              "successful Apply returns directly to list and only its own row offers Undo");
+        await Capture("applied");
+        Invoke("Undo Studio");
+        await Until(() => OnList() && HasButton("Apply Studio"));
+        Check(desktop.Moves == 7 && desktop.Launches == 0 && !HasButton("Undo Studio"),
+              "row Undo reverses Focus mode and positions once, then returns directly to Apply");
+
+        desktop.Open = [A, B, C, D, E with { Bounds = D.Bounds }];
+        Invoke("Apply Planning");
+        await Until(() => OnList() && HasButton("Undo Planning"));
+        Invoke("Apply Studio");
+        await Until(() => OnList() && HasButton("Undo Studio"));
+        Check(HasButton("Apply Planning") && !HasButton("Undo Planning"), "Undo moves to the latest applied row");
+
+        desktop.Open = [A with { Bounds = B.Bounds }, B, C, D];
+        Invoke("Quick Update Studio");
+        await Until(() => ui.Rows.IsEnabled);
+        Check(HasButton("Undo Studio") && store.Load().First().Windows.Any(w => w.SameWindow(A) && w.Bounds == B.Bounds),
+              "Quick Update preserves row Undo");
+        Invoke("Edit Studio");
+        await Until(() => All<CheckBox>(ui.Rows).Count() == 4);
+        All<TextBox>(ui).Single().Text = "Design";
+        Invoke("Save");
+        Check(HasButton("Undo Design") && HasButton("Apply Planning"), "Undo follows a renamed workspace");
+
+        desktop.Open = [A, B, C];
+        Invoke("Apply Planning");
+        await Until(() => ui.Heading.Text == "Check your windows");
+        Check(HasButton("Done") && !All<Button>(ui.Footer).Any(), "failed Apply still reports errors without footer Undo");
         Invoke("Done");
-        Invoke("Undo Restore");
-        await Until(() => ui.Heading.Text == "Restore undone");
-        Check(desktop.Moves == 7 && desktop.Launches == 0 && !All<Button>(ui).Any(b => Equals(b.Content, "Undo Restore")),
-              "one-click undo from home covers members and Focus mode once");
+        Check(HasButton("Undo Design"), "an unsuccessful attempt without changes retains the previous Undo");
+        desktop.Open = [A, B, C, D, E];
+        Invoke("Apply Planning");
+        await Until(() => ui.Heading.Text == "Check your windows");
         Invoke("Done");
+        Check(HasButton("Apply Design") && HasButton("Undo Planning"), "partial Apply moves Undo to the affected row");
+        Invoke("Undo Planning");
+        await Until(() => ui.Heading.Text == "Check your windows");
+        Invoke("Done");
+        Check(HasButton("Undo Planning"), "partial Undo can be retried from the row");
+        desktop.Open = [A, B, C, D];
+        Invoke("Undo Planning");
+        await Until(() => ui.Heading.Text == "Check your windows");
+        Invoke("Done");
+        Check(HasButton("Apply Planning") && HasButton("Apply Design"), "discarded stale window clears row Undo");
         ui.ApplyAppearance(false, false);
         Check(ui.SunIcon.Visibility == Visibility.Visible, "simulated system light updates the toggle");
         ui.ApplyAppearance(true, false);

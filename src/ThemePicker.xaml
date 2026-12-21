@@ -22,7 +22,7 @@
               <DockPanel>
                 <Border DockPanel.Dock="Right" VerticalAlignment="Center" CornerRadius="4"
                         Background="{DynamicResource primaryAction}" Padding="8,5">
-                  <TextBlock Foreground="{DynamicResource onPrimaryAction}" FontSize="11" Text="Restore"/>
+                  <TextBlock Foreground="{DynamicResource onPrimaryAction}" FontSize="11" Text="Apply"/>
                 </Border>
                 <Border Width="57" Height="34" CornerRadius="3" BorderBrush="{DynamicResource secondaryText}"
                         BorderThickness="1" Padding="2" Margin="0,0,9,0">

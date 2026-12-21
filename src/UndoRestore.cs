@@ -36,7 +36,7 @@ internal sealed class UndoRestore(Desktop desktop)
 
             if (restored) pending.Remove(window);
             results.Add(new(window.Name, restored, restored ? "Previous layout restored" :
-                "Couldn't confirm the previous layout. Try Undo Restore again."));
+                "Couldn't confirm the previous layout. Try Undo again from the workspace list."));
         }
         return results;
     }

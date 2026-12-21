@@ -13,7 +13,12 @@ public partial class MainWindow : Window
 {
     readonly Store store;
     readonly Desktop desktop;
-    UndoRestore? undo;
+    sealed record PendingUndo(Layout Owner, UndoRestore Windows);
+    PendingUndo? pendingUndo;
+
+    UndoRestore? UndoFor(Layout item) =>
+        pendingUndo is { } pending && pending.Owner == item ? pending.Windows : null;
+
     Layout[] layouts = [];
     CancellationTokenSource? active;
     bool dirty, closed;
@@ -80,7 +85,7 @@ public partial class MainWindow : Window
         }
     }
 
-    bool Save(Layout[] next)
+    bool Save(Layout[] next, Layout? replacement = null)
     {
         try { store.Save(next); }
         catch (Exception)
@@ -88,6 +93,10 @@ public partial class MainWindow : Window
             Tell("Couldn't save. Check folder access, disk space and the limit of 250 workspaces. Your previous file is unchanged.");
             return false;
         }
+        // Keep Undo on the same workspace through edits, including a rename.
+        // Deleting that workspace discards its snapshot.
+        if (pendingUndo is { } pending && !next.Contains(pending.Owner))
+            pendingUndo = replacement == null ? null : pending with { Owner = replacement };
         layouts = next;
         Home();
         return true;
@@ -148,11 +157,11 @@ public partial class MainWindow : Window
         panel.Children.Add(child);
     }
 
-    void Home()
+    void Home(Layout? selected = null)
     {
         dirty = false;
         Page("JAM WorkSpaces", layouts.Length == 0 ? "Save your first window layout." :
-            "Restore a layout to open missing apps and put windows back in place.");
+            "Apply a layout to open missing apps and put windows back in place.");
         var create = Command("+  New workspace", () => Edit(null), true);
         Actions.Children.Add(create);
         if (layouts.Length == 0)
@@ -174,12 +183,17 @@ public partial class MainWindow : Window
             intro.Children.Add(tip);
             Rows.Children.Add(Card(intro));
         }
+        Button focus = create;
         foreach (var item in layouts)
         {
             var row = new DockPanel();
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center };
-            buttons.Children.Add(Command("Restore", () => _ = Run(item), true, item.Name));
+            bool canUndo = UndoFor(item) != null;
+            var action = Command(canUndo ? "Undo" : "Apply", () => _ = Run(item), true, item.Name);
+            if (canUndo) action.ToolTip = "Put windows back in their previous positions. Newly opened apps stay open.";
+            if (item == selected) focus = action;
+            buttons.Children.Add(action);
             var update = Command("Quick Update", () => _ = QuickUpdate(item), forName: item.Name);
             update.ToolTip = "Save current positions and states for matching windows. Keep other entries unchanged.";
             buttons.Children.Add(update);
@@ -207,19 +221,11 @@ public partial class MainWindow : Window
             row.Children.Add(info);
             Rows.Children.Add(Card(row));
         }
-        if (undo?.Available == true) AddUndo();
-        else Footer.Children.Add(Text("Saved on this PC  ·  Other apps stay open", true));
-        create.Focus();
+        Footer.Children.Add(Text("Saved on this PC  ·  Other apps stay open", true));
+        focus.Focus();
     }
 
     static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
-
-    void AddUndo()
-    {
-        var button = Command("Undo Restore", () => _ = Run(null));
-        button.ToolTip = "Put windows back as they were before the last restore. Newly opened apps stay open.";
-        Footer.Children.Add(button);
-    }
 
     async Task QuickUpdate(Layout item)
     {
@@ -239,7 +245,7 @@ public partial class MainWindow : Window
             if (!item.Windows.SequenceEqual(updated.Windows))
             {
                 double offset = Scroll.VerticalOffset;
-                if (!Save(layouts.Select(l => l == item ? updated : l).ToArray())) return;
+                if (!Save(layouts.Select(l => l == item ? updated : l).ToArray(), updated)) return;
                 Scroll.ScrollToVerticalOffset(offset);
             }
             int skipped = item.Windows.Length - matched;
@@ -255,55 +261,77 @@ public partial class MainWindow : Window
         }
     }
 
-    async Task Run(Layout? item)
+    async Task Run(Layout item)
     {
-        if (active != null || (item == null && undo?.Available != true)) return;
+        if (active != null) return;
         using var cancel = active = new();
-        var restore = item == null ? null : new Restore(desktop);
-        if (restore != null) undo = restore.Undo;
-        Page(item == null ? "Undoing restore" : "Restoring workspace", item?.Name ?? "Apps will stay open.");
+        double offset = Scroll.VerticalOffset;
+        void ReturnToList()
+        {
+            Home(item);
+            Scroll.ScrollToVerticalOffset(offset);
+        }
+
+        var undo = UndoFor(item);
+        var apply = undo == null ? new Restore(desktop) : null;
+        Page(undo == null ? "Applying workspace" : "Undoing changes", item.Name);
         Rows.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 5 });
         Actions.Children.Add(Command("Cancel", cancel.Cancel));
         var progress = new Progress<string>(value => { if (active == cancel) Tell(value); });
+        bool success = false;
         try
         {
-            var results = await Task.Run(() => item == null
-                ? undo!.Run(progress, cancel.Token)
-                : restore!.Run(item, progress, cancel.Token));
+            var results = await Task.Run(() => undo != null
+                ? undo.Run(progress, cancel.Token)
+                : apply!.Run(item, progress, cancel.Token));
             if (closed) return;
             int count = results.Count(r => r.Placed);
-            string summary = item == null ? $"{count} of {results.Count} put back. Apps stayed open." :
+            string summary = undo != null ? $"{count} of {results.Count} put back. Apps stayed open." :
                 $"{item.Name}  ·  {count} of {results.Count} positioned";
-            if (item?.FocusMode == true)
+            if (apply != null && item.FocusMode)
             {
-                var focus = restore!.FocusResults;
+                var focus = apply.FocusResults;
                 summary += count == 0 ? "  ·  Focus mode skipped" :
                     $"  ·  Focus mode minimized {focus.Count(r => r.Placed)} of {focus.Count}";
                 results.AddRange(focus.Where(r => !r.Placed));
             }
-            Page(results.Any(r => !r.Placed) ? "Check your windows" :
-                item == null ? "Restore undone" : "Workspace restored", summary);
-            foreach (var result in results)
+            success = results.All(r => r.Placed);
+            if (!success)
             {
-                var details = new StackPanel();
-                details.Children.Add(Text(result.Name, bold: true));
-                details.Children.Add(Text(result.Message, true));
-                Rows.Children.Add(Card(details));
+                Page("Check your windows", summary);
+                foreach (var result in results)
+                {
+                    var details = new StackPanel();
+                    details.Children.Add(Text(result.Name, bold: true));
+                    details.Children.Add(Text(result.Message, true));
+                    Rows.Children.Add(Card(details));
+                }
             }
         }
         catch (OperationCanceledException)
         {
-            Page(item == null ? "Undo canceled" : "Restore canceled", "Changes already made remain in place.");
+            Page(undo == null ? "Apply canceled" : "Undo canceled", "Changes already made remain in place.");
         }
         catch (Exception)
         {
-            Page(item == null ? "Undo interrupted" : "Restore interrupted", "Check your displays and open apps, then try again.");
+            Page(undo == null ? "Apply interrupted" : "Undo interrupted", "Check your displays and open apps, then try again.");
         }
-        finally { active = null; }
+        finally
+        {
+            active = null;
+            // A partial apply can still be reversed. An attempt that failed
+            // before touching any existing windows keeps the previous Undo.
+            if (apply?.Undo.Available == true) pendingUndo = new(item, apply.Undo);
+            else if (success || undo?.Available == false) pendingUndo = null;
+        }
         if (closed) return;
-        if (undo?.Available == true) AddUndo();
-        back = Home;
-        var done = Command("Done", Home, true);
+        if (success)
+        {
+            ReturnToList();
+            return;
+        }
+        back = ReturnToList;
+        var done = Command("Done", ReturnToList, true);
         Actions.Children.Add(done);
         done.Focus();
     }
