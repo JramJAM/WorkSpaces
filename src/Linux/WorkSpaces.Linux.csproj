@@ -12,9 +12,15 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="../../assets/WorkSpaces.ico" Link="WorkSpaces.ico" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="$(IntermediateOutputPath)WorkSpaces.png" Link="WorkSpaces.png" CopyToOutputDirectory="PreserveNewest"/>
     <Compile Include="../Models.cs;../Restore.cs;../UndoRestore.cs;../MonitorProfiles.cs;../VisualEditorGeometry.cs"/>
     <Compile Include="../AppearanceStore.cs;../ColorTheme.cs;../ThemeLibrary.cs"/>
     <InternalsVisibleTo Include="WorkSpaces.Linux.Tests"/>
   </ItemGroup>
+  <Target Name="ExtractLinuxIcon" BeforeTargets="PrepareForBuild"
+          Inputs="../../assets/WorkSpaces.ico;../../scripts/linux-icon.sh"
+          Outputs="$(IntermediateOutputPath)WorkSpaces.png">
+    <MakeDir Directories="$(IntermediateOutputPath)"/>
+    <Exec Command="bash ../../scripts/linux-icon.sh ../../assets/WorkSpaces.ico &quot;$(IntermediateOutputPath)WorkSpaces.png&quot;"/>
+  </Target>
 </Project>

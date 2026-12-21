@@ -15,6 +15,7 @@ internal sealed partial class MainWindow
 
     internal async Task Edit(Layout? original, bool captureAll = false)
     {
+        if (original != null && !Compatible(original)) { Tell(BackendHint); return; }
         if (Busy || !Discard()) return;
         var displays = Connected();
         if (!MonitorProfiles.Identifiable(displays))

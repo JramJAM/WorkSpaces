@@ -8,8 +8,11 @@ namespace Jam;
 internal sealed partial class MainWindow
 {
     readonly Store store;
-    readonly Desktop desktop;
-    readonly bool supported;
+    Desktop desktop;
+    readonly bool fallbackSupported;
+    bool supported => desktop is GnomeDesktop gnome ? gnome.Connected : fallbackSupported;
+    readonly bool offerWayland;
+    readonly nint connection = Gtk.Box(false);
     readonly string limitation;
     readonly nint root = Gtk.Box(true, 12);
     readonly nint page = Gtk.Box(true, 12);
@@ -22,18 +25,20 @@ internal sealed partial class MainWindow
     internal Layout[] Layouts { get; private set; } = [];
     internal bool Busy => operation != null;
     internal bool Closed { get; private set; }
-    internal static string Icon => Path.Combine(AppContext.BaseDirectory, "WorkSpaces.ico");
+    internal static string Icon => Path.Combine(AppContext.BaseDirectory, "WorkSpaces.png");
     CancellationTokenSource? operation;
     Layout? lastEdited;
     (Layout Item, UndoRestore Undo)? pending;
     Action? back;
     Func<bool>? dirty;
 
-    internal MainWindow(Store store, Desktop desktop, bool? supported = null)
+    internal MainWindow(Store store, Desktop desktop, bool? supported = null, nint application = 0)
     {
         this.store = store;
         this.desktop = desktop;
-        this.supported = supported ?? Native.Supported;
+        fallbackSupported = supported ?? Native.Supported;
+        offerWayland = application != 0 && IsGnomeSession();
+        if (application != 0) gtk_application_add_window(application, Window);
         limitation = supported == null ? Native.Notice : "";
         gtk_window_set_title(Window, "JAM WorkSpaces");
         gtk_window_set_default_size(Window, 908, 660);
@@ -41,7 +46,8 @@ internal sealed partial class MainWindow
         Add(Window, root);
         Margin(root, 18);
         Pack(root, page, true);
-        if (limitation.Length > 0) Pack(root, Label(limitation, "dim-label"));
+        Pack(root, connection);
+        if (!offerWayland && limitation.Length > 0) Pack(connection, Label(limitation, "dim-label"), true);
         var bar = Gtk.Box(false);
         Pack(bar, status, true);
         cancel = Button("Cancel", () => operation?.Cancel());
@@ -62,8 +68,8 @@ internal sealed partial class MainWindow
             operation?.Cancel();
             StopTray();
         });
-        On(gdk_screen_get_default(), "monitors-changed", RefreshHome);
-        On(gdk_screen_get_default(), "size-changed", RefreshHome);
+        On(gdk_screen_get_default(), "monitors-changed", RefreshMonitors);
+        On(gdk_screen_get_default(), "size-changed", RefreshMonitors);
         Show(Window);
         Load();
     }
@@ -102,6 +108,7 @@ internal sealed partial class MainWindow
     {
         Clear(page);
         HomeVisible = false;
+        if (offerWayland) Clear(connection);
         Editor = null;
         SaveDraft = null;
         RefreshDraft = null;
@@ -117,7 +124,7 @@ internal sealed partial class MainWindow
 
     Display[] Connected()
     {
-        try { return desktop.Displays(); }
+        try { return desktop is GnomeDesktop gnome ? gnome.CachedDisplays : desktop.Displays(); }
         catch (Exception) { return []; }
     }
 
@@ -125,11 +132,13 @@ internal sealed partial class MainWindow
     {
         var row = Header("JAM WorkSpaces");
         HomeVisible = true;
+        if (offerWayland) ConnectionBar();
         var create = Button("New workspace", () => _ = Edit(null), "suggested-action");
         Enable(create, supported);
         Pack(row, create);
-        var open = Button("Open Visual Editor", () => _ = Edit(lastEdited ?? Layouts[0]));
-        Enable(open, Layouts.Length > 0);
+        var current = lastEdited != null && Compatible(lastEdited) ? lastEdited : Layouts.FirstOrDefault(Compatible);
+        var open = Button("Open Visual Editor", () => _ = Edit(current));
+        Enable(open, current != null);
         Pack(row, open);
         var list = Gtk.Box(true, 10);
         Margin(list, 4);
@@ -142,6 +151,7 @@ internal sealed partial class MainWindow
             Pack(intro, Label("Start with your windows in place", "heading"));
             Pack(intro, Label(supported
                 ? "Arrange your apps and choose New workspace. Pick the windows to remember and name your layout."
+                : offerWayland ? "Enable the companion extension, then connect to GNOME to capture Wayland windows."
                 : "Use an X11 desktop with a compatible window manager to capture and apply layouts."));
             Pack(list, intro);
         }
@@ -174,6 +184,7 @@ internal sealed partial class MainWindow
         if (item.Profiles?.Length > 0 || !MonitorProfiles.Exact(profile, displays))
             details += "  ·  " + (MonitorProfiles.Exact(profile, displays) ? "Current setup" : "Closest layout") +
                 " of " + (1 + (item.Profiles?.Length ?? 0));
+        if (!Compatible(item)) details += item.Windows[0].Handle < 0 ? "  ·  Connect to GNOME" : "  ·  X11 layout";
         Pack(info, Label(details, "dim-label"));
         Pack(row, info, true);
         void Action(string text, Action click, bool enabled, bool primary = false)
@@ -183,9 +194,10 @@ internal sealed partial class MainWindow
             Enable(button, enabled);
             Pack(row, button);
         }
-        Action("Edit", () => _ = Edit(item), true);
-        Action("Quick Update", () => _ = QuickUpdate(item), supported);
-        Action(pending?.Item == item ? "Undo" : "Apply", () => _ = Run(item), supported, true);
+        bool compatible = Compatible(item);
+        Action("Edit", () => _ = Edit(item), compatible);
+        Action("Quick Update", () => _ = QuickUpdate(item), supported && compatible);
+        Action(pending?.Item == item ? "Undo" : "Apply", () => _ = Run(item), supported && compatible, true);
         return row;
     }
 
@@ -215,6 +227,7 @@ internal sealed partial class MainWindow
         if (Busy || Closed) return;
         using var source = operation = new();
         Enable(page, false);
+        Enable(connection, false);
         Show(cancel);
         Tell(message);
         try { await action(source.Token); }
@@ -226,6 +239,12 @@ internal sealed partial class MainWindow
             if (!Closed)
             {
                 Enable(page, true);
+                Enable(connection, true);
+                if (desktop is GnomeDesktop { Disconnected: true })
+                {
+                    if (HomeVisible) Home();
+                    Tell("GNOME access ended. Return to the list and reconnect before arranging windows.");
+                }
                 gtk_widget_hide(cancel);
                 if (tray == 0 || !TrayAvailable) PresentIfHidden();
             }
@@ -234,6 +253,7 @@ internal sealed partial class MainWindow
 
     internal Task QuickUpdate(Layout item) => Work("Finding matching windows…", async token =>
     {
+        if (!Compatible(item)) { Tell(BackendHint); return; }
         var displays = Connected();
         var profile = MonitorProfiles.Select(item, displays);
         var (updated, matched) = await Task.Run(() =>
@@ -253,6 +273,7 @@ internal sealed partial class MainWindow
 
     internal Task Run(Layout item, bool force = false) => Work("Preparing workspace…", async token =>
     {
+        if (!Compatible(item)) { Tell(BackendHint); return; }
         var undo = !force && pending?.Item == item ? pending?.Undo : null;
         var apply = undo == null ? new Restore(desktop) : null;
         var source = operation;

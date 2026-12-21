@@ -95,8 +95,7 @@ internal static class Program
                 Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
                 instance = Acquire(folder);
                 if (instance == null) { result = 1; return; }
-                ui = new MainWindow(new Store(folder), new Desktop());
-                gtk_application_add_window(app, ui.Window);
+                ui = new MainWindow(new Store(folder), new Desktop(), application: app);
                 ui.StartTray();
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -118,7 +117,6 @@ internal static class Program
     }
 
     [DllImport(LIB)] static extern nint gtk_application_new(string id, int flags);
-    [DllImport(LIB)] static extern void gtk_application_add_window(nint app, nint window);
     [DllImport("libgio-2.0.so.0")] static extern int g_application_run(nint app, int argc, nint argv);
 
     static int SmokeTest()

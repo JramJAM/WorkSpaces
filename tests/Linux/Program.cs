@@ -24,6 +24,7 @@ static partial class Program
             MatchingTests.Run();
             MonitorProfileTests(In("monitors"));
             await RestoreTests();
+            await GnomeTests.Run();
             Profiles(In("profiles"));
             ThemeFiles(In("library"));
             Preferences(In("appearance"));

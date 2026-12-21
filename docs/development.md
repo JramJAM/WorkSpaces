@@ -1,6 +1,6 @@
 # Build JAM WorkSpaces
 
-Both builds use .NET 10 and the same source for layouts, monitor profiles, matching, placement calculations, the restore and Undo operations, visual editor geometry, theme import and preference storage. The Linux project compiles these files directly. WPF and Win32 stay in the Windows target. GTK 3 and XCB are isolated under `src/Linux/`. Both test projects compile the same fixtures and tests in `tests/CoreTests.cs`, `MatchingTests.cs`, `MonitorProfileTests.cs` and `RestoreTests.cs`.
+Both builds use .NET 10 and the same source for layouts, monitor profiles, matching, placement calculations, the restore and Undo operations, visual editor geometry, theme import and preference storage. The Linux project compiles these files directly. WPF and Win32 stay in the Windows target. GTK 3, XCB and the GNOME Shell adapter are isolated under `src/Linux/`. Both test projects compile the same fixtures and tests in `tests/CoreTests.cs`, `MatchingTests.cs`, `MonitorProfileTests.cs` and `RestoreTests.cs`.
 
 ## Windows
 
@@ -51,6 +51,14 @@ tar -C build/extracted -xzf build/workspaces-linux.tar.gz
 ```
 
 Keep the executable shell launcher at mode 755 with LF line endings and its lowercase `app/` directory beside it. Linux includes the runtime guide from `docs/linux.md` as `app/README.md` and the project license. The public root manual and screenshots describe the published Windows release. Reconcile the manuals and verify the appropriate screenshots in each package when preparing a requested cross-platform release.
+
+### GNOME Shell companion
+
+The [Linux guide](linux.md) covers opt-in setup and removal for GNOME Wayland. Check the installed Shell major before testing. The [GNOME 45 module change](https://gjs.guide/extensions/upgrading/gnome-shell-45.html) requires separate entry points for 43 (legacy imports) and 46 (ES modules). The builder combines each with the same window and permission code. The independently installed JavaScript companion is GPL-2.0-or-later with source and license under `app/gnome/`. WorkSpaces remains under its original license. Both Linux scripts in the runtime folder need mode 755. Building on Linux requires Bash and GNU coreutils. The GTK icon is the original 256-pixel PNG extracted from the Windows icon by `scripts/linux-icon.sh`.
+
+The GTK application requests a grant over the session bus. The companion matches its unique bus sender, process and focused native GTK window, then asks for confirmation in GNOME Shell. The grant is local to that connection. The interface supports connecting, disconnecting, taking a snapshot and changing a previously observed window. It provides no command execution or app launching. The adapter checks the desktop, monitor layout, process start and window identity before changes, then observes the result. Negative window handles keep native GNOME identities separate from X11. Both use the same application matching, editor, restore, Focus mode, Undo and storage code.
+
+With Node.js installed (tested on 22), `scripts/test-linux.sh` also checks the actual extension window code against fake Mutter objects without accessing a display. The Linux test project includes a simulated Shell for failure, permission, monitor, cancellation and restore paths. For compositor testing use a disposable Linux environment with its own home, Xvfb, D-Bus, GNOME Shell, Mutter and private XDG directories. Never install a test extension in a personal session. Run GNOME Shell nested on the isolated Xvfb display with `--wayland --nested --no-x11`. Install the matching build in that environment before starting Shell and enable it when the private session is ready. Use only disposable native Wayland clients. Verify denial before approval and from another bus connection, capture two windows, change their frame and states, apply with Focus mode, undo, refresh, disconnect and verify loss of access. Check that disabling revokes an active grant and removal preserves unexpected files. Repeat for both versions. Standard WSLg alone cannot perform this test.
 
 ## Custom themes
 

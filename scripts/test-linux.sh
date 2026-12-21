@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
+if command -v node >/dev/null 2>&1; then
+    cat src/Linux/gnome/windows.js tests/Linux/gnome-windows.js | node -
+else
+    echo 'Skipping GNOME Shell model checks (install Node.js to run).'
+fi
 dotnet build tests/Linux -c Release
 testdll=tests/Linux/bin/Release/net10.0/WorkSpaces.Linux.Tests.dll
 dotnet "$testdll"

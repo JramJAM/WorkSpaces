@@ -1,0 +1,80 @@
+#!/bin/bash
+# Copyright (C) 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
+set -euo pipefail
+umask 077
+uuid=jam-workspaces@jramjam.github.io
+here=$(dirname -- "$(readlink -f -- "$0")")
+root=${XDG_DATA_HOME:-"$HOME/.local/share"}/gnome-shell/extensions
+dest="$root/$uuid"
+fail() { printf '%s\n' "$1" >&2; exit 1; }
+[[ $EUID != 0 && $root = /* ]] || fail 'Run as your desktop user without sudo, with an absolute data directory.'
+[[ $# == 1 ]] || fail 'Use ./app/wayland install, enable, status, disable or remove.'
+
+same_file() {
+    local a b
+    a=$(sha256sum < "$1") && b=$(sha256sum < "$2") && [[ $a == "$b" ]]
+}
+
+verify_installation() {
+    local name major
+    [[ -d $dest && ! -L $dest && -O $dest ]] || fail 'No local installation found.'
+    shopt -s nullglob dotglob
+    files=("$dest"/*)
+    [[ ${#files[@]} == 3 ]] || fail 'Unexpected contents. Your installation was left untouched.'
+    for name in extension.js metadata.json COPYING; do
+        [[ -f $dest/$name && ! -L $dest/$name && -O $dest/$name ]] || fail 'Unexpected installation.'
+    done
+    same_file "$here/gnome/COPYING" "$dest/COPYING" || fail 'The license file differs. Check your installation.'
+    for major in 43 46; do
+        if same_file "$here/gnome/$major/extension.js" "$dest/extension.js" &&
+            same_file "$here/gnome/$major/metadata.json" "$dest/metadata.json"; then
+            return 0
+        fi
+    done
+    fail 'This extension differs from the bundled copy. Review the installed files.'
+}
+
+case "$1" in
+    install)
+        version=$(LC_ALL=C gnome-shell --version) || fail 'GNOME Shell is required.'
+        case "$version" in
+            'GNOME Shell 43.'*) major=43 ;;
+            'GNOME Shell 46.'*) major=46 ;;
+            *) fail 'This companion supports GNOME Shell 43 and 46 on Wayland.' ;;
+        esac
+        [[ ! -L $dest && ! -e $dest ]] ||
+            fail 'An extension already exists. Disable it and review the installed copy before removing it.'
+        mkdir -p -- "$root"
+        stage=$(mktemp -d "$root/.jam-workspaces-XXXXXXXX")
+        trap 'rm -f -- "$stage"/{metadata.json,extension.js,COPYING}; rmdir -- "$stage" 2>/dev/null || true' EXIT
+        install -m600 "$here/gnome/$major"/{metadata.json,extension.js} "$here/gnome/COPYING" "$stage/"
+        mv -Tn -- "$stage" "$dest"
+        [[ ! -e $stage ]] || fail 'Installation canceled because the destination changed.'
+        trap - EXIT
+        echo 'Installed for this account. Sign out and back in, then run ./app/wayland enable.'
+        ;;
+    enable)
+        [[ ${XDG_SESSION_TYPE:-} == wayland ]] || fail 'Sign in to GNOME on Wayland first.'
+        verify_installation
+        gnome-extensions enable "$uuid"
+        gnome-extensions info "$uuid"
+        ;;
+    status)
+        gnome-extensions info "$uuid"
+        ;;
+    disable)
+        gnome-extensions disable "$uuid"
+        ;;
+    remove)
+        verify_installation
+        enabled=$(gnome-extensions list --enabled) || fail 'Check the extension state from your GNOME session.'
+        if grep -Fx "$uuid" <<<"$enabled" >/dev/null; then
+            fail 'Disable the extension before removal.'
+        fi
+        rm -- "$dest"/{extension.js,metadata.json,COPYING}
+        rmdir -- "$dest"
+        echo 'Removed the companion. Your layouts are unchanged.'
+        ;;
+    *) fail 'Use ./app/wayland install, enable, status, disable or remove.' ;;
+esac

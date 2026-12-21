@@ -31,6 +31,9 @@ internal sealed partial class MainWindow
 
     internal void StartTray()
     {
+        // GtkStatusIcon requires XEmbed and can issue critical warnings
+        // on GTK's native Wayland display.
+        if (DisplayType != "GdkX11Display") return;
         var level = gtk_main_level();
         tray = gtk_status_icon_new_from_file(Icon);
         gtk_status_icon_set_tooltip_text(tray, "JAM WorkSpaces");
@@ -92,7 +95,7 @@ internal sealed partial class MainWindow
         var submenu = gtk_menu_new();
         gtk_menu_item_set_submenu(apply, submenu);
         foreach (var item in Layouts)
-            Item(submenu, item.Name, () => { if (Ready() && Layouts.Contains(item)) _ = Run(item, true); });
+            Item(submenu, item.Name, () => { if (Ready() && Layouts.Contains(item)) _ = Run(item, true); }, Compatible(item));
         var undo = pending;
         Item(menu, undo == null ? "Undo" : "Undo  ·  " + undo.Value.Item.Name, () =>
         {

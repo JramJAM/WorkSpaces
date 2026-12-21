@@ -11,7 +11,7 @@ fail() {
     fi
     exit 1
 }
-for file in WorkSpaces.Linux.dll WorkSpaces.Linux.deps.json WorkSpaces.Linux.runtimeconfig.json WorkSpaces.ico; do
+for file in WorkSpaces.Linux.dll WorkSpaces.Linux.deps.json WorkSpaces.Linux.runtimeconfig.json WorkSpaces.png; do
     [ -r "$here/app/$file" ] ||
         fail 'Keep JAM WorkSpaces and the complete app folder together.'
 done
