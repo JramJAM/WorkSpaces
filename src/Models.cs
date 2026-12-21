@@ -19,6 +19,11 @@ internal record AppId(string Exe, string Package)
 internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
                      Display Screen, Box Bounds, bool Maximized, bool Minimized)
 {
+    // Windows keeps a separate normal rectangle behind a maximized window.
+    // It is only needed for undo in the current session.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Box? NormalPlacement { get; init; }
+
     internal bool SameApp(Live other) => StringComparer.OrdinalIgnoreCase.Equals(App.Key, other.App.Key);
     internal bool SameWindow(Live other) => SameApp(other) && Pid == other.Pid &&
         Handle == other.Handle && Started == other.Started && Started > 0;
@@ -54,7 +59,7 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
     }
 }
 
-internal record Layout(string Name, Live[] Windows);
+internal record Layout(string Name, Live[] Windows, bool FocusMode = false);
 internal record Library(int Version, Layout[] Layouts);
 
 internal sealed class Store(string folder)

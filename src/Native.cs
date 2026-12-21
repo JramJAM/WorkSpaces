@@ -51,7 +51,10 @@ internal static partial class Native
             string name = app.Exe.Length > 0 ? Path.GetFileNameWithoutExtension(app.Exe)
                 : app.Package.Split('_')[0].Split('.')[^1];
             if (string.IsNullOrWhiteSpace(name)) name = app.Package;
-            result.Add(new Live(app, name, hwnd, pid, started, screen, bounds, maximized, minimized));
+            result.Add(new Live(app, name, hwnd, pid, started, screen, bounds, maximized, minimized)
+            {
+                NormalPlacement = maximized && !minimized ? NormalBounds(hwnd) : null
+            });
             return true;
         }, 0);
         return result.ToArray();

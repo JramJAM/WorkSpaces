@@ -18,6 +18,15 @@ public partial class MainWindow
         name.TextChanged += (_, _) => dirty = true;
         Fields.Children.Add(new Border { Margin = new(0, 14, 0, 0), Child = Text("Workspace name", bold: true) });
         Fields.Children.Add(name);
+        var focus = new CheckBox
+        {
+            Content = Text("Focus mode  ·  Minimize other windows when restoring"),
+            IsChecked = previous?.FocusMode ?? false,
+            Margin = new(0, 0, 0, 10)
+        };
+        AutomationProperties.SetName(focus, "Focus mode, minimize other windows when restoring");
+        focus.Click += (_, _) => dirty = true;
+        Fields.Children.Add(focus);
         Fields.Children.Add(Text("Open windows", bold: true));
 
         Dictionary<CheckBox, Live> choices = [];
@@ -41,7 +50,7 @@ public partial class MainWindow
             }
             var windows = Selection();
             if (windows.Length is < 1 or > 64) { Tell("Select between 1 and 64 windows."); return; }
-            var updated = new Layout(title, windows);
+            var updated = new Layout(title, windows, focus.IsChecked == true);
             Save(previous == null ? [updated, ..layouts] : layouts.Select(l => l == previous ? updated : l).ToArray());
         }
 

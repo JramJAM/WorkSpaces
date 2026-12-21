@@ -24,12 +24,26 @@ static partial class Program
     {
         internal Live[] Open = [A, B, C, D, E];
         internal int Launches, Moves, Delay;
+        internal List<Live> Focused = [];
+        internal List<Live> Placements = [];
+        internal CancellationTokenSource? Stop;
+        internal CancellationTokenSource? StopAfterPlace;
+        internal override bool CanMinimize(Live window) => true;
+        internal override Task<bool> Minimize(Live window, CancellationToken token)
+        {
+            Focused.Add(window);
+            Stop?.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(window != E);
+        }
         internal override Live[] Scan() => Delay-- > 0 ? [] : Open;
         internal override Display[] Displays() => [MainScreen, Left];
         internal override bool Launch(AppId app) { Launches++; return app == A.App; }
         internal override Task<bool> Place(Live window, Box box, bool maximize, bool minimize, CancellationToken token)
         {
+            Placements.Add(window);
             Moves++;
+            StopAfterPlace?.Cancel();
             return Task.FromResult(window != E);
         }
     }
@@ -73,6 +87,13 @@ static partial class Program
         Check(store.Load().Length == 0 && !Directory.Exists(root), "empty profile has no writes");
         store.Save([new("Studio", [A, B])]);
         Check(store.Load().Single().Windows.SequenceEqual([A, B]), "private round trip");
+        var legacy = Path.Combine(root, "workspaces.json");
+        File.WriteAllText(legacy, File.ReadAllText(legacy).Replace(",\"FocusMode\":false", ""));
+        Check(!File.ReadAllText(legacy).Contains("FocusMode") && !store.Load().Single().FocusMode,
+              "legacy workspaces default to Focus mode off");
+        store.Save([new("Studio", [C with { NormalPlacement = A.Bounds }], true)]);
+        Check(store.Load().Single().FocusMode && !File.ReadAllText(legacy).Contains("NormalPlacement"),
+              "Focus mode persists, undo geometry stays private to the session");
         store.Save([new("Studio", [A])]);
         var path = Path.Combine(root, "workspaces.json");
         var original = File.ReadAllBytes(path);
@@ -154,6 +175,15 @@ static partial class Program
             Check(!await Native.PlaceAsync(w with { Started = 1 }, target, false, default), "stale process refused");
             Check(await Native.PlaceAsync(w, target, false, default), "native position and size");
             Check(await Native.PlaceAsync(w, area, true, default), "native maximize");
+            var maximized = desktop.Scan().Single();
+            var undo = new UndoRestore(desktop);
+            undo.Remember(maximized);
+            Check(!await Native.FocusMinimize(maximized with { Started = 1 }, default) && !desktop.Scan().Single().Minimized,
+                  "native focus rejects stale identity");
+            Check(await Native.FocusMinimize(maximized, default) && desktop.Scan().Single().Minimized,
+                  "native focus minimizes only the disposable window");
+            Check((await undo.Run(new Progress<string>(), default)).Single().Placed &&
+                  desktop.Scan().Single() == maximized, "native undo restores maximized and hidden normal bounds");
             Check(await Native.PlaceAsync(w, target, false, default), "native normal restore");
             Live Current() => Native.Scan(child.Id).Single();
             ShowWindowAsync((nint)w.Handle, 6);
@@ -163,7 +193,12 @@ static partial class Program
             var moved = small.Bounds with { X = area.X + 95, Y = area.Y + 90 };
             Check(await Native.PlaceAsync(small, moved, false, default, true) &&
                 Current().Bounds == moved, "change restore bounds while minimized");
+            var minimizedBefore = Current();
+            undo.Remember(minimizedBefore);
             Check(await Native.PlaceAsync(small, area, true, default), "visible layout overrides minimized");
+            Check((await undo.Run(new Progress<string>(), default)).Single().Placed && Current() == minimizedBefore,
+                  "native undo recovers a previously minimized window and its restore bounds");
+            Check(await Native.PlaceAsync(small, area, true, default), "maximize after undo");
             ShowWindowAsync((nint)w.Handle, 6);
             await Until(() => Current().Minimized);
             Check(Current().Maximized && Current().Bounds != area, "capture prior maximize");
@@ -181,6 +216,8 @@ static partial class Program
             var run = new Restore(desktop, 30, 150);
             Check((await run.Run(layout, new Progress<string>(), default)).Single().Placed &&
                   Current().Minimized && Current().Bounds == moved, "minimize reused window");
+            Check((await run.Undo.Run(new Progress<string>(), default)).Single().Placed && !Current().Minimized,
+                  "native undo reverses a restore without closing the app");
             child.CloseMainWindow();
             Check(child.WaitForExit(4000), "close before relaunch");
             child.Dispose();
@@ -189,6 +226,7 @@ static partial class Program
             File.Delete(signal);
             var result = await run.Run(layout, new Progress<string>(), default);
             child = desktop.Child;
+            Check(!run.Undo.Available, "newly launched app excluded from undo");
             Check(result.Single().Placed && child != null && child.Id != w.Pid &&
                   Current().Minimized && Current().Bounds == moved, "relaunch and apply minimized layout");
         }
@@ -250,8 +288,9 @@ static partial class Program
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Capture("empty");
         Invoke("+  New workspace");
-        await Until(() => All<CheckBox>(ui).Count() == 5);
+        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "new workspace has no empty notice");
+        Check(All<CheckBox>(ui.Fields).Single().IsChecked == false, "new workspace defaults to Focus mode off");
         Invoke("Save");
         Check(ui.Notice.IsVisible && ui.Notice.Text.Length > 0, "validation still visible");
         All<TextBox>(ui).Single().Text = "Planning";
@@ -259,7 +298,7 @@ static partial class Program
             choice.IsChecked = true;
         Invoke("Save");
         Invoke("+  New workspace");
-        await Until(() => All<CheckBox>(ui).Count() == 5);
+        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
         Check(All<CheckBox>(ui).Any(c => AutomationProperties.GetName(c).Contains("Minimized")), "new picker includes minimized");
         All<TextBox>(ui).Single().Text = "Art studio";
         foreach (var choice in All<CheckBox>(ui).Where(c => new[] { A.Name, B.Name, C.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
@@ -323,7 +362,7 @@ static partial class Program
         Check(store.Load().First().Windows.Contains(minimized), "minimized state persisted");
         desktop.Open = [A with { Bounds = B.Bounds }, minimized, C, D, E];
         Invoke("Edit Art studio");
-        await Until(() => All<CheckBox>(ui).Count() == 5);
+        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
         Check(All<CheckBox>(ui).Any(c => c.IsChecked == true && AutomationProperties.GetName(c).Contains("Minimized")),
               "edit picker checks minimized window");
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "edit workspace has no empty notice");
@@ -337,20 +376,53 @@ static partial class Program
         ui.Width = 780;
         Pick(0);
         desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
+        All<CheckBox>(ui.Fields).Single().IsChecked = true;
         All<TextBox>(ui).Single().Text = "Studio";
         Invoke("Save");
         Check(store.Load().First().Name == "Studio" && store.Load().First().Windows.Contains(A), "rename keeps saved geometry");
         Invoke("Edit Studio");
-        await Until(() => All<CheckBox>(ui).Count() == 5);
+        await Until(() => All<CheckBox>(ui.Rows).Count() == 5);
+        Check(All<CheckBox>(ui.Fields).Single().IsChecked == true &&
+              !store.Load().Last().FocusMode, "Focus mode saved independently and reopened");
         Invoke("Refresh");
         await Until(() => All<Button>(ui).Any(b => b.IsEnabled && AutomationProperties.GetName(b) == "Save"));
         Invoke("Save");
         Check(store.Load().First().Windows.Single(w => w.Name == A.Name).Bounds == B.Bounds, "refresh updates geometry");
         Check(store.Load().First().Windows.Single(w => w.Name == A.Name).Minimized &&
               !store.Load().First().Windows.Single(w => w.Name == B.Name).Minimized, "refresh both state changes");
+        var prior = store.Load().First();
+        var path = Path.Combine(folder, "workspaces.json");
+        var savedBytes = File.ReadAllBytes(path);
+        desktop.Open = [D];
+        Invoke("Quick Update Studio");
+        await Until(() => ui.Rows.IsEnabled);
+        Check(ui.Notice.Text.Contains("No unique") && File.ReadAllBytes(path).SequenceEqual(savedBytes),
+              "Quick Update without matches leaves the profile intact");
+        desktop.Open = [A, C, D];
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Invoke("Quick Update Studio");
+            await Until(() => ui.Rows.IsEnabled);
+            Check(ui.Notice.Text.Contains("Couldn't save"), "Quick Update reports a failed write");
+        }
+        Check(File.ReadAllBytes(path).SequenceEqual(savedBytes), "failed Quick Update preserves original");
+        Invoke("Quick Update Studio");
+        await Until(() => ui.Rows.IsEnabled);
+        var refreshed = store.Load().First();
+        Check(refreshed.Windows.SequenceEqual(prior.Windows.Select(w => w.SameApp(A) ? A : w)) &&
+              refreshed.FocusMode && ui.Notice.Text.Contains("Kept 1") && desktop.Moves == 0 &&
+              desktop.Launches == 0, "Quick Update saves only matched members without moving or launching");
+        desktop.Open = [A, B, C, D];
         Invoke("Restore Studio");
-        await Until(() => All<TextBlock>(ui).Any(t => t.Text == "Workspace restored"));
-        Check(true, "restore through the interface with simulated apps");
+        await Until(() => ui.Heading.Text == "Workspace restored");
+        Check(desktop.Focused.SequenceEqual([D]) && All<Button>(ui).Any(b => Equals(b.Content, "Undo Restore")),
+              "restore and Focus mode offer immediate undo");
+        await Capture("restore");
+        Invoke("Done");
+        Invoke("Undo Restore");
+        await Until(() => ui.Heading.Text == "Restore undone");
+        Check(desktop.Moves == 7 && desktop.Launches == 0 && !All<Button>(ui).Any(b => Equals(b.Content, "Undo Restore")),
+              "one-click undo from home covers members and Focus mode once");
         Invoke("Done");
         ui.ApplyAppearance(false, false);
         Check(ui.SunIcon.Visibility == Visibility.Visible, "simulated system light updates the toggle");
@@ -387,6 +459,8 @@ static partial class Program
             int result = 0;
             try
             {
+                MatchingTests.Run();
+                await RestoreTests();
                 Profiles(Path.Combine(root.FullName, "profiles"));
                 Preferences(Path.Combine(root.FullName, "preferences"));
                 await Logic(Path.Combine(root.FullName, "store"));
