@@ -11,6 +11,8 @@ namespace Jam;
 
 internal static partial class Native
 {
+    internal static bool CanMatchByApp(AppId app) => true;
+
     internal static bool IsValid(AppId app)
     {
         if (app.Package is null || app.Exe is null) return false;

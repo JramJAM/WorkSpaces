@@ -1,0 +1,127 @@
+// Copyright (C) 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
+
+using System.Runtime.InteropServices;
+using Jam;
+using static Jam.Gtk;
+
+static partial class Program
+{
+    [DllImport(LIB)] static extern void gtk_entry_set_text(nint entry, string value);
+    [DllImport(LIB)] static extern int gtk_widget_get_allocated_width(nint widget);
+    [DllImport(LIB)] static extern int gtk_widget_get_allocated_height(nint widget);
+    [DllImport(LIB)] static extern void gtk_widget_draw(nint widget, nint cr);
+    [DllImport("libcairo.so.2")] static extern nint cairo_image_surface_create(int format, int width, int height);
+    [DllImport("libcairo.so.2")] static extern nint cairo_create(nint surface);
+    [DllImport("libcairo.so.2")] static extern int cairo_surface_write_to_png(nint surface, string path);
+    [DllImport("libcairo.so.2")] static extern void cairo_destroy(nint context);
+    [DllImport("libcairo.so.2")] static extern void cairo_surface_destroy(nint surface);
+
+    // Render only our synthetic widget tree, never the desktop or another window.
+    static async Task Render(MainWindow ui, string name)
+    {
+        await Task.Delay(260);
+        var window = ui.Window;
+        Check(gtk_widget_get_mapped(window), name + " mapped");
+        if (Environment.GetEnvironmentVariable("JAM_WS_TEST_OUTPUT") is not { } folder) return;
+        var path = Path.Combine(folder, name + ".png");
+        if (File.Exists(path)) throw new IOException("Choose an empty output directory.");
+        nint surface = cairo_image_surface_create(0, gtk_widget_get_allocated_width(window),
+            gtk_widget_get_allocated_height(window));
+        nint context = cairo_create(surface);
+        try
+        {
+            gtk_widget_draw(window, context);
+            Check(cairo_surface_write_to_png(surface, path) == 0, name + " rendered");
+        }
+        finally { cairo_destroy(context); cairo_surface_destroy(surface); }
+    }
+
+    static void Gui()
+    {
+        if (!gtk_init_check(0, 0)) throw new Exception("No GTK display");
+        SynchronizationContext.SetSynchronizationContext(new GtkContext());
+        var root = Directory.CreateTempSubdirectory("jam-ws-gtk-");
+        try
+        {
+            var store = new Store(root.FullName);
+            var fake = new Fake { Open = [A, B, D] };
+            var ui = new MainWindow(store, fake, true);
+            On(ui.Window, "destroy", gtk_main_quit);
+            Exception? error = null;
+            async void Exercise()
+            {
+                try
+                {
+                    await Render(ui, "empty");
+                    if (Environment.GetEnvironmentVariable("JAM_WS_TEST_TRAY") == "1")
+                    {
+                        X11Tests.RequirePrivateDisplay();
+                        ui.StartTray();
+                        for (int i = 0; i < 40 && !ui.TrayAvailable; i++) await Task.Delay(50);
+                        Check(ui.TrayAvailable, "XEmbed notification icon");
+                        ui.Hide();
+                        Check(!gtk_widget_get_mapped(ui.Window), "hidden to tray");
+                        ui.Present();
+                        await Render(ui, "restored");
+                    }
+                    await ui.Edit(null, true);
+                    var editor = ui.Editor!;
+                    Check(editor.Result.SequenceEqual(fake.Open.OrderBy(w => w.Name)), "capture all for review");
+                    gtk_entry_set_text(ui.NameEntry, "Planning");
+                    Active(ui.FocusCheck, true);
+                    Check(editor.Nudge(-10, 0) && editor.HasChanges, "editor move");
+                    editor.ResetWindow();
+                    Check(!editor.HasChanges && editor.Nudge(-10, 0, true), "editor reset and resize");
+                    await Render(ui, "editor");
+                    ui.SaveDraft!();
+                    var layout = store.Load().Single();
+                    Check(layout.FocusMode && layout.Name == "Planning" && fake.Moves == 0 &&
+                        layout.Windows[0].Bounds.W == B.Bounds.W - 10, "save and reopen without moving windows");
+                    await Render(ui, "list");
+                    await ui.Edit(ui.Layouts[0]);
+                    fake.ScanFails = true;
+                    await ui.RefreshDraft!();
+                    Check(ui.Editor!.Result.SequenceEqual(layout.Windows), "failed scan keeps draft");
+                    fake.ScanFails = false;
+                    await ui.RefreshDraft!();
+                    gtk_entry_set_text(ui.NameEntry, "Studio");
+                    ui.SaveDraft!();
+                    Check(store.Load().Single().Name == "Studio", "refresh and rename");
+                    fake.Open = [A with { Minimized = true }, B, D, C];
+                    await ui.QuickUpdate(ui.Layouts[0]);
+                    Check(store.Load().Single().Windows.Single(w => w.Name == A.Name).Minimized, "quick update saves changed state");
+                    await ui.Run(ui.Layouts[0]);
+                    Check(fake.Moves == 3 && fake.Focused.SequenceEqual([C]), "apply and focus");
+                    await ui.Run(ui.Layouts[0]);
+                    Check(fake.Moves == 7 && fake.Launches == 0, "undo includes focus window");
+                    var menu = ui.TrayMenu();
+                    gtk_widget_destroy(menu);
+                    var file = Path.Combine(root.FullName, "sample.json");
+                    File.WriteAllText(file, SampleThemes()[1].Source.GetRawText());
+                    ui.Themes();
+                    await ui.ImportFiles([file]);
+                    var theme = store.Appearance.Themes.Single();
+                    ui.Appearance.Choose(new(Theme: theme));
+                    ui.Themes();
+                    await Render(ui, "themes");
+                    ui.Appearance.Choose(new(false));
+                    ui.Home();
+                    await Render(ui, "light");
+                    ui.Appearance.Choose(new(true));
+                    await Render(ui, "dark");
+                    ui.Appearance.Choose(new());
+                    Check(store.Appearance.Load() == new Appearance(), "system default restored");
+                    Check(!ui.Busy, "GTK commands finished");
+                }
+                catch (Exception e) { error = e; }
+                finally { gtk_widget_destroy(ui.Window); }
+            }
+            Exercise();
+            gtk_main();
+            if (error != null) throw error;
+            Check(ui.Closed, "GTK shutdown");
+        }
+        finally { root.Delete(true); }
+    }
+}

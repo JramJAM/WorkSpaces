@@ -15,6 +15,7 @@
     <ApplicationManifest>../src/app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove='Linux/**/*.cs'/>
     <None Include='../LICENSE' Pack='true' PackagePath=''/>
     <ProjectReference Include="../src/WorkSpaces.csproj"/>
   </ItemGroup>

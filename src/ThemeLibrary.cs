@@ -24,7 +24,9 @@ internal sealed class ThemeLibrary
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Warning = $"Can't read your themes. Check %LOCALAPPDATA%\\{Path.GetFileName(folder)}\\themes.json " +
+            var location = OperatingSystem.IsWindows() ? $@"%LOCALAPPDATA%\{Path.GetFileName(folder)}\themes.json"
+                : "themes.json in your jam-workspaces settings folder";
+            Warning = $"Can't read your themes. Check {location} " +
                 "or move it aside, then restart JAM WorkSpaces. The file hasn't been changed.";
         }
     }

@@ -1,7 +1,9 @@
 // Copyright (C) 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
 
+#if WINDOWS
 using System.Windows;
+#endif
 
 namespace Jam;
 

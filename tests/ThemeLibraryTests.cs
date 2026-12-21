@@ -11,47 +11,6 @@ using Jam;
 
 static partial class Program
 {
-    static void ThemeFiles(string folder)
-    {
-        Directory.CreateDirectory(folder);
-        var sample = SampleThemes();
-        var first = Path.Combine(folder, "one.json");
-        var second = Path.Combine(folder, "two.json");
-        var invalid = Path.Combine(folder, "invalid.json");
-        var saved = Path.Combine(folder, "themes.json");
-        File.WriteAllText(first, sample[0].Source.GetRawText(), Encoding.UTF8);
-        File.WriteAllText(second, sample[1].Source.GetRawText());
-        var library = new ThemeLibrary(folder);
-        library.Save(library.PrepareImport([first, second]).Themes);
-        var original = File.ReadAllBytes(saved);
-        Check(new ThemeLibrary(folder).Themes.Select(t => t.Id).SequenceEqual(["light", "dark"]),
-            "multiple single files including a UTF-8 BOM persist");
-        foreach (var json in new[] { "{", "null", sample[0].Source.GetRawText().Replace("inputText", "missing"),
-            sample[0].Source.GetRawText().Replace("#FFFFFF", "bad"),
-            JsonSerializer.Serialize(new { themes = new[] { sample[0].Source, sample[0].Source } }) })
-        {
-            File.WriteAllText(invalid, json);
-            try { library.PrepareImport([first, invalid]); throw new Exception("Invalid theme accepted"); }
-            catch (InvalidDataException) { }
-        }
-        Check(original.SequenceEqual(File.ReadAllBytes(saved)), "invalid imports leave the library intact");
-        using (File.Open(saved, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            try { library.Save([]); throw new Exception("Locked file overwritten"); }
-            catch (IOException) { }
-        }
-        Check(library.Themes.Length == 2 && original.SequenceEqual(File.ReadAllBytes(saved)) &&
-            !Directory.EnumerateFiles(folder, "*.tmp").Any(), "failed removal preserves themes and cleans up");
-        File.WriteAllText(saved, "{");
-        var damaged = new ThemeLibrary(folder);
-        foreach (var target in new[] { library, damaged })
-        {
-            try { target.Save([]); throw new Exception("Overwrote changed file"); }
-            catch (InvalidDataException) { }
-        }
-        Check(damaged.Warning != null && File.ReadAllText(saved) == "{", "damaged or changed library preserved");
-    }
-
     static async Task ManageThemes(ThemePicker picker, string folder, Func<string, Window?, Task> capture)
     {
         Check(picker.Manage.IsVisible && picker.Manage.TranslatePoint(new Point(picker.Manage.ActualWidth, 0), picker).X

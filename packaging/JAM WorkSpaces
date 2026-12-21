@@ -1,0 +1,20 @@
+#!/bin/sh
+# Copyright (C) 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
+set -eu
+umask 077
+here=$(dirname -- "$(readlink -f -- "$0")")
+fail() {
+    printf '%s\n' "$1" >&2
+    if command -v zenity >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        zenity --error --title='JAM WorkSpaces' --text="$1" || :
+    fi
+    exit 1
+}
+for file in WorkSpaces.Linux.dll WorkSpaces.Linux.deps.json WorkSpaces.Linux.runtimeconfig.json WorkSpaces.ico; do
+    [ -r "$here/app/$file" ] ||
+        fail 'Keep JAM WorkSpaces and the complete app folder together.'
+done
+command -v dotnet >/dev/null 2>&1 && dotnet --list-runtimes | grep -q '^Microsoft.NETCore.App 10\.' ||
+    fail 'Install the .NET 10 runtime for Linux and try again.'
+exec dotnet "$here/app/WorkSpaces.Linux.dll" "$@"

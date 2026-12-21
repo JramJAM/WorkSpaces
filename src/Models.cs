@@ -16,6 +16,8 @@ internal record Display(string Id, string Label, Box Work, bool Primary);
 
 internal record AppId(string Exe, string Package)
 {
+    internal static StringComparer Comparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     internal string Key => Package.Length > 0 ? Package : Native.VersionedRoot(Exe) ?? Exe;
 }
 
@@ -27,7 +29,7 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
     [System.Text.Json.Serialization.JsonIgnore]
     public Box? NormalPlacement { get; init; }
 
-    internal bool SameApp(Live other) => StringComparer.OrdinalIgnoreCase.Equals(App.Key, other.App.Key);
+    internal bool SameApp(Live other) => AppId.Comparer.Equals(App.Key, other.App.Key);
     internal bool SameWindow(Live other) => SameApp(other) && Pid == other.Pid &&
         Handle == other.Handle && Started == other.Started && Started > 0;
 
@@ -70,8 +72,10 @@ internal record Library(int Version, Layout[] Layouts);
 
 internal sealed class Store(string folder, ColorTheme[]? themes = null)
 {
-    internal static string DefaultFolder => ProfileFolder(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+    internal static string DefaultFolder => OperatingSystem.IsWindows() ? ProfileFolder(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify))
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData,
+            Environment.SpecialFolderOption.DoNotVerify), "jam-workspaces");
 
     // Reuse the original profile in place so upgrades and rollbacks share one file.
     internal static string ProfileFolder(string localData)
@@ -89,7 +93,11 @@ internal sealed class Store(string folder, ColorTheme[]? themes = null)
 
     internal static bool IsLocalProfile(string location)
     {
-        if (!Path.IsPathFullyQualified(location) || !char.IsAsciiLetter(location[0])) return false;
+        if (!Path.IsPathFullyQualified(location)) return false;
+        if (!OperatingSystem.IsWindows())
+            return !(Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)) + "/")
+                .StartsWith(AppContext.BaseDirectory, StringComparison.Ordinal);
+        if (!char.IsAsciiLetter(location[0])) return false;
         var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)) + Path.DirectorySeparatorChar;
         return !path.StartsWith(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase) &&
             new DriveInfo(path[..3]).DriveType == DriveType.Fixed;

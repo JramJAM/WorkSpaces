@@ -44,7 +44,7 @@ internal static class Matching
     {
         var pairs = new Dictionary<Live, Live>();
         var repeated = open.GroupBy(w => w.Handle).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-        foreach (var group in saved.GroupBy(w => w.App.Key, StringComparer.OrdinalIgnoreCase))
+        foreach (var group in saved.GroupBy(w => w.App.Key, AppId.Comparer))
         {
             var pool = open.Where(group.First().SameApp).ToList();
             // Leave duplicate identities unresolved, even when their saved positions differ.
@@ -57,7 +57,8 @@ internal static class Matching
                 pool.Remove(exact);
             }
             var left = group.Where(w => !pairs.ContainsKey(w)).ToArray();
-            if (pool.Count == 1 && left.Length == 1 && !repeated.Contains(pool[0].Handle))
+            if (pool.Count == 1 && left.Length == 1 && !repeated.Contains(pool[0].Handle) &&
+                Native.CanMatchByApp(left[0].App))
                 pairs[left[0]] = pool[0];
         }
         return pairs;
@@ -77,8 +78,8 @@ internal sealed class Restore(Desktop desktop, int attempts = 48, int interval =
         FocusResults.Clear();
         var results = new List<Outcome>();
         var pending = layout.Windows.ToList();
-        var launched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seen = new Dictionary<string, Live>(StringComparer.OrdinalIgnoreCase);
+        var launched = new HashSet<string>(AppId.Comparer);
+        var seen = new Dictionary<string, Live>(AppId.Comparer);
         var used = new HashSet<long>();
 
         for (int round = 0; pending.Count > 0 && round <= attempts; round++)
@@ -153,9 +154,9 @@ internal sealed class Restore(Desktop desktop, int attempts = 48, int interval =
         var current = desktop.Scan();
         // Protect all candidates for unresolved members. Only minimize extra
         // windows of a workspace app when every member has been identified.
-        var unresolved = layout.Windows.GroupBy(w => w.App.Key, StringComparer.OrdinalIgnoreCase)
+        var unresolved = layout.Windows.GroupBy(w => w.App.Key, AppId.Comparer)
             .Where(g => before.Count(w => used.Contains(w.Handle) && g.First().SameApp(w)) < g.Count())
-            .Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .Select(g => g.Key).ToHashSet(AppId.Comparer);
         foreach (var window in before)
         {
             token.ThrowIfCancellationRequested();
