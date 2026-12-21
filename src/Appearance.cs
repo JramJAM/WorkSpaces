@@ -31,16 +31,20 @@ internal record Appearance(bool? Dark = null, ColorTheme? Theme = null)
 
 internal sealed class AppearanceStore(string folder, ColorTheme[]? themes = null)
 {
-    internal ColorTheme[] Themes { get; } = themes ?? ColorTheme.All;
+    internal ThemeLibrary Library { get; } = new(folder, themes);
+    internal ColorTheme[] Themes => Library.Themes;
     readonly string file = Path.Combine(folder, "appearance.txt");
     internal string? Warning { get; private set; }
 
-    Appearance Read()
+    Appearance Read(ColorTheme? previous = null)
     {
         using var input = File.OpenRead(file);
         if (input.Length > 160) throw new FormatException();
         using var reader = new StreamReader(input);
-        return Appearance.Parse(reader.ReadToEnd().Trim(), Themes);
+        string value = reader.ReadToEnd().Trim();
+        // The current theme may just have been removed from the library.
+        if (previous != null && value == "theme:" + previous.Id) return new(Theme: previous);
+        return Appearance.Parse(value, Themes);
     }
 
     internal Appearance Load()
@@ -56,7 +60,7 @@ internal sealed class AppearanceStore(string folder, ColorTheme[]? themes = null
         return new();
     }
 
-    internal void Save(Appearance choice)
+    internal void Save(Appearance choice, ColorTheme? previous = null)
     {
         var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -68,7 +72,7 @@ internal sealed class AppearanceStore(string folder, ColorTheme[]? themes = null
                 if (File.Exists(file))
                 {
                     string? backup = null;
-                    try { Read(); }
+                    try { Read(previous); }
                     catch (FormatException) { backup = temp + ".damaged"; }
                     File.Replace(temp, file, backup);
                 }
@@ -115,7 +119,7 @@ public partial class MainWindow
             ? new() : choice.Toggle(WindowsDark(), SystemParameters.HighContrast));
         OpenThemes.Click += (_, _) =>
         {
-            picker = new ThemePicker(this, store.Appearance.Themes, theme => Choose(new(Theme: theme)));
+            picker = new ThemePicker(this, store.Appearance.Library, theme => Choose(new(Theme: theme)), RefreshAppearance);
             picker.SourceInitialized += (_, _) => RefreshAppearance();
             picker.ShowDialog();
             picker = null;
@@ -126,8 +130,8 @@ public partial class MainWindow
 
     void Choose(Appearance next)
     {
+        store.Appearance.Save(next, choice.Theme);
         choice = next;
-        store.Appearance.Save(next);
         RefreshAppearance();
     }
 

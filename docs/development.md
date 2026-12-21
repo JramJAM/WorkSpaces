@@ -17,7 +17,13 @@ The test program requires an interactive Windows desktop with the Windows notifi
 
 The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and all three relative image links, and preserve user files when updating the project distribution.
 
-Run the staged launcher with `--smoke-test` to render a disabled window with an empty temporary profile. It closes automatically and returns zero on success. This check can run alongside the normal instance. The palette works without a custom collection. To bundle a replacement, add `assets/modern-color-schemes.json` and rebuild. The optional resource uses a `themes` array with an ID, name, description, appearance, named swatches and role mappings per theme. See `tests/AppearanceTests.cs` for a synthetic example. The tests check each choice, persistence, reset, simulated appearance changes and the picker with synthetic workspaces.
+Run the staged launcher with `--smoke-test` to render a disabled window with an empty temporary profile. It closes automatically and returns zero on success. This check can run alongside the normal instance.
+
+### Custom themes
+
+New profiles start with System Default. Open the palette, choose **Add/remove themes**, then **Add from JSON…**. Select one or more files, including JAM Theme Builder version 2 exports. Choose **Back to themes** to preview and apply a theme. To replace a theme with the same ID, check the installed theme and confirm **Remove selected** before importing the replacement. Removing the current theme restores System Default.
+
+Imports copy themes to `themes.json` in the user's local WorkSpaces profile. Keep this file out of builds. An import accepts a single theme object or a collection with a `themes` array. Each theme needs an ID, name, description, light or dark appearance, named `#RRGGBB` swatches and role mappings. See `tests/AppearanceTests.cs` for a synthetic example. The limit is 256 installed themes and 16 MiB per batch or saved library. Matching IDs are skipped. An invalid file cancels the batch. Tests use disposable profiles and synthetic files to exercise import, removal, persistence and recovery.
 
 For a portable ZIP, build into a fresh folder named JAM WorkSpaces and use PowerShell's `Compress-Archive -LiteralPath` on that folder with a new destination named `JAM WorkSpaces.zip`. Keep the executable and lowercase `app` together. Extract the whole ZIP in a new location to verify it. The runtime is installed separately. Never include a profile, local settings or build intermediates.
 

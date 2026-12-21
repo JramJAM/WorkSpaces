@@ -348,6 +348,8 @@ static partial class Program
                     Check(option.IsChecked == true && store.Appearance.Load().Theme == (ColorTheme?)option.Tag,
                           "card applies and saves immediately");
                     if (shot != null) await Capture(shot, picker);
+                    if (shot == "themes-empty")
+                        await ManageThemes(picker, folder, Capture);
                     if (index == 1)
                     {
                         picker.Update(store.Appearance.Load(), true, 1.5, null);
@@ -573,6 +575,7 @@ static partial class Program
                 await RestoreTests();
                 Profiles(Path.Combine(root.FullName, "profiles"));
                 Preferences(Path.Combine(root.FullName, "preferences"));
+                ThemeFiles(Path.Combine(root.FullName, "library"));
                 await Logic(Path.Combine(root.FullName, "store"));
                 await RealWindow(root.FullName);
                 await Screens(app, Path.Combine(root.FullName, "ui"), args.FirstOrDefault());

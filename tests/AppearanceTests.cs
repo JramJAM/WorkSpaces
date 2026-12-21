@@ -31,12 +31,9 @@ static partial class Program
 
     static void Preferences(string directory)
     {
-        var bundled = ColorTheme.All;
-        bool embedded = typeof(ColorTheme).Assembly.GetManifestResourceNames().Contains("modern-color-schemes.json");
-        Check(embedded == (bundled.Length > 0) &&
-              bundled.Select(t => t.Id).Distinct().Count() == bundled.Length &&
-              bundled.All(t => t.Brushes().Count > 0 && t.Roles.ContainsKey("navigationBackground") &&
-                  t.Roles.ContainsKey("navigationText")), "optional bundled collection has usable, unique themes");
+        Check(new ThemeLibrary(directory).Themes.Length == 0 &&
+              !typeof(ColorTheme).Assembly.GetManifestResourceNames().Contains("modern-color-schemes.json"),
+              "fresh profile has no bundled themes");
         var themes = SampleThemes();
         var settings = new AppearanceStore(directory, themes);
         var file = Path.Combine(directory, "appearance.txt");

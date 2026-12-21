@@ -135,8 +135,10 @@
       </WrapPanel>
       <DockPanel DockPanel.Dock="Bottom" Margin="7,10,7,0">
         <Button Name="Done" DockPanel.Dock="Right" Content="_Done" FontWeight="SemiBold" MinWidth="86" Margin="8,0,0,0"
-                Style="{DynamicResource AccentButtonStyle}" TabIndex="1"/>
-        <TextBlock Name="Selection" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"
+                Style="{DynamicResource AccentButtonStyle}" TabIndex="2"/>
+        <Button Name="Manage" DockPanel.Dock="Right" Content="_Add/remove themes" TabIndex="1" Margin="8,0,0,0"/>
+        <TextBlock Name="Selection" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="13"
+                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                    AutomationProperties.LiveSetting="Polite"/>
       </DockPanel>
       <TextBlock Name="Message" DockPanel.Dock="Top" Visibility="Collapsed" Margin="7,0,7,8" Padding="8,5"

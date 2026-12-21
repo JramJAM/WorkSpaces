@@ -9,19 +9,46 @@ public partial class ThemePicker : Window
 {
     readonly Action<ColorTheme?> select;
 
-    internal ThemePicker(MainWindow owner, ColorTheme[] themes, Action<ColorTheme?> select)
+    ColorTheme? active;
+
+    internal ThemePicker(MainWindow owner, ThemeLibrary library, Action<ColorTheme?> select, Action refresh)
     {
         InitializeComponent();
         Owner = owner;
         Resources.MergedDictionaries.Add(owner.Resources);
         this.select = select;
         Add(null);
-        foreach (var theme in themes) Add(theme);
-        if (themes.Length == 0)
+        foreach (var theme in library.Themes) Add(theme);
+        if (library.Themes.Length == 0)
         {
             Width = 560;
             Height = 340;
         }
+        Manage.Click += (_, _) =>
+        {
+            bool wasEmpty = library.Themes.Length == 0;
+            var manager = new ThemeManager(this, library, active, () =>
+            {
+                if (Choices.Children.Count > 1) Choices.Children.RemoveRange(1, Choices.Children.Count - 1);
+                foreach (var theme in library.Themes) Add(theme);
+                Choices.ColumnDefinitions.Clear();
+                Reflow();
+                if (active != null && !library.Themes.Contains(active)) select(null);
+                else refresh();
+            });
+            manager.ShowDialog();
+            if (wasEmpty && library.Themes.Length > 0)
+            {
+                // Grow around the existing dialog on the owner's display.
+                double width = Math.Max(ActualWidth, Math.Min(Owner.ActualWidth, 1056));
+                double height = Math.Max(ActualHeight, Math.Min(Owner.ActualHeight, 858));
+                Left -= (width - ActualWidth) / 2;
+                Top -= (height - ActualHeight) / 2;
+                Width = width;
+                Height = height;
+            }
+            Manage.Focus();
+        };
         Viewport.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Reflow(); };
         Done.Click += (_, _) => Close();
         PreviewKeyDown += Navigate;
@@ -60,6 +87,7 @@ public partial class ThemePicker : Window
 
     internal void Update(Appearance choice, bool contrast, double scale, string? warning)
     {
+        active = choice.Theme;
         ColorTheme.StyleWindow(this, contrast ? null : choice.Theme);
         Tag = contrast;
         foreach (RadioButton option in Choices.Children)
@@ -76,9 +104,10 @@ public partial class ThemePicker : Window
         Message.Text = warning;
         Message.Visibility = string.IsNullOrEmpty(Message.Text) ? Visibility.Collapsed : Visibility.Visible;
         Page.LayoutTransform = new ScaleTransform(scale, scale);
+        foreach (var manager in OwnedWindows.OfType<ThemeManager>()) manager.Update(contrast, scale);
         MaxWidth = SystemParameters.WorkArea.Width;
         MaxHeight = SystemParameters.WorkArea.Height;
-        MinWidth = Math.Min(MaxWidth, 330 * scale);
+        MinWidth = Math.Min(MaxWidth, 360 * scale);
         MinHeight = Math.Min(MaxHeight, 310 * scale);
     }
 
