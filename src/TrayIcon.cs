@@ -104,15 +104,16 @@ internal sealed class TrayIcon : IDisposable
         CloseMenu();
         // Position the anchor in physical pixels so WPF handles monitor scaling.
         bool positioned = SetWindowPos(data.Window, 0, x, y, 1, 1, 0x14);
-        bool foreground = SetForegroundWindow(data.Window);
+        // Request foreground ownership before opening the menu. If the shell
+        // declines, activating the popup afterwards can dismiss it on the
+        // same call stack. WPF already handles focus and outside clicks.
+        SetForegroundWindow(data.Window);
         menu = menuFactory();
         menu.PlacementTarget = anchor;
         menu.Placement = positioned ? PlacementMode.RelativePoint : PlacementMode.MousePoint;
         menu.StaysOpen = false;
         menu.Closed += MenuClosed;
         menu.IsOpen = true;
-        if (!foreground && menu != null && PresentationSource.FromVisual(menu) is HwndSource popup)
-            SetForegroundWindow(popup.Handle);
         menu?.Focus();
         return menu;
     }
