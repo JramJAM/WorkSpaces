@@ -25,6 +25,12 @@ New profiles start with System Default. Open the palette, choose **Add/remove th
 
 Imports copy themes to `themes.json` in the user's local WorkSpaces profile. Keep this file out of builds. An import accepts a single theme object or a collection with a `themes` array. Each theme needs an ID, name, description, light or dark appearance, named `#RRGGBB` swatches and role mappings. See `tests/AppearanceTests.cs` for a synthetic example. The limit is 256 installed themes and 16 MiB per batch or saved library. Matching IDs are skipped. An invalid file cancels the batch. Tests use disposable profiles and synthetic files to exercise import, removal, persistence and recovery.
 
-For a portable ZIP, build into a fresh folder named JAM WorkSpaces and use PowerShell's `Compress-Archive -LiteralPath` on that folder with a new destination named `JAM WorkSpaces.zip`. Keep the executable and lowercase `app` together. Extract the whole ZIP in a new location to verify it. The runtime is installed separately. Never include a profile, local settings or build intermediates.
+### Release source and license
+
+Build a public release from a clean checkout of the reviewed commit with Git installed. Run `./scripts/build.ps1 -ReleaseCommit (git rev-parse HEAD) -Output 'build/JAM WorkSpaces'`. This adds the exact source ZIP link in `app/SOURCE.txt`. Ordinary local builds and builds from extracted source can omit `-ReleaseCommit`.
+
+Tag that same commit. Include the source link from `app/SOURCE.txt` beside the binary download in the release notes. Verify that the link downloads the matching source, including the icon, build script, project files, notices and build instructions. This source link is a project release practice. The source-available [MIT + Commons Clause](../LICENSE) terms do not require distributors to publish modified source. Keep the full license, including the Commons Clause, with redistributed copies.
+
+For a portable ZIP, use PowerShell's `Compress-Archive -LiteralPath` on that folder with a new destination named `JAM WorkSpaces.zip`. Keep the executable and lowercase `app` together. Extract the whole ZIP in a new location to verify it. Check that app/LICENSE matches the root LICENSE and that app/SOURCE.txt names the reviewed commit. The runtime is installed separately. Never include a profile, local settings or build intermediates.
 
 The Windows executable includes the .NET single-file host. The build copies its license and notices from `packaging/` to `app/`. The files come from `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` in Microsoft.NETCore.App.Host.win-x64 10.0.16. When changing the host, check both files against the matching NuGet package.

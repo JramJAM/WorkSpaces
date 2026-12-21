@@ -1,3 +1,6 @@
+// Copyright (C) 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
+
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;

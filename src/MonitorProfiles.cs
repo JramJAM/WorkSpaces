@@ -1,3 +1,6 @@
+// Copyright (C) 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
+
 namespace Jam;
 
 // The most recently saved arrangement remains in Layout.Windows, so older

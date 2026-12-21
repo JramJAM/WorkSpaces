@@ -1,5 +1,9 @@
+<!-- Copyright (C) 2026 JramJAM
+     SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Copyright>Copyright (C) 2026 JramJAM</Copyright>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
@@ -11,6 +15,7 @@
     <ApplicationManifest>../src/app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <None Include='../LICENSE' Pack='true' PackagePath=''/>
     <ProjectReference Include="../src/WorkSpaces.csproj"/>
   </ItemGroup>
 </Project>
