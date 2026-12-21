@@ -72,16 +72,10 @@ For a fresh installation, paste `%LOCALAPPDATA%\JAM WorkSpaces` into File Explor
 - **A window has moved or changed size.** A missing display falls back to the main display. Positions adapt to the usable display area. Apps can impose size limits or override placement. Reconnect the display and restore again before updating the saved layout.
 - **The file cannot be read.** Close the app. Move the damaged file to a safe location. If a backup exists, copy it to `workspaces.json` and reopen the app. Without a replacement file, the app starts empty.
 
+## Third-party notices
+
+The Microsoft .NET host has separate terms in `app/dotnet-host-LICENSE.txt` and `app/dotnet-host-NOTICES.txt`.
+
 ## License
 
-Copyright (C) 2026 JramJAM
-
-JAM WorkSpaces is source-available under [MIT + Commons Clause](LICENSE). The MIT License is subject to the Commons Clause v1.0. You may use the software personally or internally at work, study and modify the source, and share original or modified copies, including forks and derivative works, free of charge. Keep the copyright and permission notices and the Commons Clause together.
-
-The license excludes the right to “Sell” the software as defined in the Commons Clause. This includes paid products or services whose value comes entirely or substantially from the software’s functionality, including qualifying hosting, consulting or support services.
-
-This change leaves rights previously granted under GPLv3 or later intact. Check the license for the revision you use.
-
-For the matching source code, open the [GitHub releases](https://github.com/JramJAM/WorkSpaces/releases), find the release you downloaded and choose **Source code (zip)** under **Assets**. The source includes build instructions in `docs/development.md`.
-
-In the Windows package, open `app/LICENSE` for the full license. The Microsoft .NET host has separate terms in `app/dotnet-host-LICENSE.txt` and `app/dotnet-host-NOTICES.txt`.
+This software is source-available under the [MIT License with Commons Clause v1.0](LICENSE).
