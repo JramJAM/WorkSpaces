@@ -6,24 +6,23 @@
  <Grid Margin="30,24,30,22">
   <Grid.RowDefinitions>
    <RowDefinition Height="Auto"/>
-   <RowDefinition Height="Auto"/>
    <RowDefinition/>
    <RowDefinition Height="Auto"/>
   </Grid.RowDefinitions>
-  <DockPanel>
-   <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
-   <TextBlock x:Name="Heading" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
+  <DockPanel Margin="0,0,0,4">
+   <StackPanel x:Name="Actions" DockPanel.Dock="Right" VerticalAlignment="Top"/>
+   <StackPanel Margin="0,0,0,8">
+    <TextBlock x:Name="Heading" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Hint" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+   </StackPanel>
   </DockPanel>
-  <StackPanel Grid.Row="1" Margin="0,6,0,12">
-   <TextBlock x:Name="Hint" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-  </StackPanel>
-  <ScrollViewer x:Name="Scroll" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+  <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                 HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
    <StackPanel x:Name="Rows"/>
   </ScrollViewer>
-  <ContentControl Grid.Row="2" Name="EditorHost" Visibility="Collapsed" Focusable="False"
+  <ContentControl Grid.Row="1" Name="EditorHost" Visibility="Collapsed" Focusable="False"
                   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-  <StackPanel Grid.Row="3" Margin="0,12,0,0">
+  <StackPanel Grid.Row="2" Margin="0,12,0,0">
    <TextBlock x:Name="Notice" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
    <TextBlock x:Name="AppearanceNotice" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Visibility="Collapsed"/>
    <Grid Margin="0,6,0,0">

@@ -6,16 +6,136 @@ using Geometry = Jam.VisualEditorGeometry;
 
 static partial class Program
 {
-    static async Task<VisualEditor> ReadyEditor(MainWindow ui, int rows)
+    static void CheckHomeTargets(MainWindow ui)
+    {
+        ui.UpdateLayout();
+        Button Find(string title) => All<Button>(ui).Single(b => Equals(b.Content, title));
+        var create = Find("+  New workspace");
+        var open = Find("Open Visual Editor");
+        var apply = All<Button>(ui.Rows).First(b => Equals(b.Content, "Apply"));
+        var update = All<Button>((DependencyObject)apply.Parent).Single(b => Equals(b.Content, "Quick Update"));
+        Rect Bounds(Button button) => new(button.TranslatePoint(new Point(), ui), button.RenderSize);
+        var top = Bounds(create);
+        var below = Bounds(open);
+        var hit = Bounds(apply);
+        Check(below.Top >= top.Bottom && below.Top - top.Bottom <= 10 &&
+              Math.Abs(below.Right - top.Right) < 2 && below.Bottom <= ui.Scroll.TranslatePoint(new Point(), ui).Y,
+              "Open Visual Editor sits below New workspace without overlapping the list");
+        Check(hit.Width >= 127 && hit.Height >= 51 && !hit.IntersectsWith(Bounds(update)) &&
+              hit.Right < ui.ActualWidth && ui.MinWidth == 560 && ui.MinHeight == 420,
+              "large Apply and Quick Update fit within the original minimum window size");
+        bool Hit(Button button, double x, double y)
+        {
+            var target = ui.InputHitTest(button.TranslatePoint(new Point(x, y), ui));
+            return target == button || target is DependencyObject child && button.IsAncestorOf(child);
+        }
+        Check(Hit(apply, 5, 5) && Hit(apply, hit.Width - 5, hit.Height - 5) &&
+              Hit(apply, hit.Width / 2, hit.Height / 2) && Hit(update, 8, 8) && Hit(open, 8, 8),
+              "Apply edges and center, Quick Update and editor button accept hits");
+        Console.WriteLine($"SIZE window {ui.ActualWidth} x {ui.ActualHeight}, row {((Border)ui.Rows.Children[0]).ActualHeight} " +
+            $"at {ui.Rows.TranslatePoint(new Point(), ui).Y}, Apply {hit.Width} x {hit.Height}, Quick Update {update.ActualWidth} x {update.ActualHeight}");
+    }
+
+    static async Task<VisualEditor> ReadyEditor(MainWindow ui, int rows, string? expected = null)
     {
         await Until(() => ui.Footer.IsEnabled && ui.EditorHost.Content is VisualEditor editor &&
-            editor.Board.IsVisible && All<CheckBox>(editor.WindowsList).Count() == rows);
+            editor.Board.IsVisible && All<CheckBox>(editor.WindowsList).Count() == rows &&
+            (expected == null || editor.WorkspacePicker.SelectedItem is Layout selected && selected.Name == expected));
         var ready = (VisualEditor)ui.EditorHost.Content;
-        Check(ready.WorkspaceName.IsVisible && ready.FocusMode.IsVisible && ready.Board.Focusable == (ready.Result.Length > 0) &&
+        bool creating = ui.Heading.Text == "New workspace";
+        Check(ready.WorkspaceName.IsVisible == creating && ready.WorkspacePicker.IsVisible == !creating &&
+              ready.Rename.IsVisible == !creating &&
+              (creating || !string.IsNullOrWhiteSpace(AutomationProperties.GetName(ready.WorkspacePicker))),
+              "only a new workspace starts with a name field in place of the workspace selector");
+        Check(ready.FocusMode.IsVisible && ready.Board.Focusable == (ready.Result.Length > 0) &&
               !string.IsNullOrWhiteSpace(AutomationProperties.GetName(ready.WorkspaceName)) &&
               !string.IsNullOrWhiteSpace(AutomationProperties.GetName(ready.FocusMode)),
               "workspace details and accessible layout controls open together");
         return ready;
+    }
+
+    static async Task WorkspaceSwitchTests(string folder)
+    {
+        var store = new Store(folder);
+        var desktop = new Fake { Open = [A, D] };
+        store.Save([MonitorProfiles.Create("Studio", [A], false, desktop.Monitors),
+                    MonitorProfiles.Create("Planning", [D], true, desktop.Monitors)]);
+        var questions = new List<string>();
+        bool discard = false;
+        var ui = new MainWindow(store, desktop, prompt => { questions.Add(prompt); return discard; })
+            { ShowActivated = false };
+        void Click(string action) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == action)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ui.Show();
+        try
+        {
+            await Until(() => ui.Heading.Text == ui.Title);
+            Click("Open Visual Editor");
+            var first = await ReadyEditor(ui, 2, "Studio");
+            Check(first.Result.SequenceEqual([A]) && first.WorkspacePicker.Items.Count == 2,
+                  "a fresh session opens the first saved layout and lists both workspaces");
+            first.WorkspacePicker.IsDropDownOpen = true;
+            await Until(() => first.WorkspacePicker.ItemContainerGenerator.ContainerFromIndex(1)
+                is ComboBoxItem { IsVisible: true });
+            first.WorkspacePicker.SelectedIndex = 1;
+            var next = await ReadyEditor(ui, 2, "Planning");
+            Check(!first.WorkspacePicker.IsDropDownOpen && next != first && next.FocusMode.IsChecked == true && next.Result.SequenceEqual([D]) &&
+                  questions.Count == 0, "switching a clean draft replaces its settings and canvas without prompting");
+            Click("Cancel");
+            ui.UpdateLayout();
+            Click("Open Visual Editor");
+            next = await ReadyEditor(ui, 2, "Planning");
+            desktop.Monitors = [];
+            next.WorkspacePicker.SelectedIndex = 0;
+            Check(ui.Notice.IsVisible && next.WorkspacePicker.SelectedIndex == 1 && ui.EditorHost.Content == next,
+                  "a failed display check restores the current selection");
+            desktop.Monitors = [MainScreen, Left];
+            Click("Rename workspace");
+            Check(next.WorkspaceName.IsVisible && !next.WorkspacePicker.IsVisible &&
+                  next.WorkspaceName.Text == "Planning", "rename opens the current workspace name for editing");
+            next.WorkspaceName.Text = "   ";
+            Click("Save");
+            Check(ui.Notice.IsVisible && next.WorkspaceName.IsVisible, "Save rejects an empty rename");
+            next.WorkspaceName.Text = "  STUDIO  ";
+            Click("Save");
+            Check(ui.Notice.IsVisible && next.WorkspaceName.IsVisible && store.Load().Last().Name == "Planning",
+                  "Save rejects a duplicate name even with different spacing and case");
+            next.WorkspaceName.Text = "Agenda";
+            Click("Done renaming");
+            Click("Rename workspace");
+            next.WorkspaceName.Text = "Temporary";
+            next.RenameCancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click("Rename workspace");
+            Check(next.WorkspaceName.Text == "Agenda" && store.Load().Last().Name == "Planning",
+                  "canceling a second rename restores the prior draft without saving");
+            Click("Done renaming");
+            next.WorkspacePicker.SelectedIndex = 0;
+            Check(questions.Single().Contains("Discard") && ui.EditorHost.Content == next &&
+                  next.WorkspacePicker.SelectedIndex == 1 && next.Result.SequenceEqual([D]),
+                  "declining to discard a pending rename restores the selection and keeps the draft");
+            Click("Rename workspace");
+            Check(next.WorkspaceName.Text == "Agenda", "a declined switch keeps the staged name");
+            Click("Done renaming");
+            next.State.SelectedIndex = 1;
+            discard = true;
+            next.WorkspacePicker.SelectedIndex = 0;
+            var restored = await ReadyEditor(ui, 2, "Studio");
+            Check(questions.Count == 2 && restored.Result.SequenceEqual([A]) && restored.FocusMode.IsChecked == false &&
+                  store.Load().Last() is { Name: "Planning", Windows: [var saved] } && saved == D &&
+                  desktop.Moves == 0 && desktop.Launches == 0 && desktop.Focused.Count == 0,
+                  "confirmed switching discards edits without saving or applying either workspace");
+            restored.WorkspacePicker.SelectedIndex = 1;
+            next = await ReadyEditor(ui, 2, "Planning");
+            next.FocusMode.IsChecked = false;
+            Click("Rename workspace");
+            next.WorkspaceName.Text = "Agenda";
+            Click("Save");
+            var layouts = store.Load();
+            Check(layouts.First() is { Name: "Studio", Windows: [var studio] } && studio == A &&
+                  layouts.Last() is { Name: "Agenda", FocusMode: false, Windows: [var agenda] } && agenda == D,
+                  "Save after switching changes only the selected workspace");
+        }
+        finally { discard = true; ui.Close(); }
     }
 
     static async Task DraftTests(string folder)
@@ -33,13 +153,15 @@ static partial class Program
         try
         {
             await Until(() => ui.Heading.Text == ui.Title);
-            Click("Edit Studio");
-            var editor = await ReadyEditor(ui, 2);
+            Click("Open Visual Editor");
+            var editor = await ReadyEditor(ui, 2, "Studio");
             editor.State.SelectedIndex = 1;
             Click("Cancel");
             Check(questions.Single().Contains("Discard") && editor.Result.Single().Maximized &&
                   ui.EditorHost.Content == editor, "declining discard preserves a visual-only change");
+            Click("Rename workspace");
             editor.WorkspaceName.Text = "Draft";
+            Click("Done renaming");
             editor.FocusMode.IsChecked = true;
             All<CheckBox>(editor.WindowsList).Last().IsChecked = true;
             answer = true;
@@ -49,8 +171,8 @@ static partial class Program
                   !saved.FocusMode && saved.Windows.Single() == A && desktop.Moves == 0 && desktop.Launches == 0,
                   "confirmed Cancel discards all edits together without touching apps");
             ui.UpdateLayout();
-            Click("Edit Studio");
-            editor = await ReadyEditor(ui, 2);
+            Click("Open Visual Editor");
+            editor = await ReadyEditor(ui, 2, "Studio");
             answer = false;
             Click("Delete");
             Check(questions.Last().Contains("Delete") && store.Load().Length == 1 && ui.EditorHost.Content == editor,

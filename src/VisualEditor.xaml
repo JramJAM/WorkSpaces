@@ -79,8 +79,31 @@
           <ColumnDefinition Width="4*"/>
         </Grid.ColumnDefinitions>
         <StackPanel Margin="0,0,18,0">
-          <TextBlock Text="Workspace name" FontWeight="SemiBold" Margin="0,0,0,5"/>
-          <TextBox Name="WorkspaceName" MaxLength="64" AutomationProperties.Name="Workspace name"/>
+          <TextBlock Name="WorkspaceLabel" Text="Workspace name" FontWeight="SemiBold" Margin="0,0,0,5"/>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox Name="WorkspacePicker" Visibility="Collapsed" HorizontalContentAlignment="Stretch"
+                      AutomationProperties.Name="Workspace to edit" TextSearch.TextPath="Name"
+                      AutomationProperties.HelpText="Choose a saved workspace to edit without applying it.">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Name="Rename" Grid.Column="1" Content="Rename" Visibility="Collapsed" Margin="8,0,0,0"
+                    Padding="10,5" AutomationProperties.Name="Rename workspace"/>
+            <TextBox Name="WorkspaceName" MaxLength="64" AutomationProperties.Name="Workspace name"/>
+            <StackPanel Grid.Column="1" Name="RenameActions" Visibility="Collapsed" Orientation="Horizontal">
+              <Button Name="RenameDone" Content="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                      Margin="6,0,0,0" MinWidth="34" ToolTip="Use this name in the draft" AutomationProperties.Name="Done renaming"/>
+              <Button Name="RenameCancel" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                      Margin="4,0,0,0" MinWidth="34" ToolTip="Cancel rename" AutomationProperties.Name="Cancel rename"/>
+            </StackPanel>
+          </Grid>
         </StackPanel>
         <CheckBox Name="FocusMode" Grid.Column="1" VerticalAlignment="Center" VerticalContentAlignment="Center"
                   AutomationProperties.Name="Focus mode, minimize other windows when applying">

@@ -17,13 +17,19 @@ internal partial class VisualEditor : UserControl
     sealed record Gesture(Point Start, Live Item, bool Resize);
     Gesture? gesture;
 
-    internal event Action? Changed;
+    readonly Layout? original;
+    bool layoutChanged;
+    internal bool HasChanges => layoutChanged || WorkspaceName.Text != (original?.Name ?? "") ||
+        FocusMode.IsChecked != (original?.FocusMode ?? false);
     internal Live[] Result => choices.Where(c => c.Included).Select(c => c.Item).ToArray();
 
-    internal VisualEditor(Display[] displays)
+    internal VisualEditor(Display[] displays, Layout? original = null)
     {
         InitializeComponent();
         this.displays = displays;
+        this.original = original;
+        WorkspaceName.Text = original?.Name ?? "";
+        FocusMode.IsChecked = original?.FocusMode ?? false;
         Monitor.ItemsSource = displays.Select(d => d.Label).ToArray();
         Monitor.SelectionChanged += (_, _) =>
         {
@@ -55,7 +61,7 @@ internal partial class VisualEditor : UserControl
         Board.MouseLeftButtonUp += (_, _) => Board.ReleaseMouseCapture();
         Board.LostMouseCapture += (_, _) =>
         {
-            if (gesture is { } drag && Current?.Item != drag.Item) Changed?.Invoke();
+            if (gesture is { } drag && Current?.Item != drag.Item) layoutChanged = true;
             gesture = null;
         };
         Board.PreviewKeyDown += Navigate;
@@ -162,7 +168,7 @@ internal partial class VisualEditor : UserControl
         Current.Describe();
         ShowPlacement(item);
         DrawTile(index);
-        if (gesture == null) Changed?.Invoke();
+        if (gesture == null) layoutChanged = true;
     }
 
     void ShowPlacement(Live item)

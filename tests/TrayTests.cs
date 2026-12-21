@@ -76,8 +76,8 @@ static partial class Program
             Check(MonitorProfiles.Select(updated, desktop.Monitors).Windows.Single() == D &&
                   MonitorProfiles.Select(updated, [Left, MainScreen]).Windows.Single().Minimized,
                   "Quick Update creates a profile without overwriting the visual arrangement");
-            Click("Edit Captured");
-            await ReadyEditor(ui, 1);
+            Click("Open Visual Editor");
+            await ReadyEditor(ui, 1, "Captured");
             desktop.Monitors = [MainScreen, Left];
             Click("Save");
             Check(ui.Notice.Text.Contains("changed") && ui.Heading.Text == "Edit workspace",

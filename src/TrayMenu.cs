@@ -91,7 +91,7 @@ public partial class MainWindow
             menu.Items.Add(Entry("Hide to tray", () => { if (Ready() && tray?.Available == true) Hide(); }, Ready()));
         menu.Items.Add(Entry("Exit", () =>
         {
-            if (dirty) ShowFromTray();
+            if (HasUnsavedChanges) ShowFromTray();
             Close();
         }));
         return menu;

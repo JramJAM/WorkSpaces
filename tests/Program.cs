@@ -291,6 +291,8 @@ static partial class Program
         void Invoke(string label) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == label)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Capture("empty");
+        Check(!All<Button>(ui).Single(b => AutomationProperties.GetName(b) == "Open Visual Editor").IsEnabled,
+              "the editor needs a saved workspace");
         Invoke("+  New workspace");
         var editor = await ReadyEditor(ui, 5);
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "new workspace has no empty notice");
@@ -313,6 +315,17 @@ static partial class Program
         Check(store.Load().First().Windows.Length == 3, "picker and multiple saves");
         Check(ui.Heading.Text == ui.Title, "home heading matches application name");
         await Capture("workspaces");
+        CheckHomeTargets(ui);
+        double homeWidth = ui.Width, homeHeight = ui.Height;
+        ui.Width = ui.MinWidth;
+        ui.Height = ui.MinHeight;
+        await Capture("workspaces-narrow");
+        CheckHomeTargets(ui);
+        ui.Width = homeWidth;
+        ui.Height = homeHeight;
+        Check(All<Button>(ui).Single(b => AutomationProperties.GetName(b) == "Open Visual Editor").IsEnabled &&
+              !All<Button>(ui.Rows).Any(b => AutomationProperties.GetName(b).StartsWith("Edit ")),
+              "one editor command replaces the individual Edit buttons");
         await VisualEditorTests(ui);
         Check(ui.OpenThemes.TranslatePoint(new Point(), ui).X < ui.SwitchAppearance.TranslatePoint(new Point(), ui).X,
               "palette precedes appearance toggle");
@@ -357,8 +370,8 @@ static partial class Program
         }
         Pick(1, "themes");
         await Capture("sage");
-        Invoke("Edit Art studio");
-        editor = await ReadyEditor(ui, 5);
+        Invoke("Open Visual Editor");
+        editor = await ReadyEditor(ui, 5, "Art studio");
         await Capture("visual-light");
         Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), ColorTheme.All[0].Roles["appBackground"]),
               "the embedded editor inherits the active theme");
@@ -366,8 +379,8 @@ static partial class Program
         Check(ui.Heading.Text == ui.Title && store.Load().First().Windows.Contains(minimized),
               "cancel returns to workspaces and preserves saved windows");
         desktop.ScanFails = true;
-        Invoke("Edit Art studio");
-        editor = await ReadyEditor(ui, 3);
+        Invoke("Open Visual Editor");
+        editor = await ReadyEditor(ui, 3, "Art studio");
         Check(ui.Notice.Text.Contains("Couldn't list") && editor.Result.SequenceEqual(store.Load().First().Windows),
               "a failed scan leaves the saved draft available");
         desktop.ScanFails = false;
@@ -383,8 +396,8 @@ static partial class Program
         Pick(0);
         Check(store.Load().First().Windows.Contains(minimized), "minimized state persisted");
         desktop.Open = [A with { Bounds = B.Bounds }, minimized, C, D, E];
-        Invoke("Edit Art studio");
-        editor = await ReadyEditor(ui, 5);
+        Invoke("Open Visual Editor");
+        editor = await ReadyEditor(ui, 5, "Art studio");
         Check(All<CheckBox>(editor.WindowsList).Any(c => c.IsChecked == true && AutomationProperties.GetName(c).Contains("Minimized")),
               "edit picker checks minimized window");
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "edit workspace has no empty notice");
@@ -407,12 +420,17 @@ static partial class Program
         Pick(0);
         desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
         editor.FocusMode.IsChecked = true;
+        Invoke("Rename workspace");
+        await Capture("rename");
         editor.WorkspaceName.Text = "Studio";
+        Invoke("Done renaming");
+        Check(editor.WorkspacePicker.IsVisible && !editor.WorkspaceName.IsVisible &&
+              store.Load().First().Name == "Art studio", "Done stages a rename until Save");
         Invoke("Save");
         Check(store.Load().First().Name == "Studio" && store.Load().First().Windows.Contains(A), "rename keeps saved geometry");
         ui.UpdateLayout();
-        Invoke("Edit Studio");
-        editor = await ReadyEditor(ui, 5);
+        Invoke("Open Visual Editor");
+        editor = await ReadyEditor(ui, 5, "Studio");
         Check(editor.FocusMode.IsChecked == true &&
               !store.Load().Last().FocusMode, "Focus mode saved independently and reopened");
         Invoke("Refresh");
@@ -472,8 +490,9 @@ static partial class Program
         Check(HasButton("Undo Studio") && store.Load().First().Windows.Any(w => w.SameWindow(A) && w.Bounds == B.Bounds),
               "Quick Update preserves row Undo");
         ui.UpdateLayout();
-        Invoke("Edit Studio");
-        editor = await ReadyEditor(ui, 4);
+        Invoke("Open Visual Editor");
+        editor = await ReadyEditor(ui, 4, "Studio");
+        Invoke("Rename workspace");
         editor.WorkspaceName.Text = "Design";
         Invoke("Save");
         Check(HasButton("Undo Design") && HasButton("Apply Planning"), "Undo follows a renamed workspace");
@@ -535,6 +554,7 @@ static partial class Program
             {
                 MatchingTests.Run();
                 MonitorProfileTests(Path.Combine(root.FullName, "monitors"));
+                await WorkspaceSwitchTests(Path.Combine(root.FullName, "switch"));
                 await DraftTests(Path.Combine(root.FullName, "draft"));
                 await TrayTests(Path.Combine(root.FullName, "tray"));
                 await RestoreTests();

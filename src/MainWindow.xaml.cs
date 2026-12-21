@@ -20,8 +20,10 @@ public partial class MainWindow : Window
         pendingUndo is { } pending && pending.Owner == item ? pending.Windows : null;
 
     Layout[] layouts = [];
+    Layout? lastEdited;
     CancellationTokenSource? active;
-    bool dirty, closed, onList;
+    bool closed, onList;
+    bool HasUnsavedChanges => EditorHost.Content is VisualEditor { HasChanges: true };
     Action? back;
     readonly Func<string, bool> confirm;
 
@@ -54,12 +56,14 @@ public partial class MainWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
+            if (e.OriginalSource is ComboBox { IsDropDownOpen: true } or ComboBoxItem) return;
             if (EditorHost.Content is VisualEditor editor && editor.CancelGesture())
             {
                 e.Handled = true;
                 return;
             }
-            if (e.OriginalSource is ComboBox { IsDropDownOpen: true } or ComboBoxItem) return;
+            if (EditorHost.Content is VisualEditor { RenameActions.IsVisible: true, WorkspaceName.IsKeyboardFocusWithin: true })
+                return; // The rename field handles Escape locally.
             if (active != null) active.Cancel();
             else back?.Invoke();
             e.Handled = true;
@@ -102,7 +106,7 @@ public partial class MainWindow : Window
 
     bool Confirm(string question) => MessageBox.Show(this, question, Title,
         MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
-    bool Discard() => !dirty || confirm("Discard your unsaved changes?");
+    bool Discard() => !HasUnsavedChanges || confirm("Discard your unsaved changes?");
 
     void LoadLayouts()
     {
@@ -129,6 +133,8 @@ public partial class MainWindow : Window
         // Deleting that workspace discards its snapshot.
         if (pendingUndo is { } pending && !next.Contains(pending.Owner))
             pendingUndo = replacement == null ? null : pending with { Owner = replacement };
+        if (EditorHost.Content is VisualEditor || (lastEdited != null && !next.Contains(lastEdited)))
+            lastEdited = replacement;
         layouts = next;
         Home();
         return true;
@@ -195,7 +201,6 @@ public partial class MainWindow : Window
 
     void Home(Layout? selected = null)
     {
-        dirty = false;
         if (returnToTray)
         {
             returnToTray = false;
@@ -204,7 +209,20 @@ public partial class MainWindow : Window
         Page("JAM WorkSpaces", layouts.Length == 0 ? "Save your first window layout." :
             "Apply a layout to open missing apps and put windows back in place.");
         var create = Command("+  New workspace", () => Edit(null), true);
+        create.Margin = new(8, 0, 1, 4);
         Actions.Children.Add(create);
+        var open = Command("Open Visual Editor", () =>
+        {
+            if (layouts.Length > 0) Edit(lastEdited ?? layouts[0]);
+        });
+        open.Margin = new(8, 0, 1, 0);
+        open.IsEnabled = layouts.Length > 0;
+        if (!open.IsEnabled)
+        {
+            open.ToolTip = "Save your first workspace to edit it here.";
+            ToolTipService.SetShowOnDisabled(open, true);
+        }
+        Actions.Children.Add(open);
         if (layouts.Length == 0)
         {
             var intro = new StackPanel { Margin = new(12, 30, 12, 38), HorizontalAlignment = HorizontalAlignment.Center };
@@ -234,13 +252,15 @@ public partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center };
             bool canUndo = UndoFor(item) != null;
             var action = Command(canUndo ? "Undo" : "Apply", () => _ = Run(item), true, item.Name);
+            action.MinWidth = 128;
+            action.MinHeight = 52;
+            action.FontWeight = FontWeights.SemiBold;
             if (canUndo) action.ToolTip = "Put windows back in their previous positions. Newly opened apps stay open.";
             if (item == selected) focus = action;
             buttons.Children.Add(action);
             var update = Command("Quick Update", () => _ = QuickUpdate(item), forName: item.Name);
             update.ToolTip = "Save current positions and states for matching windows. Keep other entries unchanged.";
             buttons.Children.Add(update);
-            buttons.Children.Add(Command("Edit", () => Edit(item), forName: item.Name));
             void Arrange()
             {
                 bool compact = Scroll.ActualWidth < 48 * FontSize;

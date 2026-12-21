@@ -26,7 +26,7 @@ internal partial class VisualEditor
         DrawMonitors();
         SelectWindow(Math.Min(active, selected.Length - 1));
         UpdateCount();
-        if (capture && matches.Any(pair => pair.Key != pair.Value)) Changed?.Invoke();
+        if (capture && matches.Any(pair => pair.Key != pair.Value)) layoutChanged = true;
         return matches.Count;
     }
 
@@ -48,7 +48,7 @@ internal partial class VisualEditor
             DrawTile(i);
             SelectWindow(i);
             UpdateCount();
-            Changed?.Invoke();
+            layoutChanged = true;
         };
         choice.Check.Unchecked += (_, _) =>
         {
@@ -59,7 +59,7 @@ internal partial class VisualEditor
                 SelectWindow(next >= 0 ? next : choices.FindLastIndex(c => c.Included));
             }
             UpdateCount();
-            Changed?.Invoke();
+            layoutChanged = true;
         };
     }
 

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace Jam;
 
@@ -14,25 +15,25 @@ public partial class MainWindow
             Tell("Can't identify the displays. Check your connections and try again.");
             return;
         }
+        if (!Discard()) return;
+        if (previous != null) lastEdited = previous;
         var profile = previous == null ? null : MonitorProfiles.Select(previous, displays);
         Page(previous == null ? "New workspace" : "Edit workspace",
             profile != null && !MonitorProfiles.Exact(profile, displays)
                 ? "Save to remember this display setup separately. Other layouts will be kept."
                 : "Choose windows, then drag to move or use the lower-right corner to resize. Apps stay in place until you apply.");
         back = () => { if (Discard()) Home(); };
-        var editor = new VisualEditor(displays);
+        var editor = new VisualEditor(displays, previous);
         Scroll.Visibility = Visibility.Collapsed;
         EditorHost.Content = editor;
         EditorHost.Visibility = Visibility.Visible;
-        var name = editor.WorkspaceName;
-        name.Text = previous?.Name ?? "";
-        editor.FocusMode.IsChecked = previous?.FocusMode ?? false;
-        // Show the saved draft immediately, even if the live scan fails or is canceled.
-        if (profile != null) editor.SetWindows(profile.Windows, [], false);
-        editor.Changed += () => dirty = true;
-        name.TextChanged += (_, _) => dirty = true;
-        editor.FocusMode.Checked += (_, _) => dirty = true;
-        editor.FocusMode.Unchecked += (_, _) => dirty = true;
+        if (previous != null)
+        {
+            ConfigurePicker(editor, previous);
+            // Show the saved draft even if the live scan fails or is canceled.
+            editor.SetWindows(profile!.Windows, [], false);
+        }
+        else editor.Loaded += (_, _) => editor.WorkspaceName.Focus();
 
         bool SameSetup()
         {
@@ -43,19 +44,8 @@ public partial class MainWindow
 
         void SaveDraft()
         {
-            if (!SameSetup()) return;
-            string title = name.Text.Trim();
-            if (string.IsNullOrEmpty(title) || title.Any(char.IsControl))
-            {
-                Tell("Enter a workspace name.");
-                name.Focus();
-                return;
-            }
-            if (layouts.Any(l => l != previous && l.Name.Equals(title, StringComparison.OrdinalIgnoreCase)))
-            {
-                Tell("This name is taken. Choose another name.");
-                return;
-            }
+            if (!SameSetup() || !ValidName(editor.WorkspaceName, previous)) return;
+            string title = editor.WorkspaceName.Text.Trim();
             var windows = editor.Result;
             if (windows.Length is < 1 or > 64) { Tell("Select between 1 and 64 windows."); return; }
             var updated = previous == null
@@ -84,7 +74,7 @@ public partial class MainWindow
         {
             if (active != null || !SameSetup()) return;
             using var cancel = active = new();
-            Actions.IsEnabled = editor.LayoutArea.IsEnabled = Footer.IsEnabled = false;
+            Actions.IsEnabled = editor.WorkspacePicker.IsEnabled = editor.LayoutArea.IsEnabled = Footer.IsEnabled = false;
             Tell("Finding open windows…");
             try
             {
@@ -104,14 +94,85 @@ public partial class MainWindow
             finally
             {
                 active = null;
-                Actions.IsEnabled = editor.LayoutArea.IsEnabled = Footer.IsEnabled = true;
+                Actions.IsEnabled = editor.WorkspacePicker.IsEnabled = editor.LayoutArea.IsEnabled = Footer.IsEnabled = true;
             }
         }
 
         var refresh = Command("Refresh", async () => await Refresh(editor.Result));
         refresh.ToolTip = "Find open windows and replace matching positions and states with their current values.";
         Actions.Children.Add(refresh);
-        editor.Loaded += (_, _) => name.Focus();
         await Refresh(profile?.Windows ?? [], false);
+        if (!closed && previous != null && !editor.IsKeyboardFocusWithin) editor.WorkspacePicker.Focus();
+    }
+
+    bool ValidName(TextBox name, Layout? previous)
+    {
+        string title = name.Text.Trim();
+        if (string.IsNullOrEmpty(title) || title.Any(char.IsControl))
+            Tell("Enter a workspace name.");
+        else if (layouts.Any(l => l != previous && l.Name.Equals(title, StringComparison.OrdinalIgnoreCase)))
+            Tell("This name is taken. Choose another name.");
+        else return true;
+        name.Focus();
+        return false;
+    }
+
+    void ConfigurePicker(VisualEditor editor, Layout previous)
+    {
+        var picker = editor.WorkspacePicker;
+        var name = editor.WorkspaceName;
+        int index = Array.IndexOf(layouts, previous);
+        string draftName = previous.Name;
+
+        void ShowPicker()
+        {
+            editor.WorkspaceLabel.Text = "Workspace";
+            name.Visibility = editor.RenameActions.Visibility = Visibility.Collapsed;
+            picker.Visibility = editor.Rename.Visibility = Visibility.Visible;
+            // Show the draft name without mutating the library before Save.
+            var options = layouts.ToArray();
+            options[index] = previous with { Name = draftName };
+            picker.ItemsSource = options;
+            picker.SelectedIndex = index;
+        }
+
+        ShowPicker();
+        picker.SelectionChanged += (_, _) =>
+        {
+            int next = picker.SelectedIndex;
+            if (next < 0 || next == index || EditorHost.Content != editor) return;
+            picker.IsDropDownOpen = false;
+            Edit(layouts[next]);
+            // Declining discard or losing a display must leave the old draft selected.
+            if (EditorHost.Content == editor) picker.SelectedIndex = index;
+        };
+        editor.Rename.Click += (_, _) =>
+        {
+            editor.WorkspaceLabel.Text = "Workspace name";
+            picker.Visibility = editor.Rename.Visibility = Visibility.Collapsed;
+            name.Visibility = editor.RenameActions.Visibility = Visibility.Visible;
+            name.Focus();
+            name.SelectAll();
+        };
+        void Finish(bool accept)
+        {
+            if (accept)
+            {
+                if (!ValidName(name, previous)) return;
+                draftName = name.Text.Trim();
+            }
+            name.Text = draftName;
+            ShowPicker();
+            picker.Focus();
+            Tell(draftName == previous.Name ? "" : "Select Save to keep the new name.");
+        }
+        editor.RenameDone.Click += (_, _) => Finish(true);
+        editor.RenameCancel.Click += (_, _) => Finish(false);
+        name.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Enter or Key.Escape)) return;
+            e.Handled = true;
+            Finish(e.Key == Key.Enter);
+        };
     }
 }
