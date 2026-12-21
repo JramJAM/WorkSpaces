@@ -1,6 +1,6 @@
 # JAM WorkSpaces for Linux
 
-This development build saves and restores arrangements of windows on GNOME Wayland with the optional companion, or on a local X11 desktop. Your settings stay on this computer.
+This build saves and restores arrangements of windows on GNOME Wayland with the optional companion, or on a local X11 desktop. Your settings stay on this computer.
 
 ## Getting started
 
@@ -38,4 +38,4 @@ On desktops with an XEmbed notification area, use **Hide to tray** and the icon 
 - On X11, WorkSpaces can reopen eligible system applications with a matching desktop entry and native executable in `/usr/bin`. Start other apps yourself. It never replays arguments. When a match is uncertain, open and arrange the windows again and update the workspace. Interpreter-hosted apps need their original window.
 - The settings directory is `$XDG_CONFIG_HOME/jam-workspaces` or `~/.config/jam-workspaces`. Keep it private. Layouts contain program paths, process and window identities and display geometry. No titles, screenshots or command lines are saved. Use only trusted layouts. Close WorkSpaces before moving files. If `workspaces.json` is damaged, move it aside and copy `workspaces.json.bak` to `workspaces.json` when available. Theme choices live separately in `appearance.txt` and `themes.json`.
 
-See `LICENSE` beside this guide for the application license (MIT with Commons Clause). The separate GNOME Shell extension is distributed as JavaScript source under GPL version 2 or later. See `gnome/COPYING`.
+In the Linux package, see `app/LICENSE` for the application license (MIT with Commons Clause). The separate GNOME Shell extension is distributed as JavaScript source under GPL version 2 or later. See `app/gnome/COPYING`.

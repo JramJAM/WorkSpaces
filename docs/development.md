@@ -19,7 +19,7 @@ The Windows launcher is `JAM WorkSpaces.exe`. Keep the original single-instance 
 
 The test program requires an interactive Windows desktop with the Windows notification area available. It registers a temporary icon using the project artwork, opens its menu and submenu, and removes it when the test window closes. The tray commands run against synthetic workspaces. Monitor changes and drag distances are simulated. The editor tests also check WPF rendering and hit testing without generating mouse or keyboard input. It launches a disposable copy of itself, limits native placement to that process and uses synthetic data for all interface tests. To save window captures, supply an existing empty directory outside the repository after `--` on the test command. Review the PNGs and metadata before use. The capture harness uses the system solid background in place of the compositor backdrop.
 
-The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and all three relative image links, and preserve user files when updating the project distribution.
+The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and all four relative image links, and preserve user files when updating the project distribution.
 
 Run the staged launcher with `--smoke-test` to render a disabled window with an empty temporary profile. It closes automatically and returns zero on success. This check can run alongside the normal instance.
 
@@ -50,7 +50,7 @@ tar -C build/extracted -xzf build/workspaces-linux.tar.gz
 "./build/extracted/JAM WorkSpaces/JAM WorkSpaces" --smoke-test
 ```
 
-Keep the executable shell launcher at mode 755 with LF line endings and its lowercase `app/` directory beside it. Linux includes the runtime guide from `docs/linux.md` as `app/README.md` and the project license. The public root manual and screenshots describe the published Windows release. Reconcile the manuals and verify the appropriate screenshots in each package when preparing a requested cross-platform release.
+For a coordinated release use `JAM WorkSpaces-Linux-YYYYMMDD.tar.gz` with the same date as the Windows ZIP. Keep the executable shell launcher at mode 755 with LF line endings and its lowercase `app/` directory beside it. Both packages include the root manual as `app/README.md`, all four images under `app/docs/screenshots/` and the project license. Verify every image link in both extracted packages. The Linux build also contains the GNOME per-user helper and both companion versions.
 
 ### GNOME Shell companion
 
@@ -72,6 +72,6 @@ Build a public release from a clean checkout of the reviewed commit with Git ins
 
 Tag that same commit. Include the source link from `app/SOURCE.txt` beside the binary download in the release notes. Verify that the link downloads the matching source, including the icon, build script, project files, notices and build instructions. This source link is a project release practice. The source-available [MIT + Commons Clause](../LICENSE) terms do not require distributors to publish modified source. Keep the full license, including the Commons Clause, with redistributed copies.
 
-For a portable ZIP, use PowerShell's `Compress-Archive -LiteralPath` on that folder with a new destination named `JAM WorkSpaces.zip`. Keep the executable and lowercase `app` together. Extract the whole ZIP in a new location to verify it. Check that app/LICENSE matches the root LICENSE and that app/SOURCE.txt names the reviewed commit. The runtime is installed separately. Never include a profile, local settings or build intermediates.
+For a portable ZIP, use PowerShell's `Compress-Archive -LiteralPath` on that folder with a new destination named `JAM WorkSpaces-Windows-YYYYMMDD.zip`. Keep the executable and lowercase `app` together. Extract the whole ZIP in a new location to verify it. Check that app/LICENSE matches the root LICENSE and that app/SOURCE.txt names the reviewed commit. The runtime is installed separately. Never include a profile, local settings or build intermediates.
 
 The Windows executable includes the .NET single-file host. The build copies its license and notices from `packaging/` to `app/`. The files come from `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` in Microsoft.NETCore.App.Host.win-x64 10.0.16. When changing the host, check both files against the matching NuGet package.

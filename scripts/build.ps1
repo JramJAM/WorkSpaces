@@ -38,7 +38,7 @@ if ($ReleaseCommit) {
 foreach ($notice in 'dotnet-host-LICENSE.txt', 'dotnet-host-NOTICES.txt') {
     Copy-Item -LiteralPath (Join-Path $root "packaging/$notice") -Destination $support
 }
-foreach ($image in 'workspaces.png', 'editor.png', 'themes.png') {
+foreach ($image in 'workspaces.png', 'editor.png', 'themes.png', 'linux.png') {
     Copy-Item -LiteralPath (Join-Path $root "docs/screenshots/$image") -Destination $images
 }
 Write-Output "Ready at $Output"
