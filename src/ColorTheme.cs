@@ -12,11 +12,15 @@ internal sealed record ColorTheme(string Id, string Name, string Description, bo
 {
     internal static readonly ColorTheme[] All = Load();
 
-    // The catalog is a fixed, build-time resource. Validate the entire collection in tests.
+    // A build without a collection still offers System Default.
     static ColorTheme[] Load()
     {
         using var stream = typeof(ColorTheme).Assembly.GetManifestResourceStream("modern-color-schemes.json");
-        if (stream == null) return [];
+        return stream == null ? [] : Parse(stream);
+    }
+
+    internal static ColorTheme[] Parse(Stream stream)
+    {
         try
         {
             using var data = JsonDocument.Parse(stream);

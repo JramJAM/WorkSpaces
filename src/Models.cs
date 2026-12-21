@@ -65,7 +65,7 @@ internal record Layout(string Name, Live[] Windows, bool FocusMode = false,
     string[]? Monitors = null, MonitorProfile[]? Profiles = null);
 internal record Library(int Version, Layout[] Layouts);
 
-internal sealed class Store(string folder)
+internal sealed class Store(string folder, ColorTheme[]? themes = null)
 {
     internal static string DefaultFolder => ProfileFolder(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
@@ -82,7 +82,7 @@ internal sealed class Store(string folder)
     }
 
     internal string FolderName => Path.GetFileName(folder);
-    internal AppearanceStore Appearance { get; } = new(folder);
+    internal AppearanceStore Appearance { get; } = new(folder, themes);
 
     internal static bool IsLocalProfile(string location)
     {

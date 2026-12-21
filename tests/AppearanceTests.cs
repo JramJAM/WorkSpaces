@@ -5,9 +5,40 @@ using Jam;
 
 static partial class Program
 {
+    static ColorTheme[] SampleThemes()
+    {
+        object Sample(string appearance, string paper, string ink) => new
+        {
+            id = appearance, name = "Test " + appearance, description = "Test preview", appearance,
+            swatches = new { paper, ink, accent = "#397BC0" },
+            roles = new
+            {
+                appBackground = "paper", surface = "paper", decorativeBorder = "ink", primaryText = "ink",
+                secondaryText = "ink", controlBorder = "ink", focusIndicator = "accent", primaryAction = "accent",
+                onPrimaryAction = "paper", primaryHover = "ink", onPrimaryHover = "paper", primaryPressed = "ink",
+                onPrimaryPressed = "paper", secondaryAction = "paper", onSecondaryAction = "ink",
+                selectedBackground = "ink", selectedForeground = "paper", inputBorder = "ink",
+                inputBackground = "paper", inputText = "ink", graphicAccent = "accent",
+                navigationBackground = "paper", navigationText = "ink"
+            }
+        };
+        var collection = new { themes = new[] { Sample("light", "#FFFFFF", "#111111"), Sample("dark", "#111111", "#FFFFFF") } };
+        using var stream = new MemoryStream(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(collection));
+        var themes = ColorTheme.Parse(stream);
+        Check(themes.Length == 2, "replacement collection loads");
+        return themes;
+    }
+
     static void Preferences(string directory)
     {
-        var settings = new AppearanceStore(directory);
+        var bundled = ColorTheme.All;
+        bool embedded = typeof(ColorTheme).Assembly.GetManifestResourceNames().Contains("modern-color-schemes.json");
+        Check(embedded == (bundled.Length > 0) &&
+              bundled.Select(t => t.Id).Distinct().Count() == bundled.Length &&
+              bundled.All(t => t.Brushes().Count > 0 && t.Roles.ContainsKey("navigationBackground") &&
+                  t.Roles.ContainsKey("navigationText")), "optional bundled collection has usable, unique themes");
+        var themes = SampleThemes();
+        var settings = new AppearanceStore(directory, themes);
         var file = Path.Combine(directory, "appearance.txt");
         var system = new Appearance();
         Check(settings.Load() == system && !Directory.Exists(directory), "system default without writes");
@@ -19,15 +50,13 @@ static partial class Program
                   manual.Toggle(dark, false) == system, "manual switch persists and returns to system");
         }
 
-        var themes = ColorTheme.All;
-        Check(themes.Length == 22 && themes.Select(t => t.Id).Distinct().Count() == 22 &&
-              themes.All(t => t.Swatches.Length == 5 && t.Roles.Values.All(t.Swatches.Contains)
-                  && t.Brushes().Count > 0), "complete bundled theme collection");
+        Check(themes.All(t => t.Roles.Values.All(t.Swatches.Contains) && t.Brushes().Count > 0),
+              "replacement themes supply the application brushes");
         foreach (var theme in themes)
         {
             var choice = new Appearance(Theme: theme);
             settings.Save(choice);
-            if (new AppearanceStore(directory).Load() != choice ||
+            if (new AppearanceStore(directory, themes).Load() != choice ||
                 choice.Toggle(theme.Dark, false) != new Appearance(!theme.Dark) ||
                 choice.Toggle(!theme.Dark, false) != system || choice.Toggle(true, true) != system)
                 throw new Exception("Theme round trip or reset failed for " + theme.Name);
@@ -51,7 +80,7 @@ static partial class Program
 
     static void Reopen(Store store, Desktop desktop)
     {
-        var theme = ColorTheme.All.First(t => t.Dark);
+        var theme = store.Appearance.Themes.First(t => t.Dark);
         store.Appearance.Save(new(Theme: theme));
         var ui = new MainWindow(store, desktop) { ShowActivated = false };
         ui.Show();

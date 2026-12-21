@@ -21,16 +21,17 @@ internal record Appearance(bool? Dark = null, ColorTheme? Theme = null)
         return contrast || next == systemDark ? new() : new(next);
     }
 
-    internal static Appearance Parse(string value) => value switch
+    internal static Appearance Parse(string value, ColorTheme[] themes) => value switch
     {
         "system" => new(), "dark" => new(true), "light" => new(false),
-        _ when ColorTheme.All.FirstOrDefault(t => "theme:" + t.Id == value) is { } theme => new(Theme: theme),
+        _ when themes.FirstOrDefault(t => "theme:" + t.Id == value) is { } theme => new(Theme: theme),
         _ => throw new FormatException()
     };
 }
 
-internal sealed class AppearanceStore(string folder)
+internal sealed class AppearanceStore(string folder, ColorTheme[]? themes = null)
 {
+    internal ColorTheme[] Themes { get; } = themes ?? ColorTheme.All;
     readonly string file = Path.Combine(folder, "appearance.txt");
     internal string? Warning { get; private set; }
 
@@ -39,7 +40,7 @@ internal sealed class AppearanceStore(string folder)
         using var input = File.OpenRead(file);
         if (input.Length > 160) throw new FormatException();
         using var reader = new StreamReader(input);
-        return Appearance.Parse(reader.ReadToEnd().Trim());
+        return Appearance.Parse(reader.ReadToEnd().Trim(), Themes);
     }
 
     internal Appearance Load()
@@ -114,7 +115,7 @@ public partial class MainWindow
             ? new() : choice.Toggle(WindowsDark(), SystemParameters.HighContrast));
         OpenThemes.Click += (_, _) =>
         {
-            picker = new ThemePicker(this, theme => Choose(new(Theme: theme)));
+            picker = new ThemePicker(this, store.Appearance.Themes, theme => Choose(new(Theme: theme)));
             picker.SourceInitialized += (_, _) => RefreshAppearance();
             picker.ShowDialog();
             picker = null;

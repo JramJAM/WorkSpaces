@@ -15,7 +15,7 @@ public partial class App : Application
             var sample = new MainWindow(new Store(temporary.FullName), new Desktop())
                 { IsEnabled = false, ShowActivated = false };
             sample.ContentRendered += (_, _) => Shutdown(sample.OpenThemes.IsVisible &&
-                sample.SwitchAppearance.IsVisible && ColorTheme.All.Length > 0 ? 0 : 1);
+                sample.SwitchAppearance.IsVisible ? 0 : 1);
             sample.Show();
             return;
         }

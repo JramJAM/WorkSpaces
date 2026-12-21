@@ -262,7 +262,8 @@ static partial class Program
 
     static async Task Screens(Application app, string folder, string? shots)
     {
-        var store = new Store(folder);
+        var themes = SampleThemes();
+        var store = new Store(folder, themes);
         var minimized = B with { Minimized = true };
         var desktop = new Fake { Open = [A, minimized, C, D, E] };
         var ui = new MainWindow(store, desktop) { ShowActivated = false };
@@ -341,7 +342,7 @@ static partial class Program
                 var picker = ui.OwnedWindows.OfType<ThemePicker>().Single();
                 try
                 {
-                    Check(picker.Choices.Children.Count == 23, "system plus all theme cards");
+                    Check(picker.Choices.Children.Count == themes.Length + 1, "system plus all theme cards");
                     var option = (RadioButton)picker.Choices.Children[index];
                     option.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
                     Check(option.IsChecked == true && store.Appearance.Load().Theme == (ColorTheme?)option.Tag,
@@ -369,11 +370,11 @@ static partial class Program
             if (failure != null) throw failure;
         }
         Pick(1, "themes");
-        await Capture("sage");
+        await Capture("custom-light");
         Invoke("Open Visual Editor");
         editor = await ReadyEditor(ui, 5, "Art studio");
         await Capture("visual-light");
-        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), ColorTheme.All[0].Roles["appBackground"]),
+        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), themes[0].Roles["appBackground"]),
               "the embedded editor inherits the active theme");
         Invoke("Cancel");
         Check(ui.Heading.Text == ui.Title && store.Load().First().Windows.Contains(minimized),
@@ -386,9 +387,9 @@ static partial class Program
         desktop.ScanFails = false;
         Invoke("Cancel");
         Pick(2, "themes-dark");
-        await Capture("blush");
+        await Capture("custom-dark");
         ui.ApplyAppearance(false, true);
-        Check(app.ThemeMode == ThemeMode.System && store.Appearance.Load().Theme == ColorTheme.All[1],
+        Check(app.ThemeMode == ThemeMode.System && store.Appearance.Load().Theme == themes[1],
               "contrast suspends custom colors without changing preference");
         ui.ApplyAppearance(false, false);
         ui.UpdateLayout();
@@ -404,7 +405,7 @@ static partial class Program
         await Capture("editor");
         Pick(2);
         await Capture("editor-dark");
-        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), ColorTheme.All[1].Roles["appBackground"]),
+        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), themes[1].Roles["appBackground"]),
               "the open canvas follows a live theme change");
         double fontSize = ui.FontSize;
         ui.FontSize = 21;
@@ -529,6 +530,18 @@ static partial class Program
         await Capture("light");
         ui.Close();
         Reopen(store, desktop);
+
+        store.Appearance.Save(new(Theme: themes[1]));
+        var empty = new Store(folder, []);
+        ui = new MainWindow(empty, desktop) { ShowActivated = false };
+        ui.Show();
+        Check(empty.Appearance.Warning != null && store.Appearance.Load().Theme == themes[1],
+              "missing collection preserves the saved theme and falls back to Windows");
+        store = empty;
+        themes = [];
+        Pick(0, "themes-empty");
+        Check(store.Appearance.Load() == new Appearance(), "empty palette saves System Default");
+        ui.Close();
     }
 
     [STAThread]

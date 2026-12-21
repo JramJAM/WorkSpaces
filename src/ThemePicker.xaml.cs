@@ -9,14 +9,19 @@ public partial class ThemePicker : Window
 {
     readonly Action<ColorTheme?> select;
 
-    internal ThemePicker(MainWindow owner, Action<ColorTheme?> select)
+    internal ThemePicker(MainWindow owner, ColorTheme[] themes, Action<ColorTheme?> select)
     {
         InitializeComponent();
         Owner = owner;
         Resources.MergedDictionaries.Add(owner.Resources);
         this.select = select;
         Add(null);
-        foreach (var theme in ColorTheme.All) Add(theme);
+        foreach (var theme in themes) Add(theme);
+        if (themes.Length == 0)
+        {
+            Width = 560;
+            Height = 340;
+        }
         Viewport.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Reflow(); };
         Done.Click += (_, _) => Close();
         PreviewKeyDown += Navigate;
@@ -65,9 +70,10 @@ public partial class ThemePicker : Window
         };
         Summary.Text = contrast ? "Windows contrast is active. Your selection will apply when it ends." :
             choice.Dark.HasValue ? current + "  ·  Choose System Default to follow Windows." :
+            Choices.Children.Count == 1 ? "No custom themes are installed." :
             "Choose a theme to apply it immediately.";
         Selection.Text = current + " selected.";
-        Message.Text = ColorTheme.All.Length == 0 ? "The bundled themes are unavailable." : warning;
+        Message.Text = warning;
         Message.Visibility = string.IsNullOrEmpty(Message.Text) ? Visibility.Collapsed : Visibility.Visible;
         Page.LayoutTransform = new ScaleTransform(scale, scale);
         MaxWidth = SystemParameters.WorkArea.Width;
