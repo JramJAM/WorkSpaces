@@ -59,7 +59,8 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
     }
 }
 
-internal record Layout(string Name, Live[] Windows, bool FocusMode = false);
+internal record Layout(string Name, Live[] Windows, bool FocusMode = false,
+    string[]? Monitors = null, MonitorProfile[]? Profiles = null);
 internal record Library(int Version, Layout[] Layouts);
 
 internal sealed class Store(string folder)
@@ -93,11 +94,12 @@ internal sealed class Store(string folder)
     static void Validate(Layout[] layouts)
     {
         if (layouts.Length > 250 || layouts.Any(l => l.Name.Length is < 1 or > 64 ||
-            l.Name != l.Name.Trim() || l.Name.Any(char.IsControl) || l.Windows.Length is < 1 or > 64 ||
-            l.Windows.Any(w => string.IsNullOrWhiteSpace(w.Name) || w.Name.Length > 256 ||
+            l.Name != l.Name.Trim() || l.Name.Any(char.IsControl) || !MonitorProfiles.Valid(l) ||
+            MonitorProfiles.All(l).Any(profile => profile.Windows.Length is < 1 or > 64 ||
+            profile.Windows.Any(w => string.IsNullOrWhiteSpace(w.Name) || w.Name.Length > 256 ||
                 w.Name.Any(char.IsControl) || w.Screen.Id.Length is < 1 or > 512 ||
                 w.Screen.Label.Length is < 1 or > 128 || w.Handle == 0 || w.Pid < 1 ||
-                !w.Bounds.Valid || !w.Screen.Work.Valid || !Native.IsValid(w.App))) ||
+                !w.Bounds.Valid || !w.Screen.Work.Valid || !Native.IsValid(w.App)))) ||
             layouts.DistinctBy(l => l.Name, StringComparer.OrdinalIgnoreCase).Count() != layouts.Length)
             throw new InvalidDataException();
     }

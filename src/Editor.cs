@@ -6,12 +6,20 @@ namespace Jam;
 
 public partial class MainWindow
 {
-    async void Edit(Layout? previous)
+    async void Edit(Layout? previous, bool captureAll = false)
     {
         if (active != null) return;
+        var displays = Connected();
+        if (!MonitorProfiles.Identifiable(displays))
+        {
+            Tell("Can't identify the displays. Check your connections and try again.");
+            return;
+        }
+        var profile = previous == null ? null : MonitorProfiles.Select(previous, displays);
         Page(previous == null ? "New workspace" : "Edit workspace",
-            previous == null ? "Arrange your windows, then refresh to capture their current sizes and positions." :
-            "Select Refresh to update saved positions and minimized states before saving.");
+            captureAll ? "Review the captured windows and give this workspace a name." :
+            previous == null ? "Select windows, then arrange them visually or refresh to capture their positions." :
+            "Refresh captures open windows. Visual layout changes only the saved positions.");
         back = () => { if (Discard()) Home(); };
         var name = new TextBox { Text = previous?.Name ?? "", MaxLength = 64, Margin = new(0, 5, 1, 12) };
         AutomationProperties.SetName(name, "Workspace name");
@@ -27,15 +35,52 @@ public partial class MainWindow
         AutomationProperties.SetName(focus, "Focus mode, minimize other windows when applying");
         focus.Click += (_, _) => dirty = true;
         Fields.Children.Add(focus);
-        Fields.Children.Add(Text("Open windows", bold: true));
-
         Dictionary<CheckBox, Live> choices = [];
         Live[] Selection() => choices.Where(i => i.Key.IsChecked == true).Select(i => i.Value).ToArray();
         var count = Text("", true);
         void UpdateCount() => count.Text = $"{Selection().Length} selected";
 
+        var header = new DockPanel { Margin = new(0, 0, 0, 5) };
+        Right(header, Command("Visual layout", Arrange));
+        header.Children.Add(Text($"Open windows  ·  {Count(displays.Length, "display")} connected", bold: true));
+        Fields.Children.Add(header);
+        if (profile != null && !MonitorProfiles.Exact(profile, displays))
+            Fields.Children.Add(Text("Save to remember this setup separately. Other layouts will be kept.", true));
+
+        bool SameSetup(Display[]? current = null)
+        {
+            if (MonitorProfiles.SameSetup(displays, current ?? Connected())) return true;
+            Tell("The connected displays changed. Reconnect the original setup or reopen the editor.");
+            return false;
+        }
+
+        void Arrange()
+        {
+            if (active != null) return;
+            var selected = Selection();
+            if (selected.Length is < 1 or > 64) { Tell("Select between 1 and 64 windows."); return; }
+            var currentDisplays = Connected();
+            if (!SameSetup(currentDisplays)) return;
+            var editor = new VisualEditor(this, selected, currentDisplays);
+            if (editor.ShowDialog() != true || selected.SequenceEqual(editor.Result)) return;
+            var entries = choices.ToArray();
+            choices.Clear();
+            Rows.Children.Clear();
+            int index = 0;
+            foreach (var (box, window) in entries)
+            {
+                bool included = box.IsChecked == true;
+                var item = included ? editor.Result[index++] : window;
+                var current = box.Tag as Live;
+                Add(item, included, current == null, current);
+            }
+            dirty = true;
+            Tell("Preview updated. Save to keep this layout. Open windows haven't moved.");
+        }
+
         void Apply()
         {
+            if (!SameSetup()) return;
             string title = name.Text.Trim();
             if (string.IsNullOrEmpty(title) || title.Any(char.IsControl))
             {
@@ -50,7 +95,9 @@ public partial class MainWindow
             }
             var windows = Selection();
             if (windows.Length is < 1 or > 64) { Tell("Select between 1 and 64 windows."); return; }
-            var updated = new Layout(title, windows, focus.IsChecked == true);
+            var updated = previous == null
+                ? MonitorProfiles.Create(title, windows, focus.IsChecked == true, displays)
+                : MonitorProfiles.Save(previous, windows, displays) with { Name = title, FocusMode = focus.IsChecked == true };
             Save(previous == null ? [updated, ..layouts] : layouts.Select(l => l == previous ? updated : l).ToArray(), updated);
         }
 
@@ -62,7 +109,7 @@ public partial class MainWindow
         {
             var delete = Command("Delete", () =>
             {
-                if (Confirm($"Delete “{previous.Name}” from this PC? Your apps will stay open."))
+                if (Confirm($"Delete “{previous.Name}” and all its display arrangements from this PC? Your apps will stay open."))
                     Save(layouts.Where(l => l != previous).ToArray());
             });
             delete.Margin = new(0, 1, 12, 1);
@@ -81,6 +128,7 @@ public partial class MainWindow
             var choice = new CheckBox { Content = info, IsChecked = selected,
                 VerticalContentAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetName(choice, $"{item.Name}, {description}");
+            choice.Tag = unavailable ? null : current ?? item;
             choices.Add(choice, item);
             choice.Click += (_, _) => { dirty = true; UpdateCount(); };
             var row = new DockPanel();
@@ -91,15 +139,17 @@ public partial class MainWindow
 
         async Task Refresh(Live[] selected, bool capture = true)
         {
-            if (active != null) return;
+            if (active != null || !SameSetup()) return;
             using var cancel = active = new();
-            Actions.IsEnabled = Footer.IsEnabled = Rows.IsEnabled = false;
+            Actions.IsEnabled = header.IsEnabled = Footer.IsEnabled = Rows.IsEnabled = false;
             Tell("Finding open windows…");
             try
             {
                 var open = (await Task.Run(desktop.Scan, cancel.Token))
                     .OrderBy(w => w.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
-                if (closed) return;
+                if (closed || !SameSetup()) return;
+                if (cancel.IsCancellationRequested) { Tell("Scan canceled. Select Refresh to try again."); return; }
+                if (captureAll && !capture && open.Length <= 64) selected = open;
                 var matches = Matching.Pair(selected, open);
                 choices.Clear();
                 Rows.Children.Clear();
@@ -113,6 +163,7 @@ public partial class MainWindow
                 if (capture && matches.Any(p => p.Key != p.Value)) dirty = true;
                 UpdateCount();
                 Tell(choices.Count == 0 ? "Open an app, then select Refresh." :
+                    captureAll && !capture && open.Length > 64 ? "Choose up to 64 windows to capture." :
                     matches.Count < selected.Length ? "Some windows couldn't be matched. Uncheck saved positions to replace them." :
                     "");
             }
@@ -120,12 +171,12 @@ public partial class MainWindow
             finally
             {
                 active = null;
-                Actions.IsEnabled = Footer.IsEnabled = Rows.IsEnabled = true;
+                Actions.IsEnabled = header.IsEnabled = Footer.IsEnabled = Rows.IsEnabled = true;
             }
         }
 
         Actions.Children.Add(Command("Refresh", async () => await Refresh(Selection())));
         name.Focus();
-        await Refresh(previous?.Windows ?? [], false);
+        await Refresh(profile?.Windows ?? [], false);
     }
 }

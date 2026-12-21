@@ -1,0 +1,115 @@
+<Window x:Class="Jam.VisualEditor" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Edit layout • JAM WorkSpaces" Width="960" Height="676"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+  <Window.Resources>
+    <ControlTemplate x:Key="WindowTile" TargetType="ContentControl">
+      <Border Name="Tile" Cursor="SizeAll" CornerRadius="5" BorderThickness="1" ClipToBounds="True"
+              Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+              BorderBrush="{DynamicResource TextFillColorSecondaryBrush}">
+        <Grid ClipToBounds="True">
+          <Border Name="Caption" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                  VerticalAlignment="Top" Padding="8,4">
+            <TextBlock Name="Title" Text="{TemplateBinding Content}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          </Border>
+          <Border Name="Grip" Width="22" Height="22" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                  Background="Transparent" Cursor="SizeNWSE" ToolTip="Drag to resize" Visibility="Collapsed">
+            <Path Data="M4,18 L18,4 M11,18 L18,11" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                  StrokeThickness="2" IsHitTestVisible="False"/>
+          </Border>
+        </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="Tag" Value="Selected">
+          <Setter TargetName="Tile" Property="BorderThickness" Value="3"/>
+          <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}"/>
+          <Setter TargetName="Caption" Property="Background" Value="{DynamicResource AccentButtonBackground}"/>
+          <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+          <Setter TargetName="Grip" Property="Visibility" Value="Visible"/>
+        </Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+  </Window.Resources>
+  <Grid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <Grid Margin="24,18,24,20">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition MinHeight="206"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock FontWeight="SemiBold" FontSize="24" Text="Edit layout"/>
+          <TextBlock TextWrapping="Wrap" Margin="0,4,0,12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     Text="Drag a window to move it or drag its lower-right corner to resize. Your apps stay in place until you apply the workspace."/>
+        </StackPanel>
+        <Grid Grid.Row="1" Margin="0,0,0,14">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="4*"/>
+            <ColumnDefinition Width="2*"/>
+            <ColumnDefinition Width="3*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="Window" FontWeight="SemiBold" Margin="0,0,0,5"/>
+            <ComboBox Name="Member" AutomationProperties.Name="Window" HorizontalContentAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Margin="0,0,12,0">
+            <TextBlock Text="Display" FontWeight="SemiBold" Margin="0,0,0,5"/>
+            <ComboBox Name="Monitor" AutomationProperties.Name="Display"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="Window state" FontWeight="SemiBold" Margin="0,0,0,5"/>
+            <ComboBox Name="State" AutomationProperties.Name="Window state">
+              <ComboBoxItem Content="Normal"/>
+              <ComboBoxItem Content="Maximized"/>
+              <ComboBoxItem Content="Minimized"/>
+              <ComboBoxItem Content="Minimized (opens maximized)"/>
+            </ComboBox>
+          </StackPanel>
+        </Grid>
+        <Border Grid.Row="2" CornerRadius="10" BorderThickness="2" Padding="8"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+              <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                  <Setter Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                </Trigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <Canvas Name="Board" ClipToBounds="True" Background="Transparent" Focusable="True"
+                  KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Monitor previews"
+                  AutomationProperties.HelpText="{Binding Text, ElementName=KeyboardHelp}"/>
+        </Border>
+        <StackPanel Grid.Row="3" Margin="0,10,0,16">
+          <TextBlock Name="Details" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock Name="KeyboardHelp" Margin="0,3,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     TextWrapping="Wrap" Text="With the preview focused, use arrow keys to move or Shift + arrows to resize. Hold Ctrl for one pixel at a time."/>
+        </StackPanel>
+        <DockPanel Grid.Row="4">
+          <Button Name="Reset" DockPanel.Dock="Left" Content="Reset window" AutomationProperties.Name="Reset window"
+                  Padding="14,6" ToolTip="Undo all edits to this window"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Name="Done" Style="{DynamicResource AccentButtonStyle}" IsDefault="True" Content="Use layout"
+                    AutomationProperties.Name="Use layout" Padding="16,6" MinWidth="100"/>
+            <Button Name="Cancel" IsCancel="True" Content="Cancel" AutomationProperties.Name="Cancel"
+                    Padding="16,6" MinWidth="88" Margin="8,0,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</Window>

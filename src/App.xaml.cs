@@ -21,9 +21,14 @@ public partial class App : Application
         }
         // Share the original mutex so both versions cannot write the same layouts concurrently.
         var single = new Mutex(true, @"Local\JAM.Workspace.Desktop", out bool first);
+        const string showEvent = @"Local\JAM.Workspace.Show";
         if (!first)
         {
-            MessageBox.Show("JAM WorkSpaces is already open. Switch to it using the taskbar.", "JAM WorkSpaces");
+            if (EventWaitHandle.TryOpenExisting(showEvent, out var existing))
+            {
+                using (existing) existing.Set();
+            }
+            else MessageBox.Show("JAM WorkSpaces is already open. Switch to it using the taskbar.", "JAM WorkSpaces");
             single.Dispose();
             Shutdown();
             return;
@@ -37,8 +42,17 @@ public partial class App : Application
             return;
         }
         var window = new MainWindow(new Store(folder), new Desktop());
-        Exit += (_, _) => single.Dispose();
+        var show = new EventWaitHandle(false, EventResetMode.AutoReset, showEvent);
+        var waiter = ThreadPool.RegisterWaitForSingleObject(show, (_, _) =>
+            Dispatcher.BeginInvoke(window.ShowFromTray), null, Timeout.Infinite, false);
+        Exit += (_, _) =>
+        {
+            waiter.Unregister(null);
+            show.Dispose();
+            single.Dispose();
+        };
 
         window.Show();
+        window.StartTray();
     }
 }

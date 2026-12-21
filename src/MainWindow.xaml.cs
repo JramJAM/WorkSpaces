@@ -21,7 +21,7 @@ public partial class MainWindow : Window
 
     Layout[] layouts = [];
     CancellationTokenSource? active;
-    bool dirty, closed;
+    bool dirty, closed, onList;
     Action? back;
     internal MainWindow(Store store, Desktop desktop)
     {
@@ -30,11 +30,19 @@ public partial class MainWindow : Window
         this.desktop = desktop;
         InitializeAppearance();
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 12);
-        Loaded += (_, _) => { ScaleText(); LoadLayouts(); };
+        Loaded += FirstLoad;
+        void FirstLoad(object sender, RoutedEventArgs e)
+        {
+            Loaded -= FirstLoad;
+            ScaleText();
+            LoadLayouts();
+        }
         SystemEvents.UserPreferenceChanged += PreferenceChanged;
+        SystemEvents.DisplaySettingsChanged += DisplaysChanged;
         Closed += (_, _) =>
         {
             SystemEvents.UserPreferenceChanged -= PreferenceChanged;
+            SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
             closed = true;
             active?.Cancel();
         };
@@ -46,6 +54,20 @@ public partial class MainWindow : Window
             else back?.Invoke();
             e.Handled = true;
         };
+    }
+
+    void DisplaysChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (closed || !onList || active != null) return;
+        var offset = Scroll.VerticalOffset;
+        Home();
+        Scroll.ScrollToVerticalOffset(offset);
+    });
+
+    Display[] Connected()
+    {
+        try { return desktop.Displays(); }
+        catch (Exception) { return []; }
     }
 
     void PreferenceChanged(object sender, UserPreferenceChangedEventArgs e) =>
@@ -104,6 +126,7 @@ public partial class MainWindow : Window
 
     void Page(string title, string hint)
     {
+        onList = false;
         Heading.Text = title;
         Hint.Text = hint;
         Actions.Children.Clear();
@@ -160,6 +183,11 @@ public partial class MainWindow : Window
     void Home(Layout? selected = null)
     {
         dirty = false;
+        if (returnToTray)
+        {
+            returnToTray = false;
+            if (tray?.Available == true) Hide();
+        }
         Page("JAM WorkSpaces", layouts.Length == 0 ? "Save your first window layout." :
             "Apply a layout to open missing apps and put windows back in place.");
         var create = Command("+  New workspace", () => Edit(null), true);
@@ -183,6 +211,8 @@ public partial class MainWindow : Window
             intro.Children.Add(tip);
             Rows.Children.Add(Card(intro));
         }
+        onList = true;
+        var displays = Connected();
         Button focus = create;
         foreach (var item in layouts)
         {
@@ -207,19 +237,35 @@ public partial class MainWindow : Window
             row.SizeChanged += (_, _) => Arrange();
             Arrange();
             row.Children.Add(buttons);
-            var screens = item.Windows.GroupBy(w => w.Screen.Id).ToArray();
-            row.Children.Add(new Preview(item.Windows));
+            var profile = MonitorProfiles.Select(item, displays);
+            var windows = MonitorProfiles.Preview(profile, displays);
+            var screens = windows.GroupBy(w => w.Screen.Id).ToArray();
+            row.Children.Add(new Preview(windows));
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var name = Text(item.Name, bold: true);
             name.FontSize = FontSize * 1.3;
             info.Children.Add(name);
-            var names = Text(string.Join("  ·  ", item.Windows.Select(w => w.Name)));
+            var names = Text(string.Join("  ·  ", windows.Select(w => w.Name)));
             names.Margin = new(0, 4, 0, 5);
             info.Children.Add(names);
-            info.Children.Add(Text($"{Count(item.Windows.Length, "window")}  ·  {Count(screens.Length, "display")}" +
+            info.Children.Add(Text($"{Count(windows.Length, "window")}  ·  {Count(screens.Length, "display")}" +
                 (item.FocusMode ? "  ·  Focus mode on" : ""), true));
+            bool exact = MonitorProfiles.Exact(profile, displays);
+            if (item.Profiles is { Length: > 0 } || item.Monitors != null && !exact)
+            {
+                var description = exact ? "Current setup" : "Using closest layout";
+                var setup = Text($"{description}  ·  {Count(1 + (item.Profiles?.Length ?? 0), "profile")}", true);
+                setup.ToolTip = "Quick Update or Save remembers an arrangement for the connected displays.";
+                info.Children.Add(setup);
+            }
             row.Children.Add(info);
             Rows.Children.Add(Card(row));
+        }
+        if (tray?.Available == true)
+        {
+            var hide = Command("Hide to tray", Hide);
+            hide.ToolTip = "Right-click the JAM WorkSpaces icon in the notification area to apply, undo or capture a workspace.";
+            Right(Footer, hide);
         }
         Footer.Children.Add(Text("Saved on this PC  ·  Other apps stay open", true));
         focus.Focus();
@@ -235,20 +281,29 @@ public partial class MainWindow : Window
         Tell("Finding matching windows… Press Esc to cancel.");
         try
         {
-            var (updated, matched) = await Task.Run(() => Matching.QuickUpdate(item, desktop.Scan()), cancel.Token);
+            var displays = Connected();
+            var profile = MonitorProfiles.Select(item, displays);
+            var (updated, matched) = await Task.Run(() =>
+                Matching.QuickUpdate(item with { Windows = profile.Windows }, desktop.Scan()), cancel.Token);
             cancel.Token.ThrowIfCancellationRequested();
+            if (!MonitorProfiles.Identifiable(displays) || !MonitorProfiles.SameSetup(displays, Connected()))
+            {
+                Tell("Displays changed or unavailable. Check your connections and try Quick Update again.");
+                return;
+            }
             if (matched == 0)
             {
                 Tell("No unique matches. Your saved workspace is unchanged.");
                 return;
             }
-            if (!item.Windows.SequenceEqual(updated.Windows))
+            if (!MonitorProfiles.Exact(profile, displays) || !profile.Windows.SequenceEqual(updated.Windows))
             {
+                updated = MonitorProfiles.Save(item, updated.Windows, displays);
                 double offset = Scroll.VerticalOffset;
                 if (!Save(layouts.Select(l => l == item ? updated : l).ToArray(), updated)) return;
                 Scroll.ScrollToVerticalOffset(offset);
             }
-            int skipped = item.Windows.Length - matched;
+            int skipped = profile.Windows.Length - matched;
             Tell($"{item.Name}  ·  {Count(matched, "window")} up to date." +
                 (skipped == 0 ? "" : $" Kept {Count(skipped, "saved position")} unchanged."));
         }
@@ -261,7 +316,7 @@ public partial class MainWindow : Window
         }
     }
 
-    async Task Run(Layout item)
+    async Task Run(Layout item, bool forceApply = false)
     {
         if (active != null) return;
         using var cancel = active = new();
@@ -272,7 +327,7 @@ public partial class MainWindow : Window
             Scroll.ScrollToVerticalOffset(offset);
         }
 
-        var undo = UndoFor(item);
+        var undo = forceApply ? null : UndoFor(item);
         var apply = undo == null ? new Restore(desktop) : null;
         Page(undo == null ? "Applying workspace" : "Undoing changes", item.Name);
         Rows.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 5 });
@@ -281,9 +336,14 @@ public partial class MainWindow : Window
         bool success = false;
         try
         {
-            var results = await Task.Run(() => undo != null
-                ? undo.Run(progress, cancel.Token)
-                : apply!.Run(item, progress, cancel.Token));
+            var results = await Task.Run(() =>
+            {
+                if (undo != null) return undo.Run(progress, cancel.Token);
+                var displays = desktop.Displays();
+                if (!MonitorProfiles.Identifiable(displays)) throw new InvalidOperationException();
+                var profile = MonitorProfiles.Select(item, displays);
+                return apply!.Run(item with { Windows = profile.Windows }, progress, cancel.Token);
+            });
             if (closed) return;
             int count = results.Count(r => r.Placed);
             string summary = undo != null ? $"{count} of {results.Count} put back. Apps stayed open." :
@@ -330,6 +390,7 @@ public partial class MainWindow : Window
             ReturnToList();
             return;
         }
+        if (!IsVisible || WindowState == WindowState.Minimized) ShowFromTray();
         back = ReturnToList;
         var done = Command("Done", ReturnToList, true);
         Actions.Children.Add(done);

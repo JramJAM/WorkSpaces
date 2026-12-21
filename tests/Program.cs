@@ -37,11 +37,14 @@ static partial class Program
             return Task.FromResult(window != E);
         }
         internal override Live[] Scan() => Delay-- > 0 ? [] : Open;
-        internal override Display[] Displays() => [MainScreen, Left];
+        internal Display[] Monitors = [MainScreen, Left];
+        internal List<Box> Targets = [];
+        internal override Display[] Displays() => Monitors;
         internal override bool Launch(AppId app) { Launches++; return app == A.App; }
         internal override Task<bool> Place(Live window, Box box, bool maximize, bool minimize, CancellationToken token)
         {
             Placements.Add(window);
+            Targets.Add(box);
             Moves++;
             StopAfterPlace?.Cancel();
             return Task.FromResult(window != E);
@@ -307,6 +310,7 @@ static partial class Program
         Check(store.Load().First().Windows.Length == 3, "picker and multiple saves");
         Check(ui.Heading.Text == ui.Title, "home heading matches application name");
         await Capture("workspaces");
+        await VisualEditorTests(ui, Capture);
         Check(ui.OpenThemes.TranslatePoint(new Point(), ui).X < ui.SwitchAppearance.TranslatePoint(new Point(), ui).X,
               "palette precedes appearance toggle");
         ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -350,6 +354,11 @@ static partial class Program
         }
         Pick(1, "themes");
         await Capture("sage");
+        var preview = new VisualEditor(ui, [A, B, C], desktop.Monitors) { ShowActivated = false };
+        preview.Show();
+        await Capture("visual-light", preview);
+        Check(preview.Background == ColorTheme.All[0].Roles["appBackground"], "visual editor follows the active theme");
+        preview.Close();
         Pick(2, "themes-dark");
         await Capture("blush");
         ui.ApplyAppearance(false, true);
@@ -502,6 +511,8 @@ static partial class Program
             try
             {
                 MatchingTests.Run();
+                MonitorProfileTests(Path.Combine(root.FullName, "monitors"));
+                await TrayTests(Path.Combine(root.FullName, "tray"));
                 await RestoreTests();
                 Profiles(Path.Combine(root.FullName, "profiles"));
                 Preferences(Path.Combine(root.FullName, "preferences"));
