@@ -41,7 +41,11 @@ Choose **Save** to keep the layout, then **Apply** to move the actual windows. T
 
 With **Focus mode** off, other windows stay where they are. Turn it on in the editor and choose **Save** if you want fewer distractions. When WorkSpaces places at least one saved window, it minimizes other eligible windows. Your apps stay open.
 
-On Linux, look for **Focus mode** under the app names in the workspace list. Choose **Edit** on that row to change it. If GNOME shares secondary displays across virtual desktops, applying a layout can also move or minimize windows on those displays.
+On Linux, look under the app names. In this example, **Planning** has **Focus mode** on. Choose **Edit** on that row to change it.
+
+![Linux workspace list showing Focus mode enabled for Planning, with Edit, Quick Update and Apply on the right](docs/screenshots/linux.png)
+
+If GNOME shares secondary displays across virtual desktops, applying a layout can also move or minimize windows on those displays.
 
 ### Apply a workspace and undo changes
 
