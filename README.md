@@ -2,100 +2,179 @@
 
 ## Overview
 
-Arrange windows across your displays in the **Visual Editor**. Drag and resize the previews, save your layout as a workspace, then choose **Apply** when you want your apps back in place. Other apps stay open.
+JAM WorkSpaces remembers where you like your app windows. Save a **workspace** for each task, such as writing with your notes on the left and a document on the right. When you’re ready to write again, choose **Apply** to put those windows back in place.
 
-![Visual editor showing selected windows, two displays and the Focus mode option](docs/screenshots/editor.png)
+You can arrange windows on one screen or across several displays. The **Visual Editor** lets you try a different layout without moving your open windows. Your apps decide which files, tabs and accounts to open.
 
-## System Requirements
-
-- **Windows** requires Windows 11 x64 and the Microsoft .NET 10 Desktop Runtime for Windows x64.
-- **Linux** requires a local x64 desktop, the .NET 10 Runtime, GTK 3, XCB and its RandR and Res libraries. For example, on Ubuntu 26.04 the packages are `dotnet-runtime-10.0`, `libgtk-3-0t64`, `libxcb1`, `libxcb-randr0` and `libxcb-res0`.
-- **X11** needs a window manager that lists and arranges windows using EWMH, and XRes 1.2 to identify their owners. RandR 1.5 enables separate layouts per display.
-- **Wayland** needs GNOME Shell 43 or 46 and the optional companion below to manage native windows. On other Wayland desktops, only XWayland windows may be available. WSLg cannot manage Windows apps and may restrict access to Linux windows.
-
-## Installation
-
-1. Open the [latest JAM WorkSpaces release](https://github.com/JramJAM/WorkSpaces/releases/latest). Under **Assets**, choose the **JAM WorkSpaces Windows ZIP** or **JAM WorkSpaces Linux tar.gz**. Skip the source code downloads.
-2. Extract the entire archive into a new folder. On Windows, right-click the ZIP and select **Extract All**. On Linux, use the archive manager or run `tar -xzf` followed by the archive filename in quotes.
-3. Open the extracted **JAM WorkSpaces** folder. Keep the launcher and lowercase **app** folder together. The offline manual is `app/README.md`.
-4. On Windows, double-click **JAM WorkSpaces.exe**. On Linux, run `./"JAM WorkSpaces"` from that folder. Follow the extra steps below to use native GNOME Wayland windows.
-
-**Upgrading Windows** — Exit the earlier copy first, including its tray icon if present. Keep your existing settings folder and update your shortcuts. Saved layouts carry over. **Apply** replaces **Restore**. The previous built-in color collection is no longer included. An unavailable theme falls back to **System Default**. You can import your own themes.
-
-### Connect to GNOME Wayland
-
-On desktops such as Zorin OS Core and Pro, open a terminal and check `echo "$XDG_SESSION_TYPE"` and `gnome-shell --version`. Continue if they show `wayland` and GNOME Shell 43 or 46. An extension runs inside your desktop, so install only a copy you trust.
-
-1. From the extracted folder, run `./app/wayland install` as your regular desktop user, without sudo. This installs the matching companion for your account.
-2. Save your work, sign out and sign back into Wayland. Return to the same folder and run `./app/wayland enable`. Check it with `./app/wayland status`.
-3. Launch WorkSpaces and select **Connect to GNOME**. Note the six-digit code, confirm and keep the window focused. Choose **Allow this session** only if GNOME shows the same code. Deny unexpected requests.
-4. Once **GNOME connected** appears, open the apps you want on the current desktop. Use **Disconnect** to switch back. Disconnecting, closing WorkSpaces, locking the screen or disabling the companion ends access. Connect again after unlocking. Switching connections clears Undo.
-
-To turn it off, run `./app/wayland disable`. To uninstall it, follow with `./app/wayland remove` from the same build. This leaves layouts intact and refuses to remove modified files. Use the old build to disable and remove a previous companion before installing another.
+New here? [Check the requirements](#system-requirements) and [install WorkSpaces](#installation) first. The screenshots use sample apps and layouts.
 
 ## Getting Started
 
-1. Open and arrange your apps. Minimize any windows you want to keep minimized.
-2. Choose **New workspace** and enter a name.
-3. Check the windows to remember. Use the display, position and diagram to tell them apart. Select **Refresh** if you moved them while choosing.
-4. Choose **Save**. You can keep up to 250 workspaces with up to 64 selected windows per layout.
+1. Double-click **JAM WorkSpaces.exe** on Windows or run `./"JAM WorkSpaces"` in the extracted folder on Linux. For native GNOME Wayland windows, [connect to GNOME](#connect-to-gnome-wayland) first.
+2. Open two apps and arrange them side by side. In WorkSpaces, choose **New workspace** and name it **Writing**.
+3. Check the two windows you want to remember. Use the diagram to tell them apart. If you moved or opened a window after entering the editor, choose **Refresh**.
+4. Leave **Focus mode** off for now. Choose **Save**. Look for your new workspace in the list.
+5. Move one of the two windows, then choose **Apply** beside **Writing**. The window should return to its saved position. Choose **Undo** to put it back where it was just before you applied the layout.
 
-![Linux workspace list showing a saved two-display layout with Focus mode enabled](docs/screenshots/linux.png)
+![Windows workspace list with Apply and Quick Update beside Art studio and Planning](docs/screenshots/workspaces.png)
+
+Each row shows the apps, window count and display arrangement. In this example, **Art studio** uses two displays and **Planning** uses one. You can save up to 250 workspaces with up to 64 windows per layout.
 
 ## How to Use
 
-### Apply a layout and undo it
+### Arrange windows in the Visual Editor
 
-![Windows workspace list with Apply and Quick Update beside two saved layouts](docs/screenshots/workspaces.png)
+Choose **Open Visual Editor** and select a saved workspace. On Linux, you can also choose **Edit** on its row. Check the windows to include and clear any you want to leave out.
 
-Choose **Apply** beside a workspace. WorkSpaces looks for the original windows, including minimized ones. If there is only one matching app window and one saved entry, it may use that window even if the contents changed. It skips uncertain matches. Your apps decide which documents, tabs and accounts to open.
+![Art studio in the Windows editor with Color Lab selected on Display 1 and Field Notes maximized on Display 2](docs/screenshots/editor.png)
 
-Windows can reopen many local programs and packaged apps. On X11, eligible system programs with a matching desktop entry and a native executable in `/usr/bin` can reopen. Start other apps yourself. On Wayland, open apps before applying. Keep native Wayland and X11 layouts separate.
+In **Art studio**, Color Lab is set to **Minimized**. To make it visible beside Sketchpad when you apply the layout, select **Color Lab** and change **Window state** to **Normal**.
 
-**Cancel** or Esc stops further changes. Already moved windows stay in place. When **Apply** changes to **Undo**, use it to restore the previous positions and states of surviving windows. Newly opened apps stay open. Only the latest restore is available to undo during this session.
+- Drag a preview to move it. Drag its lower-right corner to resize it. Use **Display** to choose another screen.
+- With the diagram focused, press the **arrow keys** to move or **Shift + arrows** to resize. Hold **Ctrl** as well for one pixel at a time.
+- Choose **Reset window** to discard your changes to the selected window.
+- **Refresh** copies the current positions and states of matching windows into your draft, replacing edits to those windows.
 
-### Edit a layout
+Choose **Save** to keep the layout, then **Apply** to move the actual windows. To leave the editor without saving, choose **Cancel**.
 
-Choose **Open Visual Editor** and select the workspace. Linux also has **Edit** on each row.
+### Decide what happens to other windows
 
-- Check windows to include them. Uncheck any you want to leave out. **Refresh** copies current positions and states for matched windows into your draft. Unmatched saved positions remain until you replace or remove them.
-- Drag a window in the diagram or resize it from the lower-right corner. With the diagram focused, use the arrow keys to move and Shift with the arrows to resize. Hold Ctrl for one pixel at a time. You can change the display and window state or reset that window.
-- Turn on **Focus mode** to minimize other eligible windows when at least one saved window is placed. Undo also covers windows minimized this way.
-- On Windows, select **Rename**, type the new name and press Enter. On Linux, edit the name field directly. Choose **Save** to keep your changes. **Delete** removes the workspace and all its display arrangements after confirmation. The apps stay open.
+With **Focus mode** off, other windows stay where they are. Turn it on in the editor and choose **Save** if you want fewer distractions. When WorkSpaces places at least one saved window, it minimizes other eligible windows. Your apps stay open.
 
-### Update positions quickly
+On Linux, look for **Focus mode** under the app names in the workspace list. Choose **Edit** on that row to change it. If GNOME shares secondary displays across virtual desktops, applying a layout can also move or minimize windows on those displays.
 
-Arrange your apps, then choose **Quick Update** to save the matching windows as they are now. Unmatched entries stay unchanged. Saving or updating with a different set of displays preserves the other arrangements. WorkSpaces chooses the matching setup or the closest available layout. A missing display falls back to the primary display.
+### Apply a workspace and undo changes
 
-### Use the tray
+Choose **Apply** beside the workspace you want. WorkSpaces looks for the original windows, including minimized ones. If there’s only one saved window for an app and one matching window open, it may use that window even if you’ve opened a different document. It skips uncertain matches.
 
-On Windows and Linux desktops with an XEmbed notification area, choose **Hide to tray** when available. Use the icon menu to open WorkSpaces, apply a layout, undo a restore or capture windows for review. If your desktop has no compatible tray, keep the window open.
+| System | What to open before choosing Apply |
+| --- | --- |
+| Windows | WorkSpaces can reopen many local programs and packaged apps. Open any specific documents or extra windows you need. |
+| Linux on X11 | WorkSpaces can reopen some system apps with a matching desktop entry and a native program in `/usr/bin`. Open other apps yourself. |
+| Linux on Wayland | Open your apps on the current desktop first. Keep separate workspaces for native GNOME windows and X11 windows. |
 
-### Choose colors
+**Cancel** or **Esc** stops further changes. Windows already moved stay in place. When **Apply** changes to **Undo**, choose it to restore the previous positions and states of windows that are still open, including windows minimized by Focus mode.
 
-Open the palette on Windows or **Color themes** on Linux. Choose **System Default** to follow the desktop. Use the appearance switch to change between light and dark. Shift-click it to resume following the desktop. High contrast takes priority.
+You can undo only the most recent **Apply** in this session. Newly opened apps stay open. Undo can’t restore which window was on top or had keyboard focus.
 
-To add personal colors, choose **Add/remove themes** and **Add from JSON…**. Select one or more theme files or collections, including JAM Theme Builder version 2 exports. Choose **Back to themes** and select a theme to apply it. To replace an existing theme, check it and choose **Remove selected** before importing its replacement. Your original JSON files stay intact.
+### Save a better arrangement
 
-![Theme manager with Add from JSON and Remove selected controls](docs/screenshots/themes.png)
+If you’ve already moved your windows where you want them, choose **Quick Update** beside the workspace. It saves the current positions and states of matching windows. Unmatched entries keep their saved positions. Use the editor to add or remove windows.
 
-### Keep your data private
+For example, you can keep a **Writing** layout for your laptop and another for the same laptop with a monitor attached. Connect the monitor, arrange the windows and choose **Quick Update** on **Writing**. WorkSpaces remembers both setups and chooses the matching one when you apply it. For a new setup, it uses the closest saved layout and puts windows from missing displays on the primary display.
 
-WorkSpaces works offline and sends no telemetry. Saved layouts contain program paths or package IDs, window and process identifiers, display details and positions. Window titles, contents, screenshots and command lines are excluded. Keep these files private and use only trusted layouts because they identify programs to launch.
+### Rename or delete a workspace
 
-- Windows uses `%LOCALAPPDATA%\JAM WorkSpaces`. Earlier installations may still use `%LOCALAPPDATA%\JAM Workspace`. Leave existing files in place.
-- Linux uses `$XDG_CONFIG_HOME/jam-workspaces` or `~/.config/jam-workspaces`.
-- Layouts are in `workspaces.json`. The previous save may be available as `workspaces.json.bak`. Appearance choices and imported themes are separate in `appearance.txt` and `themes.json`.
+Open the workspace in the editor. On Windows, choose **Rename**, type a unique name and press **Enter**. On Linux, edit the name field directly. Choose **Save** to keep the new name.
+
+To remove the workspace, choose **Delete** and confirm. This removes **all its display arrangements** and leaves your apps open.
+
+### Use the tray menu
+
+On Windows, look for the WorkSpaces icon near the clock or under the hidden icons arrow. On Linux, the icon needs a panel with an XEmbed notification area. If **Hide to tray** is available, use it to keep WorkSpaces running in the background. Otherwise, keep the window open.
+
+Right-click the icon and choose **Apply workspace**, **Undo** or **Capture new workspace**. Capture opens the editor so you can review the windows before saving. Choose **Open JAM WorkSpaces** to show the window or **Exit** to quit.
+
+### Change the colors
+
+Use the **sun or moon** on Windows or the **Light mode** or **Dark mode** button on Linux. Shift-click the same control to follow your desktop again. High contrast takes priority.
+
+To use your own colors, open the **palette** on Windows or **Color themes** on Linux.
+
+1. Choose **Add/remove themes**, then **Add from JSON…**.
+2. Select one or more theme files or collections. WorkSpaces accepts JAM Theme Builder version 2 exports.
+3. Choose **Back to themes** and select a theme to apply it. Choose **System Default** to follow the desktop.
+
+![Your themes with Add from JSON, Remove selected and Back to themes](docs/screenshots/themes.png)
+
+To replace a theme, check it and choose **Remove selected** before importing its replacement. Your original files stay intact.
+
+### Find your saved layouts
+
+WorkSpaces works offline and sends no telemetry. Keep your settings folder private. Layouts include program paths or package IDs, window and process identifiers, display details and positions. WorkSpaces leaves out window titles, contents, screenshots and command lines. Use only trusted layouts because they can identify programs to launch.
+
+| System | Settings folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\JAM WorkSpaces` or, for some older installations, `%LOCALAPPDATA%\JAM Workspace` |
+| Linux | `~/.config/jam-workspaces` or `$XDG_CONFIG_HOME/jam-workspaces` if set |
+
+Close WorkSpaces before copying this folder for safekeeping. Layouts are in `workspaces.json`. Appearance preferences and imported themes use `appearance.txt` and `themes.json`.
+
+## System Requirements
+
+- **Windows** — Windows 11 x64 with the Microsoft .NET 10 Desktop Runtime for Windows x64.
+- **Linux** — A local x64 desktop with the .NET 10 Runtime, GTK 3, XCB, XCB RandR and XCB Res. Check your session type with `echo "$XDG_SESSION_TYPE"` in a terminal.
+  - **X11** requires an EWMH window manager that lists and arranges windows, plus XRes 1.2 to identify their owners. RandR 1.5 lets WorkSpaces see displays separately.
+  - **Wayland** requires GNOME Shell 43 or 46 and the included companion for native windows. On other Wayland desktops, only XWayland windows may be available. WSLg can’t arrange Windows apps and may limit access to Linux windows.
+
+## Installation
+
+Open the [latest JAM WorkSpaces release](https://github.com/JramJAM/WorkSpaces/releases/latest). Under **Assets**, choose the download for your system. Skip the source code archives.
+
+### Windows
+
+1. If the runtime is missing, open [Microsoft’s .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Under **.NET Desktop Runtime**, choose the Windows **x64** installer and run it.
+2. Download the **JAM WorkSpaces Windows ZIP**. Right-click it, choose **Extract All** and select a new folder.
+3. Open the extracted **JAM WorkSpaces** folder and double-click **JAM WorkSpaces.exe**.
+
+### Linux
+
+1. Download the **JAM WorkSpaces Linux TAR.GZ**.
+2. Install any missing packages. On Ubuntu 26.04, run the following command in a terminal.
+
+   ```sh
+   sudo apt install dotnet-runtime-10.0 libgtk-3-0t64 libxcb1 libxcb-randr0 libxcb-res0
+   ```
+
+3. Extract the entire archive into your home folder. Open a terminal in the extracted **JAM WorkSpaces** folder and run the launcher as your regular user.
+
+   ```sh
+   ./"JAM WorkSpaces"
+   ```
+
+On either system, keep the launcher beside the **app** folder. You can read the included guide offline at `app/README.md`. For Windows or X11, continue with [Getting Started](#getting-started).
+
+### Connect to GNOME Wayland
+
+Run `echo "$XDG_SESSION_TYPE"` and `gnome-shell --version`. Continue only if you see `wayland` and GNOME Shell **43** or **46**. The companion runs inside GNOME Shell. Install only a copy you trust.
+
+1. In the extracted **JAM WorkSpaces** folder, run `./app/wayland install` as your regular user, without `sudo`.
+2. Save your work, sign out and sign back into Wayland. From the same folder, run `./app/wayland enable`, then `./app/wayland status`.
+3. Start WorkSpaces and choose **Connect to GNOME**. Note the six-digit code, confirm and keep the window focused. Choose **Allow this session** only if GNOME shows the same code. Deny unexpected requests.
+4. Look for **GNOME connected**. Open the apps you want on the current desktop and [save your first workspace](#getting-started).
+
+Choose **Disconnect** to switch back. Disconnecting, quitting, locking the screen or disabling the companion ends access. Reconnect after unlocking. Switching connections clears Undo.
+
+To turn off the companion, run `./app/wayland disable`. To uninstall it, follow with `./app/wayland remove` from the same copy. This leaves your layouts intact and refuses to remove modified files.
+
+### Upgrade WorkSpaces
+
+Exit the old copy, including its tray icon. If replacing the GNOME companion, disable and remove it with the old copy first. Extract the new download into a fresh folder, leave your settings folder in place and update your shortcuts. Repeat the GNOME setup if needed.
+
+If you’re upgrading from the earlier Windows version, **Apply** replaces **Restore**. Older layouts start with Focus mode off. The previous built-in themes are no longer included. An unavailable theme falls back to **System Default**.
 
 ## Troubleshooting
 
-- **A window is missing.** Open it on this desktop and choose **Refresh**. Dialogs, fullscreen windows, protected apps and some pinned windows may be unavailable. Reopening several windows of one app can require manual matching.
-- **GNOME does not prompt.** Check the extension status and Shell version. Close WorkSpaces and try `GDK_BACKEND=wayland ./"JAM WorkSpaces"`. Keep GNOME's version checks enabled. If extensions are blocked, use a compatible X11 session.
-- **A window moves unexpectedly.** Apps can limit size and placement. On GNOME, resizing can bring a window forward. Partially maximized windows and some sandboxed apps are unavailable. When GNOME shares secondary displays across workspaces, Apply and Focus mode can affect windows on those displays. Undo does not restore stacking order or keyboard focus.
-- **An app did not open.** Check the tray or open it yourself. If the program moved, replace its entry in the editor.
-- **A color does not stay saved.** Check disk space and write access. If a saved theme is unavailable, select another theme or System Default.
-- **The layout file cannot be read.** Close WorkSpaces. Keep a private copy of the damaged file, move it aside and copy `workspaces.json.bak` to `workspaces.json` if available. Without a replacement file, the list starts empty.
+### WorkSpaces won’t start
 
-## License and notices
+Extract the entire download again and check that the **app** folder is beside the launcher. On Windows, check that you installed the x64 **Desktop Runtime**. On Linux, run `./"JAM WorkSpaces"` in a terminal to see any error. If the launcher lost its execute permission, run `chmod +x "JAM WorkSpaces"` and try again.
 
-JAM WorkSpaces is source-available under the [MIT License with Commons Clause v1.0](LICENSE). Windows includes the .NET host terms in `app/dotnet-host-LICENSE.txt` and `app/dotnet-host-NOTICES.txt`. The separate Linux GNOME companion is supplied as JavaScript source under GPL version 2 or later. See `app/gnome/COPYING`.
+### A window is missing or the wrong one moves
+
+Open the app on the current desktop and choose **Refresh** in the editor. If the program moved or several windows look alike, clear the old entry, check the right window using its display and position, then choose **Save**.
+
+Dialogs, fullscreen windows, protected apps and some pinned windows may be unavailable. GNOME also excludes partially maximized windows and some sandboxed apps. Apps can limit sizing and placement. On GNOME, resizing can bring a window forward.
+
+### GNOME doesn’t ask for permission
+
+Check `./app/wayland status` and your GNOME Shell version. Close WorkSpaces and try `GDK_BACKEND=wayland ./"JAM WorkSpaces"`. Keep GNOME’s version checks enabled. If extensions are blocked, use a compatible X11 session.
+
+### A setting won’t save or the layout file won’t open
+
+Check free space and write access to your [settings folder](#find-your-saved-layouts). If a saved theme is unavailable, choose another theme or **System Default**.
+
+If WorkSpaces can’t read your layouts, quit the app and make a private copy of the settings folder. Rename the damaged `workspaces.json` to an unused name. If `workspaces.json.bak` exists, copy it to `workspaces.json` and reopen WorkSpaces. Without a replacement file, the list starts empty. Keep your backup until you’ve checked the recovered layouts.
+
+---
+
+JAM WorkSpaces is source-available under the [MIT License with Commons Clause v1.0](LICENSE). The Windows package includes `app/dotnet-host-LICENSE.txt` and `app/dotnet-host-NOTICES.txt`. The separate GNOME companion includes JavaScript source under GPL version 2 or later. See `app/gnome/COPYING` in the Linux package.
