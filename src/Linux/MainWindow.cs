@@ -174,13 +174,14 @@ internal sealed partial class MainWindow
         Style(row, "card");
         var profile = MonitorProfiles.Select(item, displays);
         var windows = MonitorProfiles.Preview(profile, displays);
-        Pack(row, VisualEditor.Preview(windows));
+        var preview = WorkspacePreview.Create(profile.Windows);
+        Pack(row, VisualEditor.Preview(preview));
         var info = Gtk.Box(true, 4);
         gtk_widget_set_valign(info, 3);
         Pack(info, Label(item.Name, "heading"));
         Pack(info, Label(string.Join("  ·  ", windows.Select(w => w.Name))));
         var details = Count(windows.Length, "window") + "  ·  " +
-            Count(windows.DistinctBy(w => w.Screen.Id).Count(), "display") + (item.FocusMode ? "  ·  Focus mode" : "");
+            preview.DisplayCount(windows.DistinctBy(w => w.Screen.Id).Count()) + (item.FocusMode ? "  ·  Focus mode" : "");
         if (item.Profiles?.Length > 0 || !MonitorProfiles.Exact(profile, displays))
             details += "  ·  " + (MonitorProfiles.Exact(profile, displays) ? "Current setup" : "Closest layout") +
                 " of " + (1 + (item.Profiles?.Length ?? 0));

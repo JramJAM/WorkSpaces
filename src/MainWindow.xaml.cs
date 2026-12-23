@@ -276,7 +276,8 @@ public partial class MainWindow : Window
             var profile = MonitorProfiles.Select(item, displays);
             var windows = MonitorProfiles.Preview(profile, displays);
             var screens = windows.GroupBy(w => w.Screen.Id).ToArray();
-            row.Children.Add(new Preview(windows));
+            var preview = WorkspacePreview.Create(profile.Windows);
+            row.Children.Add(new Preview(preview));
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var name = Text(item.Name, bold: true);
             name.FontSize = FontSize * 1.3;
@@ -284,7 +285,7 @@ public partial class MainWindow : Window
             var names = Text(string.Join("  ·  ", windows.Select(w => w.Name)));
             names.Margin = new(0, 4, 0, 5);
             info.Children.Add(names);
-            info.Children.Add(Text($"{Count(windows.Length, "window")}  ·  {Count(screens.Length, "display")}" +
+            info.Children.Add(Text($"{Count(windows.Length, "window")}  ·  {preview.DisplayCount(screens.Length)}" +
                 (item.FocusMode ? "  ·  Focus mode on" : ""), true));
             bool exact = MonitorProfiles.Exact(profile, displays);
             if (item.Profiles is { Length: > 0 } || item.Monitors != null && !exact)

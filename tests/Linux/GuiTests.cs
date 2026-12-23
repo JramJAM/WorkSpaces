@@ -68,12 +68,26 @@ static partial class Program
                     await ui.Edit(null, true);
                     var editor = ui.Editor!;
                     Check(editor.Result.SequenceEqual(fake.Open.OrderBy(w => w.Name)), "capture all for review");
+                    editor.Arrange(2);
+                    Check(!editor.HasChanges, "preset with too few windows on the display changes nothing");
+                    editor.Arrange(1);
+                    Check(editor.HasChanges && editor.Result[0].Bounds == new Box(-1600, 0, 1600, 480) &&
+                        editor.Result[1] == D && editor.Result[2].Bounds == new Box(-1600, 480, 1600, 480) &&
+                        fake.Moves == 0 && store.Load().Length == 0, "GTK layout preset edits only the draft on one display");
+                    editor.SetWindows(fake.Open.OrderBy(w => w.Name).ToArray(), fake.Open, false);
                     gtk_entry_set_text(ui.NameEntry, "Planning");
                     Active(ui.FocusCheck, true);
                     Check(editor.Nudge(-10, 0) && editor.HasChanges, "editor move");
                     editor.ResetWindow();
                     Check(!editor.HasChanges && editor.Nudge(-10, 0, true), "editor reset and resize");
                     await Render(ui, "editor");
+                    editor.BeginDrag(new(100, 100), true);
+                    editor.DragToPoint(new(99, 99), false);
+                    await Render(ui, "editor-guides");
+                    Check(editor.Result[0] == B, "GTK resize snaps to the display and draws guides");
+                    editor.DragToPoint(new(99, 99), true);
+                    Check(editor.Result[0].Bounds.W < B.Bounds.W - 10 && editor.CancelGesture() &&
+                        editor.Result[0].Bounds.W == B.Bounds.W - 10, "GTK Ctrl bypass and cancel restore the pre-drag draft");
                     ui.SaveDraft!();
                     var layout = store.Load().Single();
                     Check(layout.FocusMode && layout.Name == "Planning" && fake.Moves == 0 &&

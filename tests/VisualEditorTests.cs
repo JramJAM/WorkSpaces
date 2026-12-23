@@ -279,6 +279,21 @@ static partial class Program
             await Until(() => editor.WindowScroll.VerticalOffset > 0);
             Check(editor.Result.Single() == many.Last() && Tiles() == 1 && editor.Board.IsVisible,
                   "a long sidebar scrolls to the active row independently of the canvas");
+            editor.SetWindows([A, C, D, E], [B], false);
+            editor.QuickLayout.SelectedIndex = 2;
+            Check(!editor.ArrangeButton.IsEnabled && editor.Snap.IsChecked == true &&
+                  AutomationProperties.GetName(editor.QuickLayout) == "Quick layout",
+                  "presets require enough checked windows on the active display");
+            editor.SelectWindow(3);
+            Check(editor.ArrangeButton.IsEnabled && editor.PresetHint.Text.Contains("4 → 2 → 3"),
+                  "layout hint identifies the draft windows in slot order");
+            editor.ArrangeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(editor.Result[0] == A && editor.Result[3].Bounds == D.Bounds &&
+                  editor.Result[1].Bounds == new Box(1280, 0, 640, 540) && !editor.Result[1].Maximized &&
+                  editor.Result[2].Bounds == new Box(1280, 540, 640, 540) && editor.HasChanges,
+                  "Arrange uses the active window first and leaves other displays alone");
+            editor.Reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(editor.Result[3] == E && editor.Result[2] != D, "reset after arranging affects one draft window");
             editor.SetWindows([], [], false);
             Check(Rows().Length == 0 && Tiles() == 0 && editor.Result.Length == 0,
                   "an empty scan leaves no stale windows");

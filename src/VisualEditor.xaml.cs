@@ -17,8 +17,9 @@ internal partial class VisualEditor : UserControl
     WindowChoice? Current => index < 0 ? null : choices[index];
     Rect[] frames = [];
     bool updating;
-    sealed record Gesture(Point Start, Live Item, bool Resize);
-    Gesture? gesture;
+    Rect[] BoardFrames => frames;
+    bool SnapEnabled => Snap.IsChecked == true;
+    readonly Border vertical = Guide(), horizontal = Guide();
 
     readonly Layout? original;
     bool layoutChanged;
@@ -33,6 +34,10 @@ internal partial class VisualEditor : UserControl
         this.original = original;
         WorkspaceName.Text = original?.Name ?? "";
         FocusMode.IsChecked = original?.FocusMode ?? false;
+        QuickLayout.ItemsSource = Presets.Select(p => p.Label).ToArray();
+        QuickLayout.SelectedIndex = 0;
+        QuickLayout.SelectionChanged += (_, _) => UpdatePreset();
+        ArrangeButton.Click += (_, _) => Arrange(QuickLayout.SelectedIndex);
         Monitor.ItemsSource = displays.Select(d => d.Label).ToArray();
         Monitor.SelectionChanged += (_, _) =>
         {
@@ -58,17 +63,65 @@ internal partial class VisualEditor : UserControl
         Board.MouseLeftButtonDown += (_, _) => Board.Focus();
         Board.MouseMove += (_, e) =>
         {
-            if (gesture is { } drag && e.LeftButton == MouseButtonState.Pressed)
-                Change(Geometry.Drag(drag.Item, displays, frames, drag.Start, e.GetPosition(Board), drag.Resize));
+            if (gesture != null && e.LeftButton == MouseButtonState.Pressed) DragTo(e.GetPosition(Board));
         };
-        Board.MouseLeftButtonUp += (_, _) => Board.ReleaseMouseCapture();
-        Board.LostMouseCapture += (_, _) =>
+        Board.MouseLeftButtonUp += (_, e) =>
         {
-            if (gesture is { } drag && Current?.Item != drag.Item) layoutChanged = true;
-            gesture = null;
+            if (gesture != null) DragTo(e.GetPosition(Board));
+            Board.ReleaseMouseCapture();
         };
+        Board.LostMouseCapture += (_, _) => EndDrag();
         Board.PreviewKeyDown += Navigate;
         SelectWindow(-1);
+    }
+
+    void UpdatePreset()
+    {
+        if (gesture != null) return;
+        var (hint, edits) = Plan(QuickLayout.SelectedIndex);
+        PresetHint.Text = hint;
+        ArrangeButton.IsEnabled = edits.Length > 0;
+    }
+
+    static Border Guide()
+    {
+        var line = new System.Windows.Shapes.Line
+        {
+            X1 = 2, Y1 = 2, StrokeThickness = 2, StrokeDashArray = new() { 4, 2 }
+        };
+        line.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextFillColorPrimaryBrush");
+        var guide = new Border { IsHitTestVisible = false, Child = line, Visibility = Visibility.Collapsed };
+        guide.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        Panel.SetZIndex(guide, 2);
+        return guide;
+    }
+
+    void DragTo(Point point) => DragToPoint(point, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+
+    void EndDrag()
+    {
+        if (gesture is not { } drag) return;
+        if (Current?.Item != drag.Item) layoutChanged = true;
+        gesture = null;
+        ShowGuides(null, null);
+        Board.ReleaseMouseCapture();
+        UpdatePreset();
+    }
+
+    void ShowGuides(Rect? x, Rect? y)
+    {
+        Show(vertical, x, true);
+        Show(horizontal, y, false);
+
+        static void Show(Border guide, Rect? bounds, bool upright)
+        {
+            guide.Visibility = bounds == null ? Visibility.Collapsed : Visibility.Visible;
+            if (bounds is not Rect rect) return;
+            Locate(guide, Rect.Inflate(rect, upright ? 1 : 6, upright ? 6 : 1));
+            var line = (System.Windows.Shapes.Line)guide.Child;
+            line.X2 = guide.Width - 2;
+            line.Y2 = guide.Height - 2;
+        }
     }
 
     ContentControl MakeTile(int index)
@@ -83,8 +136,7 @@ internal partial class VisualEditor : UserControl
             bool resize = e.OriginalSource is Border { Name: "Grip" };
             SelectWindow(index);
             Board.Focus();
-            if (Board.CaptureMouse())
-                gesture = new(e.GetPosition(Board), choices[index].Item, resize);
+            if (Board.CaptureMouse()) BeginDrag(e.GetPosition(Board), resize);
             e.Handled = true;
         };
         return tile;
@@ -102,6 +154,8 @@ internal partial class VisualEditor : UserControl
     {
         Board.ReleaseMouseCapture();
         Board.Children.Clear();
+        Board.Children.Add(vertical);
+        Board.Children.Add(horizontal);
         frames = Geometry.Frames(displays, Board.RenderSize);
         for (int i = 0; i < displays.Length; i++)
         {
@@ -153,6 +207,7 @@ internal partial class VisualEditor : UserControl
         Board.Focusable = Tools.IsEnabled = Current != null;
         if (Current == null)
         {
+            UpdatePreset();
             Monitor.SelectedIndex = State.SelectedIndex = -1;
             ActiveName.Text = "";
             Details.Text = "Check a window to add it to the layout.";
@@ -161,21 +216,27 @@ internal partial class VisualEditor : UserControl
         }
         Current.Row.BringIntoView();
         ActiveName.Text = $"{index + 1}. {Current.Item.Name}";
-        ShowPlacement(Current.Item);
+        ShowPlacement();
     }
 
     void Change(Live item)
     {
         if (Current == null || Current.Item == item) return;
         Current.Item = item;
-        Current.Describe();
-        ShowPlacement(item);
-        DrawTile(index);
+        RefreshWindow(index);
+        ShowPlacement();
+    }
+
+    void RefreshWindow(int i)
+    {
+        choices[i].Describe();
+        DrawTile(i);
         if (gesture == null) layoutChanged = true;
     }
 
-    void ShowPlacement(Live item)
+    void ShowPlacement()
     {
+        if (Current is not { Item: var item }) return;
         var screen = Geometry.Screen(item, displays);
         var box = Geometry.Visible(item, screen);
         updating = true;
@@ -183,18 +244,10 @@ internal partial class VisualEditor : UserControl
         State.SelectedIndex = (item.Minimized ? 2 : 0) + (item.Maximized ? 1 : 0);
         updating = false;
         Reset.IsEnabled = item != Current?.Original;
+        UpdatePreset();
         var fallback = screen.Id != item.Screen.Id ? "Saved display disconnected. Preview on " : "";
         Details.Text = $"{fallback}{screen.Label}  ·  Left {box.X - screen.Work.X}  ·  Top {box.Y - screen.Work.Y}  ·  {box.W} × {box.H}";
         AutomationProperties.SetName(Board, $"{item.Name}, {Details.Text}");
-    }
-
-    internal bool CancelGesture()
-    {
-        if (gesture is not { } drag) return false;
-        Change(drag.Item);
-        gesture = null;
-        Board.ReleaseMouseCapture();
-        return true;
     }
 
     void Navigate(object sender, KeyEventArgs e)

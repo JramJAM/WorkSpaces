@@ -147,11 +147,23 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <DockPanel Margin="0,0,0,8">
-            <TextBlock Text="Visual layout" FontWeight="SemiBold" Margin="0,0,12,0"/>
-            <TextBlock Name="ActiveName" TextTrimming="CharacterEllipsis" TextAlignment="Right"
-                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-          </DockPanel>
+          <StackPanel Margin="0,0,0,8">
+            <DockPanel Margin="0,0,0,6">
+              <TextBlock Text="Visual layout" FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"/>
+              <CheckBox Name="Snap" DockPanel.Dock="Right" Content="Snap to edges" IsChecked="True"
+                        Margin="8,0,0,0" ToolTip="Hold Ctrl while dragging to temporarily disable snapping."/>
+              <TextBlock Name="ActiveName" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                         Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            </DockPanel>
+            <DockPanel>
+              <Button Name="ArrangeButton" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Arrange"
+                      AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}"/>
+              <ComboBox Name="QuickLayout" AutomationProperties.Name="Quick layout"
+                        AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}"/>
+            </DockPanel>
+            <TextBlock Name="PresetHint" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
           <Border Grid.Row="1" CornerRadius="10" BorderThickness="2" Padding="8"
                   Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
             <Border.Style>
@@ -171,7 +183,7 @@
           <StackPanel Grid.Row="2" Margin="0,10,0,12">
             <TextBlock Name="Details" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <TextBlock Name="KeyboardHelp" Margin="0,3,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       TextWrapping="Wrap" Text="On the canvas, use arrows to move or Shift + arrows to resize. Hold Ctrl for one pixel at a time."/>
+                       TextWrapping="Wrap" Text="Arrows move · Shift + arrows resize · Ctrl for one pixel or drag without snapping."/>
           </StackPanel>
           <Grid Grid.Row="3" Name="Tools" Margin="1,0,2,2">
             <Grid.ColumnDefinitions>

@@ -283,6 +283,17 @@ static partial class Program
         await Capture("editor");
         Pick(2);
         await Capture("editor-dark");
+        int Guides() => editor.Board.Children.OfType<Border>().Count(b => b.IsVisible && !b.IsHitTestVisible);
+        editor.BeginDrag(new(100, 100), false);
+        editor.DragToPoint(new(97, 100), false);
+        await Capture("editor-guides");
+        Check(Guides() == 2 && editor.Result[0] == minimized, "WPF alignment guides overlay the snapped tile");
+        editor.DragToPoint(new(97, 100), true);
+        Check(Guides() == 0 && editor.Result[0].Bounds.X < minimized.Bounds.X,
+            "Ctrl releases magnetic edges and guides during a drag");
+        editor.DragToPoint(new(97, 100), false);
+        Check(editor.CancelGesture() && Guides() == 0 && !editor.HasChanges,
+            "cancel clears guides and restores a clean draft");
         Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), themes[1].Roles["appBackground"]),
               "the open canvas follows a live theme change");
         double fontSize = ui.FontSize;

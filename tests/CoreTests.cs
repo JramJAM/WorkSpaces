@@ -83,6 +83,7 @@ static partial class Program
 
     static async Task Logic(string root)
     {
+        LayoutToolsTests();
         Check(!Store.IsLocalProfile("relative") && !Store.IsLocalProfile(@"\\example\share") &&
               !Store.IsLocalProfile(Path.Combine(AppContext.BaseDirectory, "app")), "profile isolation");
         var store = new Store(root);

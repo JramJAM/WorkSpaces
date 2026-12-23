@@ -1,0 +1,69 @@
+// Copyright (C) 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
+
+#if WINDOWS
+using System.Windows;
+#endif
+using Jam;
+using Geometry = Jam.VisualEditorGeometry;
+
+static partial class Program
+{
+    static void LayoutToolsTests()
+    {
+        var window = D with { Bounds = new(200, 200, 400, 300) };
+        var other = E with { Bounds = new(800, 600, 400, 300) };
+        Rect frame = new(10, 10, 960, 540);
+        Geometry.DragResult Move(double x, double y, bool resize = false, bool snap = true) =>
+            Geometry.DragWithGuides(window, [MainScreen], [frame], new(120, 120), new(120 + x, 120 + y),
+                resize, [other], snap);
+        var move = Move(96, 45);
+        Check(move.Item.Bounds == new Box(400, 300, 400, 300) && move.Vertical is { X: 409, Height: 540 } &&
+            move.Horizontal is { Y: 309, Width: 960 }, "moving snaps against two neighboring edges with guides");
+        var resize = Move(96, 45, true);
+        Check(resize.Item.Bounds == new Box(200, 200, 600, 400) &&
+            resize.Vertical == move.Vertical && resize.Horizontal == move.Horizontal,
+            "resizing snaps only the moving edges");
+        Check(Move(-95, -95).Item.Bounds == new Box(0, 0, 400, 300) &&
+            Move(656, 285, true).Item.Bounds == new Box(200, 200, 1720, 880),
+            "display edges attract moves and resizes within six canvas units");
+        Check(Move(303, 201).Item.Bounds == other.Bounds &&
+            Move(93, 43) is { Vertical: null, Horizontal: null } &&
+            Move(96, 45, snap: false) is { Vertical: null, Horizontal: null, Item.Bounds.X: 392 } &&
+            Geometry.Adjust(move.Item, MainScreen, 1, -1, false).Bounds == new Box(401, 299, 400, 300),
+            "coincident edges align, moving away releases guides and precise edits bypass snapping");
+        var near = window with { Bounds = new(4, 4, 400, 300) };
+        Check(Geometry.DragWithGuides(near, [MainScreen], [frame], new(20, 20), new(20, 20),
+            false, [], true) == new Geometry.DragResult(near), "click without motion leaves a near-edge draft alone");
+        var tiny = other with { Bounds = new(241, 230, 100, 100) };
+        var limited = Geometry.DragWithGuides(window, [MainScreen], [frame], new(120, 120),
+            new(-100, -100), true, [tiny], true);
+        Check(limited.Item.Bounds == new Box(200, 200, 48, 32) && limited.Vertical == null && limited.Horizontal == null,
+            "a nearby invalid snap cannot bypass minimum size");
+        var across = Geometry.DragWithGuides(window, [MainScreen, Left], [frame, new(-800, 10, 800, 480)],
+            new(110, 110), new(-798, 13), false, [other], true);
+        Check(across.Item.Screen == Left && across.Item.Bounds is { X: -1600, Y: 0 } &&
+            across.Vertical is { X: -801 }, "cross-display snapping uses destination scale and negative coordinates");
+
+        var area = new Box(-1601, -51, 1601, 961);
+        var layouts = VisualEditor.Presets.Select(p => p.Split(area)).ToArray();
+        Check(layouts.Select(l => l.Length).SequenceEqual([2, 2, 3, 4]) &&
+            layouts.All(l => l.Sum(b => b.W * b.H) == area.W * area.H) &&
+            layouts[2].SequenceEqual([new Box(-1601, -51, 1067, 961), new(-534, -51, 534, 480),
+                new(-534, 429, 534, 481)]), "presets cover odd work areas with shared boundaries and a large left slot");
+
+        var above = MainScreen with { Id = "above", Work = new(0, -1080, 1920, 1080) };
+        var preview = WorkspacePreview.Create([A, B, C, C with { Screen = above }]);
+        Check(preview.Frames.Length == 3 && preview.Frames[0].Right < preview.Frames[1].X &&
+            preview.Frames[2].Bottom < preview.Frames[1].Y &&
+            Math.Abs(preview.Tiles[0].Right - preview.Tiles[1].X) < .001 &&
+            preview.Tiles[2] == preview.Frames[1] && preview.Description.Contains(A.Name) &&
+            preview.DisplayCount(1).Contains("3 displays"), "saved thumbnails preserve adjacent, maximized and disconnected geometry");
+        var many = Enumerable.Range(0, 6).Select(i => C with
+        {
+            Screen = MainScreen with { Id = $"test{i}", Work = MainScreen.Work with { X = 1920 * i } }
+        }).ToArray();
+        Check(WorkspacePreview.Create(many).Frames.Length == 6 && WorkspacePreview.Create([]).Tiles.Length == 0,
+            "thumbnail handles empty and more than four displays");
+    }
+}

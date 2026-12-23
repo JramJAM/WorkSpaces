@@ -66,7 +66,11 @@ internal partial class VisualEditor
         };
     }
 
-    void UpdateCount() => Count.Text = $"{choices.Count(c => c.Included)} selected";
+    void UpdateCount()
+    {
+        Count.Text = $"{choices.Count(c => c.Included)} selected";
+        UpdatePreset();
+    }
 
     sealed class WindowChoice
     {

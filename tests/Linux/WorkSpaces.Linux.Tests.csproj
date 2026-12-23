@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../CoreTests.cs;../MatchingTests.cs;../MonitorProfileTests.cs;../RestoreTests.cs"/>
+    <Compile Include="../CoreTests.cs;../MatchingTests.cs;../MonitorProfileTests.cs;../RestoreTests.cs;../LayoutToolsTests.cs"/>
     <ProjectReference Include="../../src/Linux/WorkSpaces.Linux.csproj"/>
   </ItemGroup>
 </Project>

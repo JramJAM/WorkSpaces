@@ -68,6 +68,61 @@ internal static class VisualEditorGeometry
         return item with { Screen = display, Bounds = next, Maximized = false, NormalPlacement = null };
     }
 
+    internal readonly record struct DragResult(Live Item, Rect? Vertical = null, Rect? Horizontal = null);
+
+    // Resolve from the original grab on every motion, so moving away releases the snap
+    // immediately. Measure the attraction radius in canvas units, even across displays.
+    internal static DragResult DragWithGuides(Live item, Display[] displays, Rect[] frames,
+        Point start, Point current, bool resize, IEnumerable<Live> others, bool snap)
+    {
+        if (start == current) return new(item);
+        var raw = Drag(item, displays, frames, start, current, resize);
+        if (!snap) return new(raw);
+        var screen = Screen(raw, displays);
+        var frame = frames[Array.IndexOf(displays, screen)];
+        var area = screen.Work;
+        var box = Visible(raw, screen);
+        var targets = others.Where(w => Screen(w, displays) == screen).Select(w => Visible(w, screen))
+            .Append(area).ToArray();
+        double sx = frame.Width / area.W, sy = frame.Height / area.H;
+        var x = Nearest(box.X, box.W, area.X, area.W, 48, sx, resize, targets.Select(b => (b.X, b.W)));
+        var y = Nearest(box.Y, box.H, area.Y, area.H, 32, sy, resize, targets.Select(b => (b.Y, b.H)));
+        var aligned = Adjust(raw, screen, x.Offset, y.Offset, resize);
+        // A round trip to the original bounds must not rewrite a saved fallback or maximized state.
+        if (screen == Screen(item, displays) && Visible(aligned, screen) == Visible(item, screen))
+            aligned = item;
+        return new(aligned,
+            x.Edge is int left ? new Rect(frame.X + (left - area.X) * sx - 1, frame.Y, 2, frame.Height) : null,
+            y.Edge is int top ? new Rect(frame.X, frame.Y + (top - area.Y) * sy - 1, frame.Width, 2) : null);
+    }
+
+    static (int Offset, int? Edge) Nearest(int start, int length, int origin, int extent, int minimum,
+        double scale, bool resize, IEnumerable<(int Start, int Length)> targets)
+    {
+        int low = resize ? Math.Min(minimum, length) - length : origin - start;
+        int high = origin + extent - start - length;
+        int offset = 0;
+        int? edge = null;
+        void Consider(int target, int delta)
+        {
+            if (delta < low || delta > high || Math.Abs(delta) * scale > 6 ||
+                edge != null && Math.Abs(delta) >= Math.Abs(offset)) return;
+            offset = delta;
+            edge = target;
+        }
+        foreach (var (position, size) in targets)
+        {
+            if (!resize)
+            {
+                Consider(position, position - start);
+                Consider(position + size, position + size - start);
+            }
+            Consider(position, position - start - length);
+            Consider(position + size, position + size - start - length);
+        }
+        return (offset, edge);
+    }
+
     internal static Live Drag(Live item, Display[] displays, Rect[] frames, Point start, Point current, bool resize)
     {
         var source = Screen(item, displays);

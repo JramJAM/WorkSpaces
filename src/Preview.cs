@@ -2,45 +2,57 @@
 // SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
 
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Shapes;
 
 namespace Jam;
 
-// A schematic drawn entirely from the saved rectangles, never from screen pixels.
-internal sealed class Preview : StackPanel
+internal sealed class Preview : Control
 {
-    internal Preview(Live[] windows)
+    readonly WorkspacePreview layout;
+
+    internal Preview(WorkspacePreview layout)
     {
-        Width = 94;
+        this.layout = layout;
+        Width = WorkspacePreview.Width;
+        Height = WorkspacePreview.Height;
         VerticalAlignment = VerticalAlignment.Center;
         Margin = new(0, 0, 18, 0);
-        var monitors = windows.GroupBy(w => w.Screen.Id).Take(4).ToList();
-        var strip = new StackPanel { Orientation = Orientation.Horizontal };
-        Children.Add(strip);
-        foreach (var group in monitors)
+        Focusable = false;
+        ClipToBounds = true;
+        ToolTip = layout.Description;
+        AutomationProperties.SetName(this, layout.Description);
+        SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        SetResourceReference(BorderBrushProperty, "TextFillColorSecondaryBrush");
+        SetResourceReference(ForegroundProperty, "AccentFillColorDefaultBrush");
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == BackgroundProperty || e.Property == ForegroundProperty || e.Property == BorderBrushProperty)
+            InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var outline = new Pen(BorderBrush, 1);
+        foreach (var frame in layout.Frames)
+            dc.DrawRoundedRectangle(Background, outline, Rect.Inflate(frame, 1.5, 1.5), 4, 4);
+        foreach (var tile in layout.Tiles.Reverse())
         {
-            var work = group.First().Screen.Work;
-            double width = 94d / monitors.Count - 6;
-            double height = Math.Clamp(width * work.H / work.W, 24, 62);
-            var surface = new Canvas { Width = width, Height = height, ClipToBounds = true };
-            var monitor = new Border { Child = surface, Padding = new(1), CornerRadius = new(4),
-                BorderThickness = new(1), Margin = new(0, 0, 2, 0) };
-            monitor.SetResourceReference(Border.BorderBrushProperty, "TextFillColorSecondaryBrush");
-            strip.Children.Add(monitor);
-            foreach (var item in group.Reverse())
-            {
-                var box = item.Maximized ? work : item.Bounds;
-                var tile = new Rectangle { RadiusX = 2, RadiusY = 2,
-                    Width = Math.Max(1, width * box.W / work.W - 2),
-                    Height = Math.Max(1, height * box.H / work.H - 2),
-                    Opacity = .78 };
-                tile.SetResourceReference(Shape.FillProperty, "AccentFillColorDefaultBrush");
-                Canvas.SetLeft(tile, (box.X - work.X) * width / work.W + 1);
-                Canvas.SetTop(tile, (box.Y - work.Y) * height / work.H + 1);
-                surface.Children.Add(tile);
-            }
+            var r = WorkspacePreview.InsetTile(tile);
+            dc.DrawRoundedRectangle(Background, null, r, 2, 2);
+            dc.PushOpacity(.35);
+            dc.DrawRoundedRectangle(Foreground, null, r, 2, 2);
+            dc.Pop();
+            dc.DrawRoundedRectangle(null, outline, r, 2, 2);
+            if (r.Width >= 7 && r.Height >= 8)
+                dc.DrawRoundedRectangle(Foreground, null, new Rect(r.X + 1, r.Y + 1, r.Width - 2, 3), 1, 1);
         }
     }
 }

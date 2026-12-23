@@ -23,7 +23,8 @@ internal sealed partial class VisualEditor
     readonly List<Choice> choices = [];
     readonly nint rows = G.Box(true, 4), count = G.Label(""), list;
     readonly nint activeName = ShortLabel(""), details = G.Label(""), board;
-    readonly nint monitor, state, reset;
+    readonly nint monitor, state, reset, snap, arrange, presetHint = G.Label("");
+    int presetIndex;
     Live[] baseline = [];
     int index = -1;
     bool updating, reveal;
@@ -56,7 +57,18 @@ internal sealed partial class VisualEditor
         G.Pack(title, G.Label("Visual layout", "heading"));
         gtk_label_set_xalign(activeName, 1);
         G.Pack(title, activeName, true);
+        snap = G.Check("Snap to edges", true, _ => { });
+        G.Tip(snap, "Hold Ctrl while dragging to temporarily disable snapping.");
+        G.Pack(title, snap);
         G.Pack(panel, title);
+        var presets = G.Box(false);
+        var quick = G.Combo(Presets.Select(p => p.Label), 0, i => { presetIndex = i; UpdatePreset(); });
+        G.Name(quick, "Quick layout");
+        G.Pack(presets, quick, true);
+        arrange = G.Button("Arrange", () => Arrange(presetIndex));
+        G.Pack(presets, arrange);
+        G.Pack(panel, presets);
+        G.Pack(panel, presetHint);
         board = MakeBoard();
         G.Pack(panel, board, true);
         var placement = G.Box(false);
@@ -65,7 +77,7 @@ internal sealed partial class VisualEditor
         reset = G.Button("Reset window", ResetWindow);
         G.Tip(reset, "Undo all edits to this window");
         G.Pack(placement, reset);
-        var help = G.Label("Arrows move · Shift + arrows resize · Ctrl for 1 pixel");
+        var help = G.Label("Arrows move · Shift + arrows resize · Ctrl for one pixel or drag without snapping.");
         G.Pack(panel, help);
 
         var tools = G.Box(false);
@@ -164,7 +176,20 @@ internal sealed partial class VisualEditor
         Describe(choice);
     }
 
-    void UpdateCount() => G.Text(count, $"{choices.Count(c => c.Included)} selected");
+    void UpdateCount()
+    {
+        G.Text(count, $"{choices.Count(c => c.Included)} selected");
+        UpdatePreset();
+    }
+
+    void UpdatePreset()
+    {
+        if (gesture != null) return;
+        var (hint, edits) = Plan(presetIndex);
+        G.Text(presetHint, hint);
+        G.Enable(arrange, edits.Length > 0);
+        G.Name(arrange, $"Arrange. {hint}");
+    }
 
     static void Describe(Choice choice)
     {
@@ -219,6 +244,7 @@ internal sealed partial class VisualEditor
         G.gtk_combo_box_set_active(state, item == null ? -1 : (item.Minimized ? 2 : 0) + (item.Maximized ? 1 : 0));
         updating = false;
         G.Enable(reset, item != Current?.Original);
+        UpdatePreset();
         var description = "Check a window to add it to the layout.";
         if (item != null && screen != null)
         {
@@ -231,11 +257,13 @@ internal sealed partial class VisualEditor
         gtk_widget_queue_draw(board);
     }
 
+    void RefreshWindow(int i) => Describe(choices[i]);
+
     bool Change(Live item)
     {
         if (Current == null || item == Current.Item) return false;
         Current.Item = item;
-        Describe(Current);
+        RefreshWindow(index);
         ShowPlacement();
         return true;
     }

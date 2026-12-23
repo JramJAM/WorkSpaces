@@ -15,6 +15,7 @@
     <None Include="$(IntermediateOutputPath)WorkSpaces.png" Link="WorkSpaces.png" CopyToOutputDirectory="PreserveNewest"/>
     <Compile Include="../Models.cs;../Restore.cs;../UndoRestore.cs;../MonitorProfiles.cs;../VisualEditorGeometry.cs"/>
     <Compile Include="../AppearanceStore.cs;../ColorTheme.cs;../ThemeLibrary.cs"/>
+    <Compile Include="../WorkspacePreview.cs;../VisualEditor.Layout.cs"/>
     <InternalsVisibleTo Include="WorkSpaces.Linux.Tests"/>
   </ItemGroup>
   <Target Name="ExtractLinuxIcon" BeforeTargets="PrepareForBuild"

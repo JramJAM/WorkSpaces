@@ -56,7 +56,7 @@ internal static class MonitorProfiles
         return All(layout).MaxBy(Score)!;
     }
 
-    // The home preview shows the effective placement. Keep unmatched entries
+    // The home display count describes effective placement. Keep unmatched entries
     // in storage exactly as captured so reconnecting a display remains safe.
     internal static Live[] Preview(MonitorProfile profile, Display[] displays)
     {

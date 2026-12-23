@@ -9,39 +9,34 @@ namespace Jam;
 
 internal sealed partial class VisualEditor
 {
-    sealed record Gesture(Point Start, Live Item, bool Resize, Rect[] Frames);
     readonly record struct Tile(int Index, Live Item, Rect Bounds);
-    Gesture? gesture;
+    Rect[] BoardFrames => Frames(board, displays);
+    bool SnapEnabled => G.Active(snap);
+    Rect? vertical, horizontal;
     string? cursor;
 
     // Editor and home both use a schematic. No desktop pixels or icons are captured.
-    internal static nint Preview(Live[] windows)
+    internal static nint Preview(WorkspacePreview layout)
     {
-        var screens = windows.Select(w => w.Screen).DistinctBy(d => d.Id).ToArray();
         var area = gtk_drawing_area_new();
-        G.Size(area, 130, 80);
+        G.Size(area, WorkspacePreview.Width, WorkspacePreview.Height);
         G.gtk_widget_set_valign(area, 3);
-        G.Name(area, $"Layout preview, {windows.Length} windows on {screens.Length} displays");
+        G.Name(area, layout.Description);
+        G.Tip(area, layout.Description);
         G.Connect(area, "draw", new G.Event((widget, cr, _) =>
         {
-            if (screens.Length == 0) return 0;
             var painter = new Painter(widget, cr);
-            // Reduce the space reserved for bezels and labels at thumbnail size.
-            var frames = Frames(widget, screens, 4);
-            foreach (var frame in frames) painter.Screen(frame, null);
-            foreach (var item in windows.Reverse())
-                painter.Thumbnail(Bounds(item, screens, frames));
+            foreach (var frame in layout.Frames) painter.Screen(frame, null);
+            foreach (var tile in layout.Tiles.Reverse()) painter.Thumbnail(WorkspacePreview.InsetTile(tile));
             return 1;
         }));
         return area;
     }
 
-    static Rect[] Frames(nint widget, Display[] screens, int scale = 1)
+    static Rect[] Frames(nint widget, Display[] screens)
     {
         gtk_widget_get_allocation(widget, out var size);
-        var frames = Geometry.Frames(screens, new Size(size.Width * scale, size.Height * scale));
-        if (scale == 1) return frames;
-        return frames.Select(r => new Rect(r.X / scale, r.Y / scale, r.Width / scale, r.Height / scale)).ToArray();
+        return Geometry.Frames(screens, new Size(size.Width, size.Height));
     }
 
     static Rect Bounds(Live item, Display[] screens, Rect[] frames)
@@ -73,17 +68,22 @@ internal sealed partial class VisualEditor
             painter.Panel();
             for (int i = 0; i < displays.Length; i++) painter.Screen(frames[i], displays[i]);
             foreach (var tile in Tiles(frames)) painter.Window(tile, tile.Index == index);
+            if (gesture != null)
+            {
+                if (vertical is Rect v) painter.Guide(v, true);
+                if (horizontal is Rect h) painter.Guide(h, false);
+            }
             return 1;
         }));
         G.Connect(area, "button-press-event", new G.Event(Press));
         G.Connect(area, "motion-notify-event", new G.Event(Motion));
         G.Connect(area, "button-release-event", new G.Event((_, e, _) =>
         {
-            if (gesture is not { } drag || !LeftButton(e)) return 0;
+            if (gesture == null || !LeftButton(e)) return 0;
             // GTK can coalesce motion events. Use the actual drop point, too.
-            if (gdk_event_get_coords(e, out var x, out var y) != 0) DragTo(drag, new Point(x, y));
-            gesture = null;
-            Cursor(null);
+            gdk_event_get_state(e, out var modifiers);
+            if (gdk_event_get_coords(e, out var x, out var y) != 0) DragToPoint(new Point(x, y), (modifiers & 4) != 0);
+            EndDrag();
             return 1;
         }));
         G.Connect(area, "leave-notify-event", new G.Event((_, _, _) => { if (gesture == null) Cursor(null); return 0; }));
@@ -114,7 +114,7 @@ internal sealed partial class VisualEditor
         var hit = Hit(frames, p);
         if (hit.Index < 0) return 0;
         SelectWindow(hit.Index);
-        gesture = new(p, choices[hit.Index].Item, hit.Resize, frames);
+        BeginDrag(p, hit.Resize);
         Cursor(hit.Resize ? "se-resize" : "move");
         return 1;
     }
@@ -123,11 +123,11 @@ internal sealed partial class VisualEditor
     {
         if (gdk_event_get_coords(e, out var x, out var y) == 0) return 0;
         var p = new Point(x, y);
-        if (gesture is { } drag)
+        if (gesture != null)
         {
             gdk_event_get_state(e, out var modifiers);
             if ((modifiers & (1 << 8)) == 0) CancelGesture(); // Lost the implicit button grab.
-            else DragTo(drag, p);
+            else DragToPoint(p, (modifiers & 4) != 0);
             return 1;
         }
         var hit = Hit(Frames(widget, displays), p);
@@ -135,8 +135,20 @@ internal sealed partial class VisualEditor
         return 0;
     }
 
-    void DragTo(Gesture drag, Point p) =>
-        Change(Geometry.Drag(drag.Item, displays, drag.Frames, drag.Start, p, drag.Resize));
+    void ShowGuides(Rect? x, Rect? y)
+    {
+        vertical = x;
+        horizontal = y;
+        gtk_widget_queue_draw(board);
+    }
+
+    void EndDrag()
+    {
+        gesture = null;
+        Cursor(null);
+        UpdatePreset();
+        gtk_widget_queue_draw(board);
+    }
 
     void Cursor(string? name)
     {
@@ -147,15 +159,6 @@ internal sealed partial class VisualEditor
         var value = name == null ? 0 : gdk_cursor_new_from_name(gtk_widget_get_display(board), name);
         gdk_window_set_cursor(window, value);
         if (value != 0) G.g_object_unref(value);
-    }
-
-    internal bool CancelGesture()
-    {
-        if (gesture is not { } drag) return false;
-        gesture = null;
-        Change(drag.Item);
-        Cursor(null);
-        return true;
     }
 
     int Navigate(nint widget, nint e, nint data)
@@ -245,11 +248,38 @@ internal sealed partial class VisualEditor
             Label(caption, frame.X, frame.Bottom + 6, frame.Width, text, true);
         }
 
+        internal void Guide(Rect r, bool vertical)
+        {
+            int dx = vertical ? 1 : 6, dy = vertical ? 6 : 1;
+            Ink(surface);
+            cairo_rectangle(cr, r.X - dx, r.Y - dy, r.Width + 2 * dx, r.Height + 2 * dy);
+            cairo_fill(cr);
+            Ink(text);
+            double length = (vertical ? r.Height : r.Width) + 8;
+            for (int i = 0; i < length; i += 12)
+            {
+                double dash = Math.Min(8, length - i);
+                if (vertical) cairo_rectangle(cr, r.X, r.Y - 4 + i, 2, dash);
+                else cairo_rectangle(cr, r.X - 4 + i, r.Y, dash, 2);
+            }
+            cairo_fill(cr);
+        }
+
         internal void Thumbnail(Rect r)
         {
-            Shape(new Rect(r.X + .5, r.Y + .5, Math.Max(1, r.Width - 1), Math.Max(1, r.Height - 1)), 2);
-            Ink(accent, .75);
+            Shape(r, 2);
+            Ink(surface);
             cairo_fill(cr);
+            Shape(r, 2);
+            Ink(accent, .35);
+            cairo_fill(cr);
+            Outline(r, 2, text, .8, 1);
+            if (r.Width >= 7 && r.Height >= 8)
+            {
+                Shape(new Rect(r.X + 1, r.Y + 1, r.Width - 2, 3), 1);
+                Ink(accent);
+                cairo_fill(cr);
+            }
         }
 
         internal void Window(Tile tile, bool active)
