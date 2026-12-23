@@ -11,6 +11,9 @@ static partial class Program
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_width(nint widget);
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_height(nint widget);
     [DllImport(LIB)] static extern void gtk_widget_draw(nint widget, nint cr);
+    [DllImport(LIB)] static extern void gtk_button_clicked(nint button);
+    [DllImport(LIB)] static extern void gtk_window_resize(nint window, int width, int height);
+    [DllImport(LIB)] static extern bool gtk_widget_translate_coordinates(nint from, nint to, int x, int y, out int left, out int top);
     [DllImport(LIB)] static extern void gtk_combo_box_popup(nint combo);
     [DllImport(LIB)] static extern void gtk_combo_box_popdown(nint combo);
     [DllImport(LIB)] static extern nint gtk_combo_box_get_popup_accessible(nint combo);
@@ -42,6 +45,54 @@ static partial class Program
         finally { cairo_destroy(context); cairo_surface_destroy(surface); }
     }
 
+    static async Task GalleryTests(string folder)
+    {
+        var store = new Store(folder);
+        var samples = GallerySamples();
+        store.Save(samples);
+        var fake = new Fake { Open = [] };
+        var ui = new MainWindow(store, fake, true);
+        (int X, int Y) Position(int i)
+        {
+            if (!gtk_widget_translate_coordinates(ui.Cards[i].Card, ui.Window, 0, 0, out int x, out int y))
+                throw new Exception("Gallery card not mapped");
+            return (x, y);
+        }
+        async Task Click(nint button)
+        {
+            gtk_button_clicked(button);
+            for (int i = 0; i < 100 && ui.Busy; i++) await Task.Delay(30);
+            Check(!ui.Busy, "GTK card action completed");
+        }
+        try
+        {
+            await Render(ui, "gallery");
+            Check(ui.Cards.Count == 4 && Position(0).X < Position(1).X && Position(0).Y == Position(1).Y &&
+                Position(2).Y > Position(0).Y, "GTK gallery lays out multiple workspaces side by side");
+            await Click(ui.Cards[1].Preview);
+            Check(ui.Editor!.Result.SequenceEqual(samples[1].Windows) && !ui.Editor.HasChanges &&
+                fake.Moves == 0 && fake.Launches == 0, "GTK preview opens the correct saved draft with all apps closed");
+            ui.Home();
+            fake.Open = [D, C, E];
+            await Click(ui.Cards[0].Edit);
+            Check(ui.Editor!.Result.SequenceEqual(MonitorProfiles.Select(samples[0], fake.Monitors).Windows) &&
+                !ui.Editor.HasChanges, "GTK Edit uses the matching profile");
+            await Render(ui, "gallery-editor");
+            ui.Home();
+            fake.Open = [A, B, C];
+            await Click(ui.Cards[1].Apply);
+            Check(fake.Moves == 3 && ui.HomeVisible, "GTK Apply acts on its card directly");
+            await Click(ui.Cards[1].Apply);
+            Check(fake.Moves == 6 && ui.HomeVisible, "GTK Undo restores that card");
+            gtk_window_resize(ui.Window, 580, 560);
+            await Render(ui, "gallery-narrow");
+            Check(Position(0).X == Position(1).X && Position(0).Y < Position(1).Y &&
+                gtk_widget_get_allocated_width(ui.Cards[0].Card) < gtk_widget_get_allocated_width(ui.Window),
+                "narrow GTK gallery reflows into one column");
+        }
+        finally { gtk_widget_destroy(ui.Window); }
+    }
+
     static void Gui()
     {
         if (!gtk_init_check(0, 0)) throw new Exception("No GTK display");
@@ -59,6 +110,7 @@ static partial class Program
                 try
                 {
                     await Render(ui, "empty");
+                    await GalleryTests(Path.Combine(root.FullName, "gallery"));
                     if (Environment.GetEnvironmentVariable("JAM_WS_TEST_TRAY") == "1")
                     {
                         X11Tests.RequirePrivateDisplay();

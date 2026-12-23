@@ -14,9 +14,9 @@ internal sealed partial class MainWindow
     readonly bool offerWayland;
     readonly nint connection = Gtk.Box(false);
     readonly string limitation;
-    readonly nint root = Gtk.Box(true, 12);
-    readonly nint page = Gtk.Box(true, 12);
-    readonly nint status = Label("");
+    readonly nint root = Gtk.Box(true, 5);
+    readonly nint page = Gtk.Box(true, 14);
+    readonly nint status = Label("", "status");
     readonly nint cancel;
     internal AppearanceController Appearance { get; }
     internal nint Window { get; } = gtk_window_new(0);
@@ -41,14 +41,17 @@ internal sealed partial class MainWindow
         if (application != 0) gtk_application_add_window(application, Window);
         limitation = supported == null ? Native.Notice : "";
         gtk_window_set_title(Window, "JAM WorkSpaces");
-        gtk_window_set_default_size(Window, 908, 660);
+        gtk_window_set_default_size(Window, 1040, 774);
         IconLoaded = gtk_window_set_icon_from_file(Window, Icon, 0);
         Add(Window, root);
-        Margin(root, 18);
+        Style(Window, "workspaces");
+        Style(page, "page");
+        Style(connection, "connection");
         Pack(root, page, true);
         Pack(root, connection);
         if (!offerWayland && limitation.Length > 0) Pack(connection, Label(limitation, "dim-label"), true);
         var bar = Gtk.Box(false);
+        Style(bar, "statusbar");
         Pack(bar, status, true);
         cancel = Button("Cancel", () => operation?.Cancel());
         Pack(bar, cancel);
@@ -104,9 +107,10 @@ internal sealed partial class MainWindow
         Tell(store.Appearance.Warning ?? store.Appearance.Library.Warning ?? "");
     }
 
-    nint Header(string title, Action? previous = null)
+    nint Header(string title, Action? previous = null, bool branded = false)
     {
         Clear(page);
+        Cards.Clear();
         HomeVisible = false;
         if (offerWayland) Clear(connection);
         Editor = null;
@@ -116,10 +120,7 @@ internal sealed partial class MainWindow
         dirty = null;
         Tell("");
         gtk_widget_hide(cancel);
-        var row = Gtk.Box(false);
-        Pack(row, Label(title, "title"), true);
-        Pack(page, row);
-        return row;
+        return PageHeading(title, branded ? "chrome" : "page-title");
     }
 
     Display[] Connected()
@@ -130,76 +131,40 @@ internal sealed partial class MainWindow
 
     internal void Home()
     {
-        var row = Header("JAM WorkSpaces");
+        var chrome = Header("JAM WorkSpaces", branded: true);
+        Pack(chrome, IconButton("Appearance", "applications-graphics-symbolic", Themes));
+        Pack(chrome, Appearance.ToggleButton());
         HomeVisible = true;
         if (offerWayland) ConnectionBar();
-        var create = Button("New workspace", () => _ = Edit(null), "suggested-action");
-        Enable(create, supported);
-        Pack(row, create);
+        var row = PageHeading("Workspaces");
         var current = lastEdited != null && Compatible(lastEdited) ? lastEdited : Layouts.FirstOrDefault(Compatible);
         var open = Button("Open Visual Editor", () => _ = Edit(current));
         Enable(open, current != null);
         Pack(row, open);
-        var list = Gtk.Box(true, 10);
-        Margin(list, 4);
-        Pack(page, Scroll(list), true);
+        var create = IconButton("New workspace", "list-add-symbolic", () => _ = Edit(null), "suggested-action");
+        Enable(create, supported);
+        Pack(row, create);
         if (Layouts.Length == 0)
         {
             var intro = Gtk.Box(true, 12);
-            Margin(intro, 18);
             Style(intro, "card");
+            Style(intro, "intro");
+            gtk_widget_set_valign(intro, 3);
             Pack(intro, Label("Start with your windows in place", "heading"));
             Pack(intro, Label(supported
                 ? "Arrange your apps and choose New workspace. Pick the windows to remember and name your layout."
                 : offerWayland ? "Enable the companion extension, then connect to GNOME to capture Wayland windows."
                 : "Use an X11 desktop with a compatible window manager to capture and apply layouts."));
-            Pack(list, intro);
+            Pack(page, Scroll(intro), true);
         }
-        var displays = Connected();
-        foreach (var item in Layouts) Pack(list, WorkspaceRow(item, displays));
+        else Pack(page, Gallery(Connected()), true);
         var footer = Gtk.Box(false);
         Pack(footer, Label("Saved on this device  ·  Other apps stay open", "dim-label"), true);
         if (TrayAvailable) Pack(footer, Button("Hide to tray", Hide));
-        Pack(footer, Button("Color themes", Themes));
-        Pack(footer, Appearance.ToggleButton());
         Pack(page, footer);
         Show(page);
         if (returnToTray && TrayAvailable) Hide();
         returnToTray = false;
-    }
-
-    nint WorkspaceRow(Layout item, Display[] displays)
-    {
-        var row = Gtk.Box(false, 12);
-        Style(row, "card");
-        var profile = MonitorProfiles.Select(item, displays);
-        var windows = MonitorProfiles.Preview(profile, displays);
-        var preview = WorkspacePreview.Create(profile.Windows);
-        Pack(row, VisualEditor.Preview(preview));
-        var info = Gtk.Box(true, 4);
-        gtk_widget_set_valign(info, 3);
-        Pack(info, Label(item.Name, "heading"));
-        Pack(info, Label(string.Join("  ·  ", windows.Select(w => w.Name))));
-        var details = Count(windows.Length, "window") + "  ·  " +
-            preview.DisplayCount(windows.DistinctBy(w => w.Screen.Id).Count()) + (item.FocusMode ? "  ·  Focus mode" : "");
-        if (item.Profiles?.Length > 0 || !MonitorProfiles.Exact(profile, displays))
-            details += "  ·  " + (MonitorProfiles.Exact(profile, displays) ? "Current setup" : "Closest layout") +
-                " of " + (1 + (item.Profiles?.Length ?? 0));
-        if (!Compatible(item)) details += item.Windows[0].Handle < 0 ? "  ·  Connect to GNOME" : "  ·  X11 layout";
-        Pack(info, Label(details, "dim-label"));
-        Pack(row, info, true);
-        void Action(string text, Action click, bool enabled, bool primary = false)
-        {
-            var button = Button(text, click, primary ? "suggested-action" : null);
-            Name(button, text + " " + item.Name);
-            Enable(button, enabled);
-            Pack(row, button);
-        }
-        bool compatible = Compatible(item);
-        Action("Edit", () => _ = Edit(item), compatible);
-        Action("Quick Update", () => _ = QuickUpdate(item), supported && compatible);
-        Action(pending?.Item == item ? "Undo" : "Apply", () => _ = Run(item), supported && compatible, true);
-        return row;
     }
 
     static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";

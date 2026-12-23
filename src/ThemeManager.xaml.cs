@@ -61,10 +61,16 @@ public partial class ThemeManager : Window
         {
             var label = $"{theme.Name}  ·  {(theme.Dark ? "Dark" : "Light")}" +
                 (theme == active ? "  ·  Current" : "");
-            var text = new StackPanel();
+            var text = new StackPanel { Margin = new(6, 0, 0, 0) };
             text.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock { Text = theme.Id, FontSize = 12, TextWrapping = TextWrapping.Wrap });
-            var row = new CheckBox { Content = text, Tag = theme, Margin = new Thickness(4, 5, 4, 5), TabIndex = 1 };
+            var id = new TextBlock { Text = theme.Id, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+            id.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            text.Children.Add(id);
+            var row = new CheckBox
+            {
+                Content = text, Tag = theme, Margin = new Thickness(4, 7, 4, 7), TabIndex = 1,
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
             AutomationProperties.SetName(row, label + ", " + theme.Id);
             row.Click += (_, _) => Remove.IsEnabled = Checked().Length > 0;
             Rows.Children.Add(row);

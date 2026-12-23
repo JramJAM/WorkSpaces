@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="14" UseLayoutRounding="True">
   <DockPanel Name="Page" Margin="24,18">
     <StackPanel DockPanel.Dock="Top">
-      <TextBlock FontSize="23" FontWeight="SemiBold" Text="Your themes"/>
+      <TextBlock FontSize="26" FontWeight="SemiBold" Text="Your themes"/>
       <TextBlock Margin="0,5,0,14" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                  Text="Add JSON themes or collections. Check the themes you want to remove. Your original files stay untouched."/>
       <WrapPanel>
@@ -19,10 +19,15 @@
       <Button Name="Back" DockPanel.Dock="Right" Content="_Back to themes" Margin="10,0,0,0" IsCancel="True" TabIndex="2"/>
       <TextBlock Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
     </DockPanel>
-    <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="8">
+    <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="14"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="12">
       <Grid>
-        <TextBlock Name="Empty" Text="No custom themes yet" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <StackPanel Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Path Data="M0,4 H24 V22 H0 Z M8,4 V22 M16,4 V22" StrokeThickness="1.5"
+                StrokeLineJoin="Round" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                HorizontalAlignment="Center" Margin="0,0,0,8"/>
+          <TextBlock Text="No custom themes yet" TextWrapping="Wrap" FontWeight="SemiBold"/>
+        </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
           <StackPanel Name="Rows"/>
         </ScrollViewer>

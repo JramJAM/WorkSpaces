@@ -17,7 +17,7 @@ static partial class Program
         store.Save([MonitorProfiles.Save(first, [moved], [MainScreen])]);
         var ui = new MainWindow(store, desktop) { ShowActivated = false };
         ui.Show();
-        await Until(() => ui.Heading.Text == ui.Title);
+        await Until(() => ui.Heading.Text == "Workspaces");
         static MenuItem Entry(ItemsControl parent, string name) =>
             parent.Items.OfType<MenuItem>().Single(i => AutomationProperties.GetName(i) == name);
         MenuItem Command(string name) => Entry(ui.TrayMenu(), name);
@@ -41,16 +41,16 @@ static partial class Program
                   "tray menu and literal workspace names render while the main window stays hidden");
             popup.IsOpen = false;
             Invoke(Entry(menu, "Plan_one"));
-            await Until(() => ui.Heading.Text == ui.Title && desktop.Moves == 1);
+            await Until(() => ui.Heading.Text == "Workspaces" && desktop.Moves == 1);
             Check(!ui.IsVisible && desktop.Targets.Single() == moved.Bounds,
                   "tray applies the single-display profile without showing the list");
             Invoke(Command("Undo  ·  Plan_one"));
-            await Until(() => ui.Heading.Text == ui.Title && desktop.Moves == 2);
+            await Until(() => ui.Heading.Text == "Workspaces" && desktop.Moves == 2);
             Check(!ui.IsVisible && desktop.Targets.Last() == D.Bounds && !Command("Undo").IsEnabled,
                   "tray undo shares exact identity and prior positions");
             desktop.Monitors = [MainScreen, Left];
             Invoke(Entry(Command("Apply workspace"), "Plan_one"));
-            await Until(() => ui.Heading.Text == ui.Title && desktop.Moves == 3);
+            await Until(() => ui.Heading.Text == "Workspaces" && desktop.Moves == 3);
             Check(desktop.Targets.Last() == D.Bounds, "tray reads current displays before each Apply");
 
             Invoke(Command("Capture new workspace"));

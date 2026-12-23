@@ -9,31 +9,90 @@ using Geometry = Jam.VisualEditorGeometry;
 
 static partial class Program
 {
+    static async Task GalleryTests(string folder, Func<string, Window?, Task> capture)
+    {
+        var store = new Store(folder);
+        var samples = GallerySamples();
+        store.Save(samples);
+        store.Appearance.Save(new(true));
+        var fake = new Fake { Open = [] };
+        var ui = new MainWindow(store, fake) { ShowActivated = false };
+        void Invoke(string title) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == title)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ui.Show();
+        try
+        {
+            await Until(() => ui.Rows.Children.Count == 4);
+            await capture("gallery", ui);
+            Check(ui.Rows.Columns == 2 && All<Preview>(ui.Rows).Select(p => p.Windows.Length).SequenceEqual([3, 3, 4, 3]) &&
+                ui.Rows.Children[3].TranslatePoint(new Point(), ui).Y > ui.Rows.Children[0].TranslatePoint(new Point(), ui).Y,
+                "four Gallery cards show the saved layouts even when every application is closed");
+            Invoke("Open Design studio in Visual Editor");
+            var editor = await ReadyEditor(ui, 3, "Design studio");
+            Check(editor.Result.SequenceEqual(samples[1].Windows) && !editor.HasChanges, "preview opens its own saved layout");
+            Invoke("Cancel");
+            ui.UpdateLayout();
+            fake.Open = [D, C, E];
+            Invoke("Edit Research");
+            editor = await ReadyEditor(ui, 3, "Research");
+            editor.QuickLayout.SelectedIndex = 2;
+            await capture("gallery-editor", ui);
+            Check(editor.Result.SequenceEqual(MonitorProfiles.Select(samples[0], fake.Monitors).Windows) &&
+                fake.Launches == 0 && fake.Moves == 0 && !editor.HasChanges, "Edit uses the matching alternate profile without applying it");
+            Invoke("Cancel");
+            ui.UpdateLayout();
+            ui.FontSize = 22;
+            await capture("gallery-scaled", ui);
+            Check(ui.Rows.Columns == 1 && ui.Scroll.ScrollableHeight > 0 &&
+                All<TextBlock>(ui.Rows).Single(b => b.Text == "Research").FontSize > ui.FontSize,
+                "large text scales captions and keeps Gallery actions in a scrolling layout");
+            ui.Width = ui.MinWidth;
+            ui.Height = ui.MinHeight;
+            await capture("gallery-scaled-narrow", ui);
+            Check(ui.Scroll.ViewportHeight >= 100 && ui.Rows.Columns == 1 && ui.Scroll.ScrollableHeight > 0,
+                "minimum-size Gallery remains scrollable with large text");
+        }
+        finally { ui.Close(); }
+        var own = new AppId(Environment.ProcessPath!, "");
+        var request = AppIcons.LoadAsync(own);
+        Check(await request is { IsFrozen: true } && AppIcons.LoadAsync(own) == request &&
+            await AppIcons.LoadAsync(new("", "package")) == null &&
+            await AppIcons.LoadAsync(new("relative.exe", "")) == null &&
+            await AppIcons.LoadAsync(A.App) == null, "local disposable executable icon is cached with fallback for missing or unsupported apps");
+    }
+
     static void CheckHomeTargets(MainWindow ui)
     {
         ui.UpdateLayout();
-        Button Find(string title) => All<Button>(ui).Single(b => Equals(b.Content, title));
+        Button Find(string title) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == title);
         var create = Find("+  New workspace");
         var open = Find("Open Visual Editor");
-        var apply = All<Button>(ui.Rows).First(b => Equals(b.Content, "Apply"));
-        var update = All<Button>((DependencyObject)apply.Parent).Single(b => Equals(b.Content, "Quick Update"));
+        var apply = Find("Apply Art studio");
+        var update = Find("Quick Update Art studio");
+        var edit = Find("Edit Art studio");
+        var preview = Find("Open Art studio in Visual Editor");
         Rect Bounds(Button button) => new(button.TranslatePoint(new Point(), ui), button.RenderSize);
         var top = Bounds(create);
-        var below = Bounds(open);
+        var above = Bounds(open);
+        Check(above.Bottom <= top.Top && top.Bottom <= ui.Scroll.TranslatePoint(new Point(), ui).Y &&
+              !above.IntersectsWith(Bounds(ui.OpenThemes)), "editor shortcut and New workspace are above the gallery");
+        bool narrow = ui.Width == ui.MinWidth;
+        Check(ui.Rows.Columns == (narrow ? 1 : 2) && Bounds(preview).Height >= 110 &&
+              Hit(preview, 50, 40) && Hit(apply, 5, apply.ActualHeight - 5),
+              "Gallery previews and first card actions stay accessible at minimum width");
+        apply.BringIntoView();
+        ui.UpdateLayout();
         var hit = Bounds(apply);
-        Check(below.Top >= top.Bottom && below.Top - top.Bottom <= 10 &&
-              Math.Abs(below.Right - top.Right) < 2 && below.Bottom <= ui.Scroll.TranslatePoint(new Point(), ui).Y,
-              "Open Visual Editor sits below New workspace without overlapping the list");
-        Check(hit.Width >= 127 && hit.Height >= 51 && !hit.IntersectsWith(Bounds(update)) &&
-              hit.Right < ui.ActualWidth && ui.MinWidth == 560 && ui.MinHeight == 420,
-              "large Apply and Quick Update fit within the original minimum window size");
+        Check(hit.Width >= 127 && hit.Height >= 51 && !hit.IntersectsWith(Bounds(edit)) &&
+              !Bounds(edit).IntersectsWith(Bounds(update)) && hit.Right < ui.ActualWidth &&
+              ui.MinWidth == 560 && ui.MinHeight == 420, "gallery actions fit without overlapping");
         bool Hit(Button button, double x, double y)
         {
             var target = ui.InputHitTest(button.TranslatePoint(new Point(x, y), ui));
             return target == button || target is DependencyObject child && button.IsAncestorOf(child);
         }
         Check(Hit(apply, 5, 5) && Hit(apply, hit.Width - 5, hit.Height - 5) &&
-              Hit(apply, hit.Width / 2, hit.Height / 2) && Hit(update, 8, 8) && Hit(open, 8, 8),
+              Hit(apply, hit.Width / 2, hit.Height / 2) && Hit(update, 8, 8) && Hit(edit, 8, 8) && Hit(open, 8, 8),
               "Apply edges and center, Quick Update and editor button accept hits");
         Console.WriteLine($"SIZE window {ui.ActualWidth} x {ui.ActualHeight}, row {((Border)ui.Rows.Children[0]).ActualHeight} " +
             $"at {ui.Rows.TranslatePoint(new Point(), ui).Y}, Apply {hit.Width} x {hit.Height}, Quick Update {update.ActualWidth} x {update.ActualHeight}");
@@ -72,7 +131,7 @@ static partial class Program
         ui.Show();
         try
         {
-            await Until(() => ui.Heading.Text == ui.Title);
+            await Until(() => ui.Heading.Text == "Workspaces");
             Click("Open Visual Editor");
             var first = await ReadyEditor(ui, 2, "Studio");
             Check(first.Result.SequenceEqual([A]) && first.WorkspacePicker.Items.Count == 2,
@@ -155,7 +214,7 @@ static partial class Program
         ui.Show();
         try
         {
-            await Until(() => ui.Heading.Text == ui.Title);
+            await Until(() => ui.Heading.Text == "Workspaces");
             Click("Open Visual Editor");
             var editor = await ReadyEditor(ui, 2, "Studio");
             editor.State.SelectedIndex = 1;
@@ -170,7 +229,7 @@ static partial class Program
             answer = true;
             Click("Cancel");
             var saved = store.Load().Single();
-            Check(questions.Count == 2 && ui.Heading.Text == ui.Title && saved.Name == "Studio" &&
+            Check(questions.Count == 2 && ui.Heading.Text == "Workspaces" && saved.Name == "Studio" &&
                   !saved.FocusMode && saved.Windows.Single() == A && desktop.Moves == 0 && desktop.Launches == 0,
                   "confirmed Cancel discards all edits together without touching apps");
             ui.UpdateLayout();
@@ -182,7 +241,7 @@ static partial class Program
                   "declining Delete keeps the saved layout and editor");
             answer = true;
             Click("Delete");
-            Check(store.Load().Length == 0 && ui.Heading.Text == ui.Title, "confirmed Delete returns to the list");
+            Check(store.Load().Length == 0 && ui.Heading.Text == "Workspaces", "confirmed Delete returns to the list");
         }
         finally { answer = true; ui.Close(); }
     }

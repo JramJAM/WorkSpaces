@@ -51,14 +51,8 @@ internal partial class VisualEditor : UserControl
                     Minimized = State.SelectedIndex >= 2, NormalPlacement = null });
         };
         Reset.Click += (_, _) => { if (Current != null) Change(Current.Original); };
-        Tools.SizeChanged += (_, _) =>
-        {
-            bool compact = Tools.ActualWidth < FontSize * 33;
-            Grid.SetRow(Reset, compact ? 1 : 0);
-            Grid.SetColumn(Reset, compact ? 0 : 2);
-            Grid.SetColumnSpan(Reset, compact ? 2 : 1);
-            Reset.Margin = compact ? new(0, 8, 0, 0) : new(12, 0, 0, 0);
-        };
+        LayoutArea.SizeChanged += (_, _) => Reflow();
+        Tools.SizeChanged += (_, _) => ReflowTools();
         Board.SizeChanged += (_, _) => DrawMonitors();
         Board.MouseLeftButtonDown += (_, _) => Board.Focus();
         Board.MouseMove += (_, e) =>
@@ -73,6 +67,34 @@ internal partial class VisualEditor : UserControl
         Board.LostMouseCapture += (_, _) => EndDrag();
         Board.PreviewKeyDown += Navigate;
         SelectWindow(-1);
+    }
+
+    void Reflow()
+    {
+        bool stacked = LayoutArea.ActualWidth < FontSize * 51;
+        InspectorColumn.Width = stacked ? new(0) : new(28, GridUnitType.Star);
+        InspectorRow.Height = stacked ? new(FontSize * 13) : new(0);
+        Grid.SetColumn(Inspector, stacked ? 0 : 1);
+        Grid.SetRow(Inspector, stacked ? 0 : 1);
+        Inspector.Margin = stacked ? new(0, 0, 0, 10) : new(14, 0, 0, 0);
+
+        bool narrow = LayoutArea.ActualWidth < FontSize * 36;
+        FocusColumn.Width = narrow ? new(0) : new(4, GridUnitType.Star);
+        Grid.SetColumn(FocusMode, narrow ? 0 : 1);
+        Grid.SetRow(FocusMode, narrow ? 1 : 0);
+        FocusMode.Margin = narrow ? new(0, 8, 0, 0) : new(0);
+    }
+
+    void ReflowTools()
+    {
+        bool compact = Tools.ActualWidth < FontSize * 37;
+        Grid.SetRow(Snap, compact ? 1 : 0);
+        Grid.SetColumn(Snap, compact ? 0 : 1);
+        Snap.Margin = compact ? new(0, 4, 0, 0) : new(16, 0, 0, 0);
+        Grid.SetRow(Reset, compact ? 1 : 0);
+        Grid.SetColumn(Reset, compact ? 0 : 2);
+        Grid.SetColumnSpan(Reset, compact ? 2 : 1);
+        Reset.Margin = compact ? new(0, 8, 0, 0) : new(12, 0, 0, 0);
     }
 
     void UpdatePreset()
@@ -124,13 +146,24 @@ internal partial class VisualEditor : UserControl
         }
     }
 
-    ContentControl MakeTile(int index)
+    sealed record TileIdentity(string Letters, System.Windows.Media.ImageSource? Icon);
+
+    ContentControl MakeTile(int index, Live item)
     {
+        var identity = new TileIdentity(WorkspacePreview.Initials(item.Name), null);
         var tile = new ContentControl
         {
             Template = (ControlTemplate)FindResource("WindowTile"),
+            DataContext = identity,
             Focusable = false, IsTabStop = false
         };
+        tile.Loaded += LoadIcon;
+        async void LoadIcon(object sender, RoutedEventArgs args)
+        {
+            tile.Loaded -= LoadIcon;
+            if (await AppIcons.LoadAsync(item.App) is { } icon)
+                tile.DataContext = identity with { Icon = icon };
+        }
         tile.MouseLeftButtonDown += (_, e) =>
         {
             bool resize = e.OriginalSource is Border { Name: "Grip" };
@@ -161,7 +194,7 @@ internal partial class VisualEditor : UserControl
         {
             var display = displays[i];
             var frame = frames[i];
-            var bezel = new Border { CornerRadius = new(7), BorderThickness = new(2) };
+            var bezel = new Border { CornerRadius = new(10), BorderThickness = new(2) };
             bezel.SetResourceReference(Border.BorderBrushProperty, "TextFillColorSecondaryBrush");
             Locate(bezel, Rect.Inflate(frame, 4, 4));
             Board.Children.Add(bezel);

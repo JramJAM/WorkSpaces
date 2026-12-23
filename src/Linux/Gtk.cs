@@ -43,7 +43,7 @@ internal static partial class Gtk
     [DllImport(LIB)] static extern void gtk_style_context_add_class(nint context, string name);
     [DllImport(LIB)] static extern void gtk_style_context_remove_class(nint context, string name);
     [DllImport(LIB)] static extern void gtk_widget_set_margin_start(nint widget, int size);
-    [DllImport(LIB)] static extern void gtk_widget_set_margin_end(nint widget, int size);
+    [DllImport(LIB)] internal static extern void gtk_widget_set_margin_end(nint widget, int size);
     [DllImport(LIB)] static extern void gtk_widget_set_margin_top(nint widget, int size);
     [DllImport(LIB)] static extern void gtk_widget_set_margin_bottom(nint widget, int size);
     [DllImport(LIB)] static extern void gtk_widget_set_tooltip_text(nint widget, string text);
@@ -52,6 +52,8 @@ internal static partial class Gtk
     [DllImport(LIB)] static extern void gtk_widget_grab_focus(nint widget);
     [DllImport(LIB)] static extern void gtk_widget_set_sensitive(nint widget, bool enabled);
     [DllImport(LIB)] static extern void gtk_widget_set_size_request(nint widget, int width, int height);
+    [DllImport(LIB)] static extern int gtk_widget_get_allocated_width(nint widget);
+    [DllImport(LIB)] static extern void gtk_orientable_set_orientation(nint widget, int orientation);
     [DllImport(LIB)] internal static extern void gtk_widget_set_valign(nint widget, int alignment);
     [DllImport(LIB)] static extern nint gtk_entry_new();
     [DllImport(LIB)] static extern void gtk_entry_set_max_length(nint entry, int limit);
@@ -62,20 +64,41 @@ internal static partial class Gtk
     [DllImport(LIB)] static extern int gtk_combo_box_get_active(nint combo);
     [DllImport(LIB)] internal static extern void gtk_combo_box_set_active(nint combo, int index);
 
-    internal static void Connect(nint widget, string signal, Delegate callback)
+    internal static ulong Connect(nint widget, string signal, Delegate callback)
     {
         var handle = GCHandle.Alloc(callback);
-        if (g_signal_connect_data(widget, signal, Marshal.GetFunctionPointerForDelegate(callback),
-            GCHandle.ToIntPtr(handle), release, 0) == 0)
+        ulong id = g_signal_connect_data(widget, signal, Marshal.GetFunctionPointerForDelegate(callback),
+            GCHandle.ToIntPtr(handle), release, 0);
+        if (id == 0)
         {
             handle.Free();
             throw new InvalidOperationException("Unsupported GTK signal " + signal);
         }
+        return id;
     }
 
     internal static void On(nint widget, string signal, Action callback) =>
         Connect(widget, signal, new Signal((_, _) => callback()));
     internal static nint Box(bool vertical, int spacing = 8) => gtk_box_new(vertical ? 1 : 0, spacing);
+    internal static void StackWhen(nint container, nint box, Func<int, bool> narrow)
+    {
+        // GTK ignores resize requests made inside a size allocation. Reflow
+        // on the next main loop iteration, unless the page has gone away.
+        bool stacked = false, pending = false, destroyed = false;
+        On(box, "destroy", () => destroyed = true);
+        Connect(container, "size-allocate", new Notification((_, _, _) =>
+        {
+            if (pending || destroyed || stacked == narrow(gtk_widget_get_allocated_width(container))) return;
+            pending = true;
+            new GtkContext().Post(_ =>
+            {
+                pending = false;
+                if (destroyed) return;
+                stacked = narrow(gtk_widget_get_allocated_width(container));
+                gtk_orientable_set_orientation(box, stacked ? 1 : 0);
+            }, null);
+        }));
+    }
     internal static void Pack(nint box, nint child, bool expand = false) =>
         gtk_box_pack_start(box, child, expand, true, 0);
     internal static nint Label(string text, string? style = null)

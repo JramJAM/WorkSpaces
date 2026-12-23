@@ -15,24 +15,6 @@ internal sealed partial class VisualEditor
     Rect? vertical, horizontal;
     string? cursor;
 
-    // Editor and home both use a schematic. No desktop pixels or icons are captured.
-    internal static nint Preview(WorkspacePreview layout)
-    {
-        var area = gtk_drawing_area_new();
-        G.Size(area, WorkspacePreview.Width, WorkspacePreview.Height);
-        G.gtk_widget_set_valign(area, 3);
-        G.Name(area, layout.Description);
-        G.Tip(area, layout.Description);
-        G.Connect(area, "draw", new G.Event((widget, cr, _) =>
-        {
-            var painter = new Painter(widget, cr);
-            foreach (var frame in layout.Frames) painter.Screen(frame, null);
-            foreach (var tile in layout.Tiles.Reverse()) painter.Thumbnail(WorkspacePreview.InsetTile(tile));
-            return 1;
-        }));
-        return area;
-    }
-
     static Rect[] Frames(nint widget, Display[] screens)
     {
         gtk_widget_get_allocation(widget, out var size);
@@ -178,7 +160,7 @@ internal sealed partial class VisualEditor
     [StructLayout(LayoutKind.Sequential)]
     readonly record struct Color(double R, double G, double B, double A);
 
-    sealed class Painter
+    sealed partial class Painter
     {
         readonly nint widget, cr;
         readonly Color text, surface, accent, onAccent;
@@ -227,22 +209,27 @@ internal sealed partial class VisualEditor
             captionHeight = height + 8;
             gtk_widget_get_allocation(widget, out var size);
             var r = new Rect(1, 1, Math.Max(1, size.Width - 2), Math.Max(1, size.Height - 2));
-            Shape(r, 8);
-            Ink(text, .035);
+            Shape(r, 12);
+            Ink(text, .026);
+            cairo_fill(cr);
+            Ink(text, .15);
+            for (int y = 9; y < size.Height - 6; y += 16)
+                for (int x = 9; x < size.Width - 6; x += 16)
+                    cairo_rectangle(cr, x, y, 1.5, 1.5);
             cairo_fill(cr);
             bool focus = gtk_widget_has_focus(widget) != 0;
-            Outline(r, 8, text, focus ? 1 : .2, focus ? 2 : 1);
+            Outline(r, 12, text, focus ? 1 : .2, focus ? 2 : 1);
         }
 
-        internal void Screen(Rect frame, Display? display)
+        internal void Screen(Rect frame, Display display)
         {
-            double pad = display == null ? 1.5 : 3;
+            const double pad = 3;
             var bezel = new Rect(frame.X - pad, frame.Y - pad, frame.Width + pad * 2, frame.Height + pad * 2);
             Shape(bezel, 5);
             Ink(text, .065);
             cairo_fill(cr);
-            Outline(bezel, 5, text, .6, display == null ? 1 : 1.5);
-            if (display == null || frame.Width < 26) return;
+            Outline(bezel, 5, text, .6, 1.5);
+            if (frame.Width < 26) return;
             var caption = display.Label + (display.Primary && frame.Width >= 145 ? " · Primary" : "");
             if (frame.Width >= (display.Primary ? 230 : 170)) caption += $" · {display.Work.W} × {display.Work.H}";
             Label(caption, frame.X, frame.Bottom + 6, frame.Width, text, true);
@@ -280,23 +267,6 @@ internal sealed partial class VisualEditor
             }
         }
 
-        internal void Thumbnail(Rect r)
-        {
-            Shape(r, 2);
-            Ink(surface);
-            cairo_fill(cr);
-            Shape(r, 2);
-            Ink(accent, .35);
-            cairo_fill(cr);
-            Outline(r, 2, text, .8, 1);
-            if (r.Width >= 7 && r.Height >= 8)
-            {
-                Shape(new Rect(r.X + 1, r.Y + 1, r.Width - 2, 3), 1);
-                Ink(accent);
-                cairo_fill(cr);
-            }
-        }
-
         internal void Window(Tile tile, bool active)
         {
             var r = tile.Bounds;
@@ -318,6 +288,8 @@ internal sealed partial class VisualEditor
             cairo_fill(cr);
             if (r.Width > 20 && r.Height > 12)
                 Label(title, r.X + 6, r.Y + 3, r.Width - 12, active ? onAccent : text, false);
+            if (r.Width >= 54 && r.Height >= captionHeight + 48)
+                AppMark(item, r.X + r.Width / 2, r.Y + (r.Height + captionHeight) / 2, 30);
             Outline(r, 5, active ? accent : text, active ? 1 : .75, active ? 5 : 2);
             if (active)
             {

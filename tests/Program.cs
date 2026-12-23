@@ -173,6 +173,7 @@ static partial class Program
         void Invoke(string label) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == label)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Capture("empty");
+        await GalleryTests(Path.Combine(folder, "gallery"), Capture);
         Check(!All<Button>(ui).Single(b => AutomationProperties.GetName(b) == "Open Visual Editor").IsEnabled,
               "the editor needs a saved workspace");
         Invoke("+  New workspace");
@@ -195,7 +196,7 @@ static partial class Program
             choice.IsChecked = true;
         Invoke("Save");
         Check(store.Load().First().Windows.Length == 3, "picker and multiple saves");
-        Check(ui.Heading.Text == ui.Title, "home heading matches application name");
+        Check(ui.Heading.Text == "Workspaces", "Gallery heading identifies the workspaces");
         await Capture("workspaces");
         CheckHomeTargets(ui);
         double homeWidth = ui.Width, homeHeight = ui.Height;
@@ -206,8 +207,8 @@ static partial class Program
         ui.Width = homeWidth;
         ui.Height = homeHeight;
         Check(All<Button>(ui).Single(b => AutomationProperties.GetName(b) == "Open Visual Editor").IsEnabled &&
-              !All<Button>(ui.Rows).Any(b => AutomationProperties.GetName(b).StartsWith("Edit ")),
-              "one editor command replaces the individual Edit buttons");
+              All<Button>(ui.Rows).Count(b => AutomationProperties.GetName(b).StartsWith("Edit ")) == 2,
+              "each card has Edit alongside the global editor shortcut");
         await VisualEditorTests(ui);
         Check(ui.OpenThemes.TranslatePoint(new Point(), ui).X < ui.SwitchAppearance.TranslatePoint(new Point(), ui).X,
               "palette precedes appearance toggle");
@@ -261,7 +262,7 @@ static partial class Program
         Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), themes[0].Roles["appBackground"]),
               "the embedded editor inherits the active theme");
         Invoke("Cancel");
-        Check(ui.Heading.Text == ui.Title && store.Load().First().Windows.Contains(minimized),
+        Check(ui.Heading.Text == "Workspaces" && store.Load().First().Windows.Contains(minimized),
               "cancel returns to workspaces and preserves saved windows");
         desktop.ScanFails = true;
         Invoke("Open Visual Editor");
@@ -341,8 +342,8 @@ static partial class Program
         ui.Width = 560;
         await Capture("editor-narrow");
         await CheckPicker("quick-layouts-narrow");
-        Check(editor.Board.ActualWidth > 0 && editor.Board.ActualHeight > 0 && ui.Footer.ActualWidth > 0 && ui.Footer.TranslatePoint(new Point(ui.Footer.ActualWidth, 0), ui).X <=
-              ui.OpenThemes.TranslatePoint(new Point(), ui).X, "editor and appearance controls stay separate");
+        Check(editor.Board.ActualWidth > 0 && editor.Board.ActualHeight > 0 && ui.Footer.ActualWidth > 0 && ui.OpenThemes.TranslatePoint(new Point(0, ui.OpenThemes.ActualHeight), ui).Y <
+              ui.Footer.TranslatePoint(new Point(), ui).Y, "editor and appearance controls stay separate");
         ui.Width = 780;
         Pick(0);
         desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
@@ -390,7 +391,7 @@ static partial class Program
               desktop.Launches == 0, "Quick Update saves only matched members without moving or launching");
         desktop.Open = [A, B, C, D];
         bool HasButton(string label) => All<Button>(ui).Any(b => AutomationProperties.GetName(b) == label);
-        bool OnList() => ui.Heading.Text == ui.Title && !HasButton("Done") &&
+        bool OnList() => ui.Heading.Text == "Workspaces" && !HasButton("Done") &&
             !All<Button>(ui.Footer).Any() && !HasButton("Undo Restore");
         Check(OnList() && HasButton("Apply Studio") && HasButton("Apply Planning"),
               "each workspace starts with Apply and the footer has no Undo");

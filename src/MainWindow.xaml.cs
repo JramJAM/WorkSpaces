@@ -36,6 +36,9 @@ public partial class MainWindow : Window
         this.store = store;
         this.desktop = desktop;
         this.confirm = confirm ?? Confirm;
+        Scroll.SizeChanged += (_, _) =>
+            Resources["GalleryPreviewHeight"] = Math.Clamp(Scroll.ActualHeight - 96, 110, 184);
+        SizeChanged += (_, _) => ScaleHeading();
         InitializeAppearance();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 12);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 12);
@@ -102,9 +105,21 @@ public partial class MainWindow : Window
             int scale = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility",
                 "TextScaleFactor", 100) as int? ?? 100;
             FontSize = Math.Max(SystemFonts.MessageFontSize, 14 * Math.Clamp(scale, 100, 225) / 100d);
-            Heading.FontSize = FontSize * 2;
         }
         catch (Exception) { FontSize = SystemFonts.MessageFontSize; }
+    }
+
+    // Leave the list scrollable when large text and a small window coincide.
+    void ScaleHeading() => Heading.FontSize = Math.Clamp(ActualWidth / 20, FontSize, FontSize * 2);
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property != FontSizeProperty || Heading == null) return;
+        ScaleHeading();
+        Resources["GalleryTitleSize"] = FontSize * 1.22;
+        Resources["GalleryCaptionSize"] = FontSize * .94;
+        Resources["GalleryBadgeSize"] = FontSize * .9;
     }
 
     bool Confirm(string question) => MessageBox.Show(this, question, Title,
@@ -148,6 +163,9 @@ public partial class MainWindow : Window
         onList = false;
         Heading.Text = title;
         Hint.Text = hint;
+        Hint.Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        HomeTools.Children.Clear();
+        Rows.Gallery = false;
         Actions.Children.Clear();
         EditorHost.Content = null;
         EditorHost.Visibility = Visibility.Collapsed;
@@ -190,7 +208,7 @@ public partial class MainWindow : Window
     static Border Card(UIElement child)
     {
         var panel = new Border { Child = child, Margin = new(1, 2, 1, 7), Padding = new(16, 14, 16, 14),
-            CornerRadius = new(9), BorderThickness = new(1) };
+            CornerRadius = new(14), BorderThickness = new(1) };
         panel.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
         panel.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         return panel;
@@ -209,23 +227,24 @@ public partial class MainWindow : Window
             returnToTray = false;
             if (tray?.Available == true) Hide();
         }
-        Page("JAM WorkSpaces", layouts.Length == 0 ? "Save your first window layout." :
-            "Apply a layout to open missing apps and put windows back in place.");
+        Page("Workspaces", "");
         var create = Command("+  New workspace", () => Edit(null), true);
-        create.Margin = new(8, 0, 1, 4);
+        create.MinHeight = 38;
+        create.FontWeight = FontWeights.SemiBold;
+        create.Margin = new(8, 0, 1, 2);
         Actions.Children.Add(create);
         var open = Command("Open Visual Editor", () =>
         {
             if (layouts.Length > 0) Edit(lastEdited ?? layouts[0]);
         });
-        open.Margin = new(8, 0, 1, 0);
+        open.Margin = new(8, 0, 14, 0);
         open.IsEnabled = layouts.Length > 0;
         if (!open.IsEnabled)
         {
             open.ToolTip = "Save your first workspace to edit it here.";
             ToolTipService.SetShowOnDisabled(open, true);
         }
-        Actions.Children.Add(open);
+        HomeTools.Children.Add(open);
         if (layouts.Length == 0)
         {
             var intro = new StackPanel { Margin = new(12, 30, 12, 38), HorizontalAlignment = HorizontalAlignment.Center };
@@ -248,55 +267,12 @@ public partial class MainWindow : Window
         onList = true;
         var displays = Connected();
         Button focus = create;
-        foreach (var item in layouts)
+        Rows.Gallery = layouts.Length > 0;
+        for (int i = 0; i < layouts.Length; i++)
         {
-            var row = new DockPanel();
-            var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center };
-            bool canUndo = UndoFor(item) != null;
-            var action = Command(canUndo ? "Undo" : "Apply", () => _ = Run(item), true, item.Name);
-            action.MinWidth = 128;
-            action.MinHeight = 52;
-            action.FontWeight = FontWeights.SemiBold;
-            if (canUndo) action.ToolTip = "Put windows back in their previous positions. Newly opened apps stay open.";
-            if (item == selected) focus = action;
-            buttons.Children.Add(action);
-            var update = Command("Quick Update", () => _ = QuickUpdate(item), forName: item.Name);
-            update.ToolTip = "Save current positions and states for matching windows. Keep other entries unchanged.";
-            buttons.Children.Add(update);
-            void Arrange()
-            {
-                bool compact = Scroll.ActualWidth < 48 * FontSize;
-                DockPanel.SetDock(buttons, compact ? Dock.Bottom : Dock.Right);
-                buttons.Margin = new(0, compact ? 10 : 0, 0, 0);
-            }
-            row.SizeChanged += (_, _) => Arrange();
-            Arrange();
-            row.Children.Add(buttons);
-            var profile = MonitorProfiles.Select(item, displays);
-            var windows = MonitorProfiles.Preview(profile, displays);
-            var screens = windows.GroupBy(w => w.Screen.Id).ToArray();
-            var preview = WorkspacePreview.Create(profile.Windows);
-            row.Children.Add(new Preview(preview));
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var name = Text(item.Name, bold: true);
-            name.FontSize = FontSize * 1.3;
-            info.Children.Add(name);
-            var names = Text(string.Join("  ·  ", windows.Select(w => w.Name)));
-            names.Margin = new(0, 4, 0, 5);
-            info.Children.Add(names);
-            info.Children.Add(Text($"{Count(windows.Length, "window")}  ·  {preview.DisplayCount(screens.Length)}" +
-                (item.FocusMode ? "  ·  Focus mode on" : ""), true));
-            bool exact = MonitorProfiles.Exact(profile, displays);
-            if (item.Profiles is { Length: > 0 } || item.Monitors != null && !exact)
-            {
-                var description = exact ? "Current setup" : "Using closest layout";
-                var setup = Text($"{description}  ·  {Count(1 + (item.Profiles?.Length ?? 0), "profile")}", true);
-                setup.ToolTip = "Quick Update or Save remembers an arrangement for the connected displays.";
-                info.Children.Add(setup);
-            }
-            row.Children.Add(info);
-            Rows.Children.Add(Card(row));
+            var card = WorkspaceCard(layouts[i], displays, i, out var action);
+            Rows.Children.Add(card);
+            if (layouts[i] == selected) focus = action;
         }
         if (tray?.Available == true)
         {
@@ -314,7 +290,7 @@ public partial class MainWindow : Window
     {
         if (active != null) return;
         using var cancel = active = new();
-        Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = false;
+        HomeTools.IsEnabled = Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = false;
         Tell("Finding matching windows… Press Esc to cancel.");
         try
         {
@@ -349,7 +325,7 @@ public partial class MainWindow : Window
         finally
         {
             active = null;
-            Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = true;
+            HomeTools.IsEnabled = Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = true;
         }
     }
 

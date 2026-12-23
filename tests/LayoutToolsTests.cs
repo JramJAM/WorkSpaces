@@ -9,6 +9,27 @@ using Geometry = Jam.VisualEditorGeometry;
 
 static partial class Program
 {
+    // Synthetic application identities and saved bounds only. Both renderers
+    // exercise the same layouts, including closed apps and multiple profiles.
+    static Layout[] GallerySamples()
+    {
+        Display[] screens = [MainScreen, Left];
+        Live[] Split(int preset, params Live[] windows) =>
+            VisualEditor.Presets[preset].Split(MainScreen.Work).Select((box, i) => windows[i] with
+            { Screen = MainScreen, Bounds = box, Maximized = false }).ToArray();
+        var research = MonitorProfiles.Create("Research", Split(2, D, C, E), true, screens);
+        Live Office(string name, int id) => Sample(name, id, MainScreen, MainScreen.Work);
+        return [
+            MonitorProfiles.Save(research, [A], [Left]),
+            MonitorProfiles.Create("Design studio", [A, B, C], false, screens),
+            MonitorProfiles.Create("Weekly planning", Split(3, Office("Mail", 6), Office("Agenda", 7),
+                Office("Tasks", 8), Office("Team Chat", 9)), false, screens),
+            MonitorProfiles.Create("Writing", [Office("Writer", 10) with { Bounds = D.Bounds },
+                Office("Journal", 12) with { Bounds = D.Bounds },
+                Office("Books", 11) with { Bounds = E.Bounds, Minimized = true }], true, screens)
+        ];
+    }
+
     static void LayoutToolsTests()
     {
         var window = D with { Bounds = new(200, 200, 400, 300) };
@@ -72,5 +93,22 @@ static partial class Program
         }).ToArray();
         Check(WorkspacePreview.Create(many).Frames.Length == 6 && WorkspacePreview.Create([]).Tiles.Length == 0,
             "thumbnail handles empty and more than four displays");
+        var research = GallerySamples()[0];
+        var selected = MonitorProfiles.Select(research, [MainScreen, Left]);
+        var large = WorkspacePreview.Create(selected.Windows, 520, 178);
+        Check(large.Tiles.Length == 3 && large.Tiles[0].Height == large.Frames[0].Height &&
+            Math.Abs(large.Tiles[0].Width - 2 * large.Tiles[1].Width) < .001 &&
+            Math.Abs(large.Tiles[1].Bottom - large.Tiles[2].Y) < .001 &&
+            WorkspacePreview.Create(MonitorProfiles.Select(research, [Left]).Windows).Windows.Single() == A,
+            "Gallery scales the selected profile's actual saved bounds");
+        var layered = WorkspacePreview.Create([E with { Minimized = true }, C]);
+        Check(layered.Stacks.First().Items.Single() == C && layered.Windows[0].Minimized &&
+            layered.Tiles[1] == layered.Frames[0] && layered.Description.Contains("Minimized") &&
+            WorkspacePreview.Initials("Field Notes") == "FN" && WorkspacePreview.Initials("Sketchpad") == "S",
+            "overlapping windows, states and fallback icons are preserved");
+        var stack = WorkspacePreview.Create([C, D with { Maximized = true }]).Stacks.Single();
+        var identities = WorkspacePreview.Identities(stack.Tile, stack.Items).ToArray();
+        Check(identities.Length == 2 && identities[0].Item == C && identities[1].Item.App == D.App &&
+            identities[0].Slot.Right == identities[1].Slot.X, "coincident maximized windows share one outline with both icons");
     }
 }

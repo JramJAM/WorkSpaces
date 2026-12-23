@@ -26,8 +26,8 @@ internal sealed partial class MainWindow
     void ShowThemes(bool manage)
     {
         var library = store.Appearance.Library;
-        var actions = Header(manage ? "Add or remove themes" : "Color themes", manage ? Themes : Home);
-        var list = Gtk.Box(true, 10);
+        var actions = Header(manage ? "Add or remove themes" : "Appearance", manage ? Themes : Home);
+        var list = Gtk.Box(true, 14);
         Margin(list, 4);
         Pack(page, Scroll(list), true);
         var selected = new HashSet<ColorTheme>();
@@ -60,11 +60,37 @@ internal sealed partial class MainWindow
                 Appearance.Choose(next);
                 Themes();
             }
-            var modes = Gtk.Box(false);
+            Pack(list, Label("Color mode", "heading"));
+            var modes = Gtk.Box(false, 12);
+            gtk_box_set_homogeneous(modes, true);
             foreach (var (text, choice) in new (string, Appearance)[]
                 { ("System Default", new()), ("Light", new(false)), ("Dark", new(true)) })
-                Pack(modes, Button(text, () => Select(choice), Appearance.Choice == choice ? "suggested-action" : null), true);
+            {
+                bool selectedMode = Appearance.Choice == choice;
+                var button = Button("", () => Select(choice), selectedMode ? "suggested-action" : null);
+                Clear(button);
+                Style(button, "mode");
+                var content = Gtk.Box(true, 10);
+                var art = Gtk.Box(false, 0);
+                Style(art, "mode-art");
+                foreach (bool dark in new[] { choice.Dark ?? false, choice.Dark ?? true })
+                {
+                    var swatch = Gtk.Box(true, 0);
+                    Style(swatch, dark ? "dark-sample" : "light-sample");
+                    Pack(art, swatch, true);
+                }
+                Size(art, -1, 78);
+                Pack(content, art);
+                var caption = text + (selectedMode ? "  ✓" : "");
+                var label = Label(caption, "section");
+                gtk_widget_set_halign(label, 3);
+                Pack(content, label);
+                Add(button, content);
+                Name(button, selectedMode ? $"{text}, selected" : text);
+                Pack(modes, button, true);
+            }
             Pack(list, modes);
+            Pack(list, Label("Color themes", "heading"));
         }
         if (library.Themes.Length == 0)
             Pack(list, Label("Add a JSON theme or collection to use your own colors. Desktop contrast takes priority.", "card"));
@@ -108,6 +134,9 @@ internal sealed partial class MainWindow
         if (focus != 0) Focus(focus);
         Tell(library.Warning ?? store.Appearance.Warning ?? "");
     }
+
+    [DllImport(LIB)] static extern void gtk_box_set_homogeneous(nint box, bool homogeneous);
+    [DllImport(LIB)] static extern void gtk_widget_set_halign(nint widget, int alignment);
 
     void Import()
     {

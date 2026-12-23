@@ -6,39 +6,61 @@
         Title="Color themes • JAM WorkSpaces" Width="1056" Height="858"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="14" UseLayoutRounding="True">
   <Window.Resources>
-    <!-- Each sample has its own local palette and fictional layout. -->
+    <!-- Illustrate palette roles without reading or displaying any workspace data. -->
+    <Style x:Key="ColorSample" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource decorativeBorder}"/>
+      <Setter Property="Background" Value="{DynamicResource surface}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="6"/>
+    </Style>
     <DataTemplate x:Key="Miniature">
       <Viewbox IsHitTestVisible="False" Stretch="Uniform" TextOptions.TextFormattingMode="Ideal">
-        <Border Width="288" Height="116" Background="{DynamicResource appBackground}" CornerRadius="6"
+        <Border Width="288" Height="126" Background="{DynamicResource appBackground}" CornerRadius="9"
                 BorderThickness="1" BorderBrush="{DynamicResource controlBorder}" Padding="10">
           <StackPanel>
             <DockPanel>
               <Border DockPanel.Dock="Right" Background="{DynamicResource primaryAction}" CornerRadius="4" Padding="7,4">
                 <TextBlock Foreground="{DynamicResource onPrimaryAction}" FontSize="10" Text="+  New workspace"/>
               </Border>
-              <TextBlock Text="JAM WorkSpaces" Foreground="{DynamicResource primaryText}" FontSize="15"
+              <TextBlock Text="Workspaces" Foreground="{DynamicResource primaryText}" FontSize="15"
                          FontWeight="SemiBold" VerticalAlignment="Center"/>
             </DockPanel>
-            <Border Background="{DynamicResource surface}" BorderBrush="{DynamicResource decorativeBorder}"
-                    BorderThickness="1" CornerRadius="6" Margin="0,10,0,0" Padding="8,10">
-              <DockPanel>
-                <Border DockPanel.Dock="Right" VerticalAlignment="Center" CornerRadius="4"
-                        Background="{DynamicResource primaryAction}" Padding="8,5">
-                  <TextBlock Foreground="{DynamicResource onPrimaryAction}" FontSize="11" Text="Apply"/>
-                </Border>
-                <Border Width="57" Height="34" CornerRadius="3" BorderBrush="{DynamicResource secondaryText}"
-                        BorderThickness="1" Padding="2" Margin="0,0,9,0">
-                  <UniformGrid Columns="2">
-                    <Border Background="{DynamicResource graphicAccent}" CornerRadius="2" Margin="0,0,1,0"/>
-                    <Border Background="{DynamicResource graphicAccent}" CornerRadius="2" Margin="1,0,0,0"/>
-                  </UniformGrid>
-                </Border>
-                <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="Art studio" FontWeight="SemiBold" Foreground="{DynamicResource primaryText}" FontSize="13"/>
-                  <TextBlock Text="2 windows  ·  1 display" Foreground="{DynamicResource secondaryText}" FontSize="10"/>
+            <UniformGrid Columns="2" Margin="0,7,0,0">
+              <Border Style="{StaticResource ColorSample}" Margin="0,0,4,0">
+                <StackPanel>
+                  <Border Background="{DynamicResource graphicAccent}" Height="32" CornerRadius="5" Padding="26,4">
+                    <UniformGrid Columns="2">
+                      <Border Background="{DynamicResource surface}" CornerRadius="2" Margin="1"/>
+                      <Border Background="{DynamicResource surface}" CornerRadius="2" Margin="1"/>
+                    </UniformGrid>
+                  </Border>
+                  <DockPanel Margin="0,5,0,0">
+                    <Border DockPanel.Dock="Right" CornerRadius="4" Background="{DynamicResource primaryAction}" Padding="7,3">
+                      <TextBlock Foreground="{DynamicResource onPrimaryAction}" FontSize="10" Text="Apply"/>
+                    </Border>
+                    <TextBlock Text="Workspace" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource primaryText}" FontSize="11"/>
+                  </DockPanel>
                 </StackPanel>
-              </DockPanel>
-            </Border>
+              </Border>
+              <Border Style="{StaticResource ColorSample}" Margin="4,0,0,0">
+                <StackPanel>
+                  <Border Background="{DynamicResource selectedBackground}" Height="32" CornerRadius="5" Padding="26,4">
+                    <UniformGrid Rows="2">
+                      <Border Background="{DynamicResource selectedForeground}" CornerRadius="2" Margin="1"/>
+                      <Border Background="{DynamicResource selectedForeground}" CornerRadius="2" Margin="1"/>
+                    </UniformGrid>
+                  </Border>
+                  <DockPanel Margin="0,5,0,0">
+                    <Border DockPanel.Dock="Right" CornerRadius="4" Background="{DynamicResource secondaryAction}" Padding="7,3">
+                      <TextBlock Foreground="{DynamicResource onSecondaryAction}" FontSize="10" Text="Edit"/>
+                    </Border>
+                    <TextBlock Text="2 windows" VerticalAlignment="Center" Foreground="{DynamicResource secondaryText}" FontSize="10"/>
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
           </StackPanel>
         </Border>
       </Viewbox>
@@ -50,7 +72,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Card" Margin="7" CornerRadius="12" Padding="11" BorderThickness="1"
+            <Border x:Name="Card" Margin="7" CornerRadius="14" Padding="11" BorderThickness="1"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
               <StackPanel>
                 <ContentPresenter x:Name="Sample" Content="{TemplateBinding Content}" Margin="0,0,0,9"/>
@@ -74,7 +96,7 @@
                   <Path x:Name="Monitor" Visibility="Collapsed" VerticalAlignment="Center" Margin="5,0,12,0"
                         Data="M1,1 H18 V13 H1 Z M9.5,13 V17 M5,17 H14" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5"/>
                   <WrapPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="Label" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Name}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"
+                    <TextBlock x:Name="Label" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
                                VerticalAlignment="Center"/>
                     <Border x:Name="Mode" CornerRadius="5" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                             Margin="8,0,0,0" Padding="5,1" VerticalAlignment="Center">
@@ -131,7 +153,7 @@
   <Grid>
     <DockPanel Name="Page" Margin="18,18,18,14">
       <WrapPanel DockPanel.Dock="Top" Margin="7,0,7,8">
-        <TextBlock Text="Color themes" FontSize="23" FontWeight="Bold" Margin="0,0,16,0"/>
+        <TextBlock Text="Color themes" FontSize="26" FontWeight="SemiBold" Margin="0,0,16,0"/>
         <TextBlock Name="Summary" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                    TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
       </WrapPanel>

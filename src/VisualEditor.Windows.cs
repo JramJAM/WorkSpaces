@@ -88,15 +88,16 @@ internal partial class VisualEditor
         {
             Original = Item = item;
             this.current = current;
-            Tile = editor.MakeTile(i);
+            Tile = editor.MakeTile(i, item);
             Check = new() { IsChecked = included, VerticalAlignment = VerticalAlignment.Center };
-            var info = new StackPanel();
+            var info = new StackPanel { Margin = new(3, 0, 0, 0) };
             info.Children.Add(new TextBlock
             {
                 Text = $"{i + 1}. {item.Name}", FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
             description.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            description.Margin = new(0, 2, 0, 0);
             info.Children.Add(description);
             Activate = new() { Content = info, Style = (Style)editor.FindResource("WindowName") };
             var panel = new DockPanel();

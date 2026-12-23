@@ -6,16 +6,48 @@
         Focusable="False" UseLayoutRounding="True"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}">
   <UserControl.Resources>
+    <Style x:Key="Sheet" TargetType="Border">
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+    </Style>
+    <DrawingBrush x:Key="DotGrid" TileMode="Tile" ViewportUnits="Absolute" Viewport="0,0,16,16"
+                  ViewboxUnits="Absolute" Viewbox="0,0,16,16" Opacity="0.23">
+      <DrawingBrush.Drawing>
+        <GeometryDrawing Brush="{DynamicResource TextFillColorSecondaryBrush}">
+          <GeometryDrawing.Geometry>
+            <EllipseGeometry Center="8,8" RadiusX="1" RadiusY="1"/>
+          </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+      </DrawingBrush.Drawing>
+    </DrawingBrush>
     <ControlTemplate x:Key="WindowTile" TargetType="ContentControl">
-      <Border Name="Tile" Cursor="SizeAll" CornerRadius="5" BorderThickness="1" ClipToBounds="True"
+      <Border Name="Tile" Cursor="SizeAll" CornerRadius="8" BorderThickness="1" ClipToBounds="True"
               Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
               BorderBrush="{DynamicResource TextFillColorSecondaryBrush}">
         <Grid ClipToBounds="True">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+          </Grid.RowDefinitions>
           <Border Name="Caption" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                  VerticalAlignment="Top" Padding="8,4">
+                  CornerRadius="6,6,0,0" Padding="7,4">
             <TextBlock Name="Title" Text="{TemplateBinding Content}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
           </Border>
-          <Border Name="Grip" Width="22" Height="22" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+          <Border Grid.Row="1" Name="Tint" Background="{DynamicResource AccentFillColorDefaultBrush}"
+                  CornerRadius="0,0,6,6" Opacity="0.04"/>
+          <Viewbox Grid.Row="1" StretchDirection="DownOnly" Margin="10,5" IsHitTestVisible="False">
+            <Grid Width="36" Height="36">
+              <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Border Name="Initials" Visibility="Collapsed" Background="{DynamicResource AccentButtonBackground}" CornerRadius="10">
+                <TextBlock Text="{Binding Letters}" FontWeight="SemiBold" FontSize="16"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+              </Border>
+            </Grid>
+          </Viewbox>
+          <Border Grid.RowSpan="2" Name="Grip" Width="22" Height="22" VerticalAlignment="Bottom" HorizontalAlignment="Right"
                   Background="Transparent" Cursor="SizeNWSE" ToolTip="Drag to resize" Visibility="Collapsed">
             <Path Data="M4,18 L18,4 M11,18 L18,11" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"
                   StrokeThickness="2" IsHitTestVisible="False"/>
@@ -23,7 +55,11 @@
         </Grid>
       </Border>
       <ControlTemplate.Triggers>
+        <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+          <Setter TargetName="Initials" Property="Visibility" Value="Visible"/>
+        </DataTrigger>
         <Trigger Property="Tag" Value="Selected">
+          <Setter TargetName="Tint" Property="Opacity" Value="0.12"/>
           <Setter TargetName="Tile" Property="BorderThickness" Value="3"/>
           <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}"/>
           <Setter TargetName="Caption" Property="Background" Value="{DynamicResource AccentButtonBackground}"/>
@@ -35,16 +71,17 @@
     <Style x:Key="WindowRow" TargetType="Border">
       <Setter Property="BorderThickness" Value="2"/>
       <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Margin" Value="0,0,4,5"/>
-      <Setter Property="Padding" Value="8,3,3,3"/>
-      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+      <Setter Property="Margin" Value="0,0,2,4"/>
+      <Setter Property="Padding" Value="8,4,3,4"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
       <Style.Triggers>
         <Trigger Property="IsMouseOver" Value="True">
           <Setter Property="BorderBrush" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Trigger>
         <Trigger Property="Tag" Value="Selected">
           <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}"/>
+          <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}"/>
         </Trigger>
       </Style.Triggers>
     </Style>
@@ -70,7 +107,7 @@
   </UserControl.Resources>
   <ScrollViewer Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                 Focusable="False">
-    <Grid MinHeight="{Binding ViewportHeight, ElementName=Viewport}" Margin="0,0,9,0">
+    <Grid MinHeight="{Binding ViewportHeight, ElementName=Viewport}" Margin="0,0,3,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition/>
@@ -78,8 +115,12 @@
       <Grid Margin="1,2,2,14">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="5*"/>
-          <ColumnDefinition Width="4*"/>
+          <ColumnDefinition Name="FocusColumn" Width="4*"/>
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
         <StackPanel Margin="0,0,18,0">
           <TextBlock Name="WorkspaceLabel" Text="Workspace name" FontWeight="SemiBold" Margin="0,0,0,5"/>
           <Grid>
@@ -111,87 +152,100 @@
                   AutomationProperties.Name="Focus mode, minimize other windows when applying">
           <StackPanel Margin="5,0,0,0">
             <TextBlock Text="Focus mode" FontWeight="SemiBold"/>
-            <TextBlock Text="Minimize other windows when applying" TextWrapping="Wrap"
+            <TextBlock Text="Minimize other windows on Apply" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
           </StackPanel>
         </CheckBox>
       </Grid>
       <Grid Name="LayoutArea" Grid.Row="1">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="28*" MaxWidth="360" MinWidth="184"/>
           <ColumnDefinition Width="72*"/>
+          <ColumnDefinition Name="InspectorColumn" Width="28*" MaxWidth="360"/>
         </Grid.ColumnDefinitions>
-        <Grid Margin="0,0,12,0">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition/>
-          </Grid.RowDefinitions>
-          <WrapPanel Margin="0,0,0,8">
-            <TextBlock Text="Windows" FontWeight="SemiBold" Margin="0,0,10,0"/>
-            <TextBlock Name="Count" AutomationProperties.LiveSetting="Polite"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-          </WrapPanel>
-          <!-- Give the list its own viewport without letting its contents stretch the canvas. -->
-          <Canvas Grid.Row="1" Name="Sidebar">
-            <ScrollViewer Name="WindowScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          Height="{Binding ActualHeight, ElementName=Sidebar}" Width="{Binding ActualWidth, ElementName=Sidebar}"
-                          Focusable="False" AutomationProperties.Name="Available windows">
-              <StackPanel Name="WindowsList"/>
-            </ScrollViewer>
-          </Canvas>
-        </Grid>
-        <Grid Grid.Column="1">
+        <Grid.RowDefinitions>
+          <RowDefinition Name="InspectorRow" Height="0"/>
+          <RowDefinition/>
+        </Grid.RowDefinitions>
+        <Border Name="Inspector" Grid.Row="1" Grid.Column="1" Margin="14,0,0,0" Style="{StaticResource Sheet}" Padding="9">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition/>
+            </Grid.RowDefinitions>
+            <WrapPanel Margin="6,3,0,10">
+              <TextBlock Text="Windows" FontWeight="SemiBold" Margin="0,0,10,0"/>
+              <TextBlock Name="Count" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"
+                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </WrapPanel>
+            <!-- Give the list its own viewport without letting its contents stretch the canvas. -->
+            <Canvas Grid.Row="1" Name="Sidebar">
+              <ScrollViewer Name="WindowScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                            Height="{Binding ActualHeight, ElementName=Sidebar}" Width="{Binding ActualWidth, ElementName=Sidebar}"
+                            Focusable="False" AutomationProperties.Name="Available windows">
+                <StackPanel Name="WindowsList"/>
+              </ScrollViewer>
+            </Canvas>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="1">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition MinHeight="190"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <StackPanel Margin="0,0,0,8">
-            <DockPanel Margin="0,0,0,6">
-              <TextBlock Text="Visual layout" FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"/>
-              <CheckBox Name="Snap" DockPanel.Dock="Right" Content="Snap to edges" IsChecked="True"
-                        Margin="8,0,0,0" ToolTip="Hold Ctrl while dragging to temporarily disable snapping."/>
-              <TextBlock Name="ActiveName" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                         Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-            </DockPanel>
-            <DockPanel>
-              <Button Name="ArrangeButton" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Arrange"
-                      AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}"/>
-              <ComboBox Name="QuickLayout" AutomationProperties.Name="Quick layout" TextSearch.TextPath="Label"
-                        AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <DockPanel>
-                      <ItemsControl ItemsSource="{Binding Panes}" Width="{Binding Display.W}" Height="{Binding Display.H}"
-                                    Margin="0,0,10,0" Focusable="False" IsHitTestVisible="False">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemContainerStyle>
-                          <Style TargetType="ContentPresenter">
-                            <Setter Property="Canvas.Left" Value="{Binding X}"/>
-                            <Setter Property="Canvas.Top" Value="{Binding Y}"/>
-                          </Style>
-                        </ItemsControl.ItemContainerStyle>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate>
-                            <Rectangle Width="{Binding Width}" Height="{Binding Height}" RadiusX="2" RadiusY="2"
-                                       Fill="{DynamicResource AccentFillColorDefaultBrush}"
-                                       Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1"/>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    </DockPanel>
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </DockPanel>
-            <TextBlock Name="PresetHint" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-          </StackPanel>
-          <Border Grid.Row="1" CornerRadius="10" BorderThickness="2" Padding="8"
+          <Border Style="{StaticResource Sheet}" Margin="0,0,0,10" Padding="12,9">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <CheckBox Name="Snap" Grid.Column="1" Content="Snap to edges" IsChecked="True"
+                          Margin="16,0,0,0" ToolTip="Hold Ctrl while dragging to temporarily disable snapping."/>
+                <DockPanel>
+                  <Button Name="ArrangeButton" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Arrange"
+                          AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}"/>
+                  <ComboBox Name="QuickLayout" AutomationProperties.Name="Quick layout" TextSearch.TextPath="Label"
+                            AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <DockPanel>
+                          <ItemsControl ItemsSource="{Binding Panes}" Width="{Binding Display.W}" Height="{Binding Display.H}"
+                                        Margin="0,0,10,0" Focusable="False" IsHitTestVisible="False">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                              <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding X}"/>
+                                <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+                              </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Rectangle Width="{Binding Width}" Height="{Binding Height}" RadiusX="2" RadiusY="2"
+                                           Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                                           Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1"/>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </DockPanel>
+              </Grid>
+              <TextBlock Name="PresetHint" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="1" CornerRadius="14" BorderThickness="2" Padding="8"
                   Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
             <Border.Style>
               <Style TargetType="Border">
@@ -203,12 +257,16 @@
                 </Style.Triggers>
               </Style>
             </Border.Style>
-            <Canvas Name="Board" ClipToBounds="True" Background="Transparent" Focusable="True"
+            <Canvas Name="Board" ClipToBounds="True" Background="{StaticResource DotGrid}" Focusable="True"
                     KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Monitor previews"
                     AutomationProperties.HelpText="{Binding Text, ElementName=KeyboardHelp}"/>
           </Border>
           <StackPanel Grid.Row="2" Margin="0,10,0,12">
-            <TextBlock Name="Details" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <WrapPanel>
+              <TextBlock Name="ActiveName" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                         Margin="0,0,12,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+              <TextBlock Name="Details" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            </WrapPanel>
             <TextBlock Name="KeyboardHelp" Margin="0,3,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        TextWrapping="Wrap" Text="Arrows move · Shift + arrows resize · Ctrl for one pixel or drag without snapping."/>
           </StackPanel>
