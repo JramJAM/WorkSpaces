@@ -25,6 +25,7 @@ internal sealed partial class VisualEditor
     readonly nint activeName = ShortLabel(""), details = G.Label(""), board;
     readonly nint monitor, state, reset, snap, arrange, presetHint = G.Label("");
     int presetIndex;
+    internal nint QuickLayout { get; }
     Live[] baseline = [];
     int index = -1;
     bool updating, reveal;
@@ -62,9 +63,10 @@ internal sealed partial class VisualEditor
         G.Pack(title, snap);
         G.Pack(panel, title);
         var presets = G.Box(false);
-        var quick = G.Combo(Presets.Select(p => p.Label), 0, i => { presetIndex = i; UpdatePreset(); });
-        G.Name(quick, "Quick layout");
-        G.Pack(presets, quick, true);
+        QuickLayout = G.Combo(Presets.Select(p => p.Label), 0, i => { presetIndex = i; UpdatePreset(); });
+        AddPresetDiagrams(QuickLayout);
+        G.Name(QuickLayout, "Quick layout");
+        G.Pack(presets, QuickLayout, true);
         arrange = G.Button("Arrange", () => Arrange(presetIndex));
         G.Pack(presets, arrange);
         G.Pack(panel, presets);

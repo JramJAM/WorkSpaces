@@ -10,7 +10,15 @@ namespace Jam;
 
 internal partial class VisualEditor
 {
-    internal sealed record Preset(string Label, Func<Box, Box[]> Split);
+    internal sealed record Preset(string Label, Func<Box, Box[]> Split)
+    {
+        // Use the actual layout on a miniature display, leaving a gap between panes.
+        static readonly Box area = new(0, 0, 48, 28);
+        public Box Display => area;
+        public Rect[] Panes { get; } = Split(area)
+            .Select(b => new Rect(b.X + 1, b.Y + 1, b.W - 2, b.H - 2)).ToArray();
+        public override string ToString() => Label;
+    }
 
     // Split at shared boundaries so odd-sized work areas never lose a pixel.
     internal static readonly Preset[] Presets =

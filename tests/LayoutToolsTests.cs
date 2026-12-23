@@ -47,6 +47,13 @@ static partial class Program
 
         var area = new Box(-1601, -51, 1601, 961);
         var layouts = VisualEditor.Presets.Select(p => p.Split(area)).ToArray();
+        foreach (var preset in VisualEditor.Presets)
+        {
+            var panes = preset.Panes;
+            Check(panes.Length >= 2 && panes.All(r => r.Width >= 12 && r.Height >= 10) &&
+                panes.Select(r => new Box((int)r.X - 1, (int)r.Y - 1, (int)r.Width + 2, (int)r.Height + 2))
+                    .SequenceEqual(preset.Split(preset.Display)), $"picker preview matches Arrange for {preset.Label}");
+        }
         Check(layouts.Select(l => l.Length).SequenceEqual([2, 2, 3, 4]) &&
             layouts.All(l => l.Sum(b => b.W * b.H) == area.W * area.H) &&
             layouts[2].SequenceEqual([new Box(-1601, -51, 1067, 961), new(-534, -51, 534, 480),

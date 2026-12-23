@@ -157,9 +157,14 @@ static partial class Program
             if (shots == null) return;
 
             var content = (FrameworkElement)window.Content;
-            var image = new RenderTargetBitmap((int)content.ActualWidth + (int)(content.Margin.Left + content.Margin.Right),
-                (int)content.ActualHeight + (int)(content.Margin.Top + content.Margin.Bottom), 96, 96, PixelFormats.Pbgra32);
-            image.Render(window);
+            SaveVisual(name, window, (int)content.ActualWidth + (int)(content.Margin.Left + content.Margin.Right),
+                (int)content.ActualHeight + (int)(content.Margin.Top + content.Margin.Bottom));
+        }
+        void SaveVisual(string name, Visual visual, int width, int height)
+        {
+            if (shots == null) return;
+            var image = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(visual);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(image));
             using var file = File.Create(Path.Combine(shots, name + ".png"));
@@ -252,6 +257,7 @@ static partial class Program
         Invoke("Open Visual Editor");
         editor = await ReadyEditor(ui, 5, "Art studio");
         await Capture("visual-light");
+        await CheckPicker("quick-layouts-light");
         Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), themes[0].Roles["appBackground"]),
               "the embedded editor inherits the active theme");
         Invoke("Cancel");
@@ -281,8 +287,38 @@ static partial class Program
               "edit picker checks minimized window");
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "edit workspace has no empty notice");
         await Capture("editor");
+        async Task CheckPicker(string shot)
+        {
+            var draft = editor.Result;
+            var picker = editor.QuickLayout;
+            picker.IsDropDownOpen = true;
+            try
+            {
+                await Until(() => picker.ItemContainerGenerator.ContainerFromIndex(3) is ComboBoxItem { IsVisible: true });
+                await Task.Delay(250);
+                var rows = picker.Items.Cast<VisualEditor.Preset>()
+                    .Select(p => (ComboBoxItem)picker.ItemContainerGenerator.ContainerFromItem(p)).ToArray();
+                Check(rows.Length == 4 && rows.All(row =>
+                    System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(row)?.GetName() ==
+                        ((VisualEditor.Preset)row.Content).Label &&
+                    All<System.Windows.Shapes.Rectangle>(row).Count(r => r.IsVisible && r.DataContext is Rect) ==
+                    ((VisualEditor.Preset)row.Content).Panes.Length &&
+                    All<TextBlock>(row).Any(t => t.IsVisible && t.Text == row.Content.ToString())),
+                    "WPF picker shows each layout and its label before selection");
+                var popup = (FrameworkElement)PresentationSource.FromVisual(rows[0])!.RootVisual;
+                SaveVisual(shot, popup, (int)popup.ActualWidth, (int)popup.ActualHeight);
+            }
+            finally { picker.IsDropDownOpen = false; }
+            foreach (int i in new[] { 1, 3, 0, 2 }) picker.SelectedIndex = i;
+            ui.UpdateLayout();
+            Check(!editor.HasChanges && editor.Result.SequenceEqual(draft) &&
+                All<System.Windows.Shapes.Rectangle>(picker).Count(r => r.IsVisible && r.DataContext is Rect) == 3,
+                "selecting a preset changes the closed preview without rearranging the WPF draft");
+        }
+        await CheckPicker("quick-layouts");
         Pick(2);
         await Capture("editor-dark");
+        await CheckPicker("quick-layouts-dark");
         int Guides() => editor.Board.Children.OfType<Border>().Count(b => b.IsVisible && !b.IsHitTestVisible);
         editor.BeginDrag(new(100, 100), false);
         editor.DragToPoint(new(97, 100), false);
@@ -304,6 +340,7 @@ static partial class Program
         ui.FontSize = fontSize;
         ui.Width = 560;
         await Capture("editor-narrow");
+        await CheckPicker("quick-layouts-narrow");
         Check(editor.Board.ActualWidth > 0 && editor.Board.ActualHeight > 0 && ui.Footer.ActualWidth > 0 && ui.Footer.TranslatePoint(new Point(ui.Footer.ActualWidth, 0), ui).X <=
               ui.OpenThemes.TranslatePoint(new Point(), ui).X, "editor and appearance controls stay separate");
         ui.Width = 780;

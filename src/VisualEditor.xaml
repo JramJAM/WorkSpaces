@@ -158,8 +158,35 @@
             <DockPanel>
               <Button Name="ArrangeButton" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Arrange"
                       AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}"/>
-              <ComboBox Name="QuickLayout" AutomationProperties.Name="Quick layout"
-                        AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}"/>
+              <ComboBox Name="QuickLayout" AutomationProperties.Name="Quick layout" TextSearch.TextPath="Label"
+                        AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel>
+                      <ItemsControl ItemsSource="{Binding Panes}" Width="{Binding Display.W}" Height="{Binding Display.H}"
+                                    Margin="0,0,10,0" Focusable="False" IsHitTestVisible="False">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                          <Style TargetType="ContentPresenter">
+                            <Setter Property="Canvas.Left" Value="{Binding X}"/>
+                            <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+                          </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Rectangle Width="{Binding Width}" Height="{Binding Height}" RadiusX="2" RadiusY="2"
+                                       Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                                       Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1"/>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
             </DockPanel>
             <TextBlock Name="PresetHint" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>

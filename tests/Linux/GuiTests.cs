@@ -11,6 +11,11 @@ static partial class Program
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_width(nint widget);
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_height(nint widget);
     [DllImport(LIB)] static extern void gtk_widget_draw(nint widget, nint cr);
+    [DllImport(LIB)] static extern void gtk_combo_box_popup(nint combo);
+    [DllImport(LIB)] static extern void gtk_combo_box_popdown(nint combo);
+    [DllImport(LIB)] static extern nint gtk_combo_box_get_popup_accessible(nint combo);
+    [DllImport(LIB)] static extern nint gtk_accessible_get_widget(nint accessible);
+    [DllImport(LIB)] static extern nint gtk_widget_get_toplevel(nint widget);
     [DllImport("libcairo.so.2")] static extern nint cairo_image_surface_create(int format, int width, int height);
     [DllImport("libcairo.so.2")] static extern nint cairo_create(nint surface);
     [DllImport("libcairo.so.2")] static extern int cairo_surface_write_to_png(nint surface, string path);
@@ -18,10 +23,10 @@ static partial class Program
     [DllImport("libcairo.so.2")] static extern void cairo_surface_destroy(nint surface);
 
     // Render only our synthetic widget tree, never the desktop or another window.
-    static async Task Render(MainWindow ui, string name)
+    static async Task Render(MainWindow ui, string name, nint popup = 0)
     {
         await Task.Delay(260);
-        var window = ui.Window;
+        var window = popup == 0 ? ui.Window : popup;
         Check(gtk_widget_get_mapped(window), name + " mapped");
         if (Environment.GetEnvironmentVariable("JAM_WS_TEST_OUTPUT") is not { } folder) return;
         var path = Path.Combine(folder, name + ".png");
@@ -68,6 +73,20 @@ static partial class Program
                     await ui.Edit(null, true);
                     var editor = ui.Editor!;
                     Check(editor.Result.SequenceEqual(fake.Open.OrderBy(w => w.Name)), "capture all for review");
+                    var draft = editor.Result;
+                    await Task.Delay(250);
+                    gtk_combo_box_popup(editor.QuickLayout);
+                    try
+                    {
+                        var accessible = gtk_combo_box_get_popup_accessible(editor.QuickLayout);
+                        var popup = accessible == 0 ? 0 : gtk_accessible_get_widget(accessible);
+                        Check(popup != 0 && gtk_widget_get_toplevel(popup) != ui.Window, "GTK preset menu opens separately");
+                        await Render(ui, "quick-layouts", gtk_widget_get_toplevel(popup));
+                    }
+                    finally { gtk_combo_box_popdown(editor.QuickLayout); }
+                    foreach (int i in new[] { 1, 3, 0, 2 }) gtk_combo_box_set_active(editor.QuickLayout, i);
+                    Check(!editor.HasChanges && editor.Result.SequenceEqual(draft) && fake.Moves == 0 &&
+                        store.Load().Length == 0, "browsing and selecting GTK presets keeps the draft and desktop unchanged");
                     editor.Arrange(2);
                     Check(!editor.HasChanges, "preset with too few windows on the display changes nothing");
                     editor.Arrange(1);

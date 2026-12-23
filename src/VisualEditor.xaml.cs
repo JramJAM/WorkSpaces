@@ -34,7 +34,7 @@ internal partial class VisualEditor : UserControl
         this.original = original;
         WorkspaceName.Text = original?.Name ?? "";
         FocusMode.IsChecked = original?.FocusMode ?? false;
-        QuickLayout.ItemsSource = Presets.Select(p => p.Label).ToArray();
+        QuickLayout.ItemsSource = Presets;
         QuickLayout.SelectedIndex = 0;
         QuickLayout.SelectionChanged += (_, _) => UpdatePreset();
         ArrangeButton.Click += (_, _) => Arrange(QuickLayout.SelectedIndex);

@@ -265,6 +265,21 @@ internal sealed partial class VisualEditor
             cairo_fill(cr);
         }
 
+        internal void Diagram(Preset preset)
+        {
+            // Keep contrasting gaps even when the menu highlights the active row.
+            Ink(surface);
+            cairo_paint(cr);
+            foreach (var pane in preset.Panes)
+            {
+                var r = new Rect(pane.X + .5, pane.Y + .5, pane.Width - 1, pane.Height - 1);
+                Shape(r, 2);
+                Ink(accent);
+                cairo_fill(cr);
+                Outline(r, 2, text, 1, 1);
+            }
+        }
+
         internal void Thumbnail(Rect r)
         {
             Shape(r, 2);
