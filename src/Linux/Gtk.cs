@@ -30,6 +30,9 @@ internal static partial class Gtk
     [DllImport(LIB)] static extern void gtk_label_set_line_wrap_mode(nint label, int mode);
     [DllImport(LIB)] static extern void gtk_label_set_text(nint label, string text);
     [DllImport(LIB)] static extern nint gtk_button_new_with_label(string text);
+    [DllImport(LIB)] internal static extern nint gtk_icon_theme_get_default();
+    [DllImport(LIB)] internal static extern bool gtk_icon_theme_has_icon(nint theme, string name);
+    [DllImport(LIB)] internal static extern nint gtk_image_new_from_icon_name(string name, int size);
     [DllImport(LIB)] static extern nint gtk_check_button_new_with_label(string text);
     [DllImport(LIB)] static extern bool gtk_toggle_button_get_active(nint check);
     [DllImport(LIB)] static extern void gtk_toggle_button_set_active(nint check, bool active);
@@ -118,6 +121,17 @@ internal static partial class Gtk
         On(button, "clicked", click);
         gtk_widget_set_valign(button, 3);
         return button;
+    }
+    internal static void ButtonSymbol(nint button, string icon, string caption)
+    {
+        Clear(button);
+        Style(button, "editor-symbol");
+        var child = gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), icon)
+            ? gtk_image_new_from_icon_name(icon, 1) : Label(caption);
+        Add(button, child);
+        Show(child);
+        Name(button, caption);
+        Tip(button, caption);
     }
     internal static nint Check(string text, bool active, Action<bool> toggled)
     {

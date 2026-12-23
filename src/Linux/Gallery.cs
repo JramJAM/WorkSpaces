@@ -154,9 +154,6 @@ internal sealed partial class MainWindow
     [DllImport(LIB)] static extern nint gtk_image_new_from_pixbuf(nint pixbuf);
     [DllImport(LIB)] static extern void gtk_widget_get_preferred_width(nint widget, out int minimum, out int natural);
     [DllImport(LIB)] static extern void gtk_label_set_max_width_chars(nint label, int chars);
-    [DllImport(LIB)] static extern nint gtk_icon_theme_get_default();
-    [DllImport(LIB)] static extern bool gtk_icon_theme_has_icon(nint theme, string name);
-    [DllImport(LIB)] static extern nint gtk_image_new_from_icon_name(string name, int size);
     [DllImport(LIB)] static extern void gtk_button_set_always_show_image(nint button, bool show);
     [DllImport(LIB)] static extern void gtk_button_set_image(nint button, nint image);
 }

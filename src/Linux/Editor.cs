@@ -10,6 +10,7 @@ internal sealed partial class MainWindow
     internal VisualEditor? Editor { get; private set; }
     internal nint NameEntry { get; private set; }
     internal nint FocusCheck { get; private set; }
+    internal (nint Palette, nint Mode, nint Refresh) EditorControls { get; private set; }
     internal Action? SaveDraft { get; private set; }
     internal Func<Task>? RefreshDraft { get; private set; }
 
@@ -105,10 +106,16 @@ internal sealed partial class MainWindow
                     : "Drag to move. Resize from the corner. Apps stay in place until you apply.");
         });
         RefreshDraft = () => Refresh(true);
+        var palette = Button("", EditorThemes);
+        ButtonSymbol(palette, "applications-graphics-symbolic", "Appearance");
+        var mode = Appearance.ToggleButton(compact: true);
+        Pack(header, palette);
+        Pack(header, mode);
         var refresh = Button("Refresh", () => _ = Refresh(true));
         Enable(refresh, supported);
         Tip(refresh, "Replace matching positions and states with their current values.");
         Pack(header, refresh);
+        EditorControls = (palette, mode, refresh);
         var footer = Gtk.Box(false);
         if (original != null)
         {

@@ -158,9 +158,20 @@ public partial class MainWindow : Window
         return true;
     }
 
-    void Page(string title, string hint)
+    void Page(string title, string hint, bool editing = false)
     {
         onList = false;
+        BrandBar.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        // Let editor instructions use the full width below the tools on narrow windows.
+        Grid.SetColumnSpan(Hint, editing ? 2 : 1);
+        Grid.SetRowSpan(HeadingTools, editing ? 1 : 2);
+        // Keep the same controls and handlers when switching between pages.
+        var tools = editing ? HeadingTools : BrandTools;
+        if (AppearanceTools.Parent != tools)
+        {
+            ((Panel)AppearanceTools.Parent).Children.Remove(AppearanceTools);
+            tools.Children.Insert(editing ? 0 : tools.Children.Count, AppearanceTools);
+        }
         Heading.Text = title;
         Hint.Text = hint;
         Hint.Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;

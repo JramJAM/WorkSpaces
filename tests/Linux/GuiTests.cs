@@ -10,6 +10,9 @@ static partial class Program
     [DllImport(LIB)] static extern void gtk_entry_set_text(nint entry, string value);
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_width(nint widget);
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_height(nint widget);
+    [DllImport(LIB)] static extern bool gtk_widget_get_can_focus(nint widget);
+    [DllImport(LIB)] static extern bool gtk_widget_get_sensitive(nint widget);
+    [DllImport(LIB)] static extern bool gtk_widget_is_focus(nint widget);
     [DllImport(LIB)] static extern void gtk_widget_draw(nint widget, nint cr);
     [DllImport(LIB)] static extern void gtk_button_clicked(nint button);
     [DllImport(LIB)] static extern void gtk_window_resize(nint window, int width, int height);
@@ -45,6 +48,50 @@ static partial class Program
         finally { cairo_destroy(context); cairo_surface_destroy(surface); }
     }
 
+    static void CheckEditorHeader(MainWindow ui)
+    {
+        var (palette, mode, refresh) = ui.EditorControls;
+        (int Left, int Right, int Center) Bounds(nint button)
+        {
+            Check(gtk_widget_get_mapped(button) && gtk_widget_get_can_focus(button), "GTK editor command is focusable");
+            Check(gtk_widget_translate_coordinates(button, ui.Window, 0, 0, out int x, out int y),
+                "GTK editor command is part of this window");
+            return (x, x + gtk_widget_get_allocated_width(button), y + gtk_widget_get_allocated_height(button) / 2);
+        }
+        var a = Bounds(palette);
+        var b = Bounds(mode);
+        var c = Bounds(refresh);
+        Check(a.Left >= 0 && a.Right < b.Left && b.Right < c.Left && c.Right <= gtk_widget_get_allocated_width(ui.Window) &&
+            Math.Abs(a.Center - c.Center) <= 1 && Math.Abs(b.Center - c.Center) <= 1,
+            "GTK palette and color mode sit together immediately before Refresh");
+    }
+
+    static void EditorAppearance(MainWindow ui)
+    {
+        var editor = ui.Editor!;
+        var draft = editor.Result;
+        var title = Read(ui.NameEntry);
+        var focus = Active(ui.FocusCheck);
+        var (palette, mode, _) = ui.EditorControls;
+        var previous = ui.Appearance.Choice;
+        if (ui.Appearance.Contrast)
+            Check(!gtk_widget_get_sensitive(mode), "GTK editor honors desktop contrast");
+        else
+        {
+            gtk_button_clicked(mode);
+            Check(ui.Appearance.Choice != previous, "GTK editor switches color mode");
+        }
+        gtk_button_clicked(palette);
+        Check(!gtk_widget_get_mapped(editor.Widget) && gtk_widget_get_mapped(ui.ThemesDone) &&
+            ui.HasUnsavedChanges, "GTK appearance keeps the draft protected from accidental close");
+        ui.Appearance.Choose(previous);
+        ui.Themes();
+        gtk_button_clicked(ui.ThemesDone);
+        Check(ui.Editor == editor && gtk_widget_get_mapped(editor.Widget) && gtk_widget_is_focus(palette) &&
+            ui.HasUnsavedChanges && draft.SequenceEqual(editor.Result) && title == Read(ui.NameEntry) &&
+            focus == Active(ui.FocusCheck), "GTK appearance restores editor focus, unsaved fields and geometry");
+    }
+
     static async Task GalleryTests(string folder)
     {
         var store = new Store(folder);
@@ -78,6 +125,17 @@ static partial class Program
             Check(ui.Editor!.Result.SequenceEqual(MonitorProfiles.Select(samples[0], fake.Monitors).Windows) &&
                 !ui.Editor.HasChanges, "GTK Edit uses the matching profile");
             await Render(ui, "gallery-editor");
+            CheckEditorHeader(ui);
+            int width = gtk_widget_get_allocated_width(ui.Window), height = gtk_widget_get_allocated_height(ui.Window);
+            gtk_window_resize(ui.Window, 580, 560);
+            await Render(ui, "editor-narrow");
+            CheckEditorHeader(ui);
+            gtk_window_resize(ui.Window, width, height);
+            await Task.Delay(260);
+            gtk_entry_set_text(ui.NameEntry, "Draft");
+            EditorAppearance(ui);
+            Check(!ui.Editor.HasChanges && store.Load()[0].Name == samples[0].Name,
+                "GTK appearance keeps a name-only draft separate from the saved layout");
             ui.Home();
             fake.Open = [A, B, C];
             await Click(ui.Cards[1].Apply);
@@ -152,6 +210,9 @@ static partial class Program
                     editor.ResetWindow();
                     Check(!editor.HasChanges && editor.Nudge(-10, 0, true), "editor reset and resize");
                     await Render(ui, "editor");
+                    CheckEditorHeader(ui);
+                    EditorAppearance(ui);
+                    await Task.Delay(260);
                     editor.BeginDrag(new(100, 100), true);
                     editor.DragToPoint(new(99, 99), false);
                     await Render(ui, "editor-guides");

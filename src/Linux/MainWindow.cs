@@ -15,7 +15,8 @@ internal sealed partial class MainWindow
     readonly nint connection = Gtk.Box(false);
     readonly string limitation;
     readonly nint root = Gtk.Box(true, 5);
-    readonly nint page = Gtk.Box(true, 14);
+    readonly nint pages = Gtk.Box(true, 0);
+    nint page = Gtk.Box(true, 14);
     readonly nint status = Label("", "status");
     readonly nint cancel;
     internal AppearanceController Appearance { get; }
@@ -47,7 +48,8 @@ internal sealed partial class MainWindow
         Style(Window, "workspaces");
         Style(page, "page");
         Style(connection, "connection");
-        Pack(root, page, true);
+        Pack(root, pages, true);
+        Pack(pages, page, true);
         Pack(root, connection);
         if (!offerWayland && limitation.Length > 0) Pack(connection, Label(limitation, "dim-label"), true);
         var bar = Gtk.Box(false);
@@ -88,7 +90,8 @@ internal sealed partial class MainWindow
         if (Discard()) gtk_widget_destroy(Window);
     }
 
-    bool Discard() => dirty?.Invoke() != true || Message(Window, "Discard your unsaved changes?", true);
+    internal bool HasUnsavedChanges => dirty?.Invoke() == true;
+    bool Discard() => !HasUnsavedChanges || Message(Window, "Discard your unsaved changes?", true);
     void Tell(string message) => Text(status, message);
     void Load()
     {
@@ -107,17 +110,20 @@ internal sealed partial class MainWindow
         Tell(store.Appearance.Warning ?? store.Appearance.Library.Warning ?? "");
     }
 
-    nint Header(string title, Action? previous = null, bool branded = false)
+    nint Header(string title, Action? previous = null, bool branded = false, bool keepEditor = false)
     {
         Clear(page);
         Cards.Clear();
         HomeVisible = false;
         if (offerWayland) Clear(connection);
-        Editor = null;
-        SaveDraft = null;
-        RefreshDraft = null;
+        if (!keepEditor)
+        {
+            Editor = null;
+            SaveDraft = null;
+            RefreshDraft = null;
+            dirty = null;
+        }
         back = previous;
-        dirty = null;
         Tell("");
         gtk_widget_hide(cancel);
         return PageHeading(title, branded ? "chrome" : "page-title");

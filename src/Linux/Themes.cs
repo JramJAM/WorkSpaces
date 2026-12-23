@@ -20,13 +20,43 @@ internal sealed partial class MainWindow
     [DllImport(LIB)] static extern nint gtk_css_provider_new();
     [DllImport(LIB)] static extern bool gtk_css_provider_load_from_data(nint css, string data, nint size, nint error);
     [DllImport(LIB)] static extern void gtk_style_context_add_provider(nint context, nint provider, uint priority);
+    [DllImport(LIB)] static extern nint gtk_label_get_text(nint label);
+
+    Action? returnToEditor;
+    internal nint ThemesDone { get; private set; }
+
+    void EditorThemes()
+    {
+        // Keep the draft, its undo baseline and the actual controls alive while
+        // the user browses, imports and applies themes. Never rescan on return.
+        var editorPage = page;
+        var previous = back;
+        var message = Marshal.PtrToStringUTF8(gtk_label_get_text(status));
+        gtk_widget_hide(editorPage);
+        page = Gtk.Box(true, 14);
+        Style(page, "page");
+        Pack(pages, page, true);
+        returnToEditor = () =>
+        {
+            gtk_widget_destroy(page);
+            page = editorPage;
+            back = previous;
+            returnToEditor = null;
+            Show(page);
+            Focus(EditorControls.Palette);
+            Tell(store.Appearance.Warning ?? message ?? "");
+        };
+        Themes();
+    }
 
     internal void Themes() => ShowThemes(false);
 
     void ShowThemes(bool manage)
     {
         var library = store.Appearance.Library;
-        var actions = Header(manage ? "Add or remove themes" : "Appearance", manage ? Themes : Home);
+        Action done = returnToEditor ?? Home;
+        var actions = Header(manage ? "Add or remove themes" : "Appearance", manage ? Themes : done,
+            keepEditor: returnToEditor != null);
         var list = Gtk.Box(true, 14);
         Margin(list, 4);
         Pack(page, Scroll(list), true);
@@ -54,7 +84,8 @@ internal sealed partial class MainWindow
             var control = Button("Add/remove themes", () => ShowThemes(true));
             Enable(control, library.Warning == null);
             Pack(actions, control);
-            Pack(actions, Button("Done", Home, "suggested-action"));
+            ThemesDone = Button("Done", done, "suggested-action");
+            Pack(actions, ThemesDone);
             void Select(Appearance next)
             {
                 Appearance.Choose(next);

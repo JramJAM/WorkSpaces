@@ -178,11 +178,18 @@ static partial class Program
               "the editor needs a saved workspace");
         Invoke("+  New workspace");
         var editor = await ReadyEditor(ui, 5);
+        CheckEditorHeading(ui, "New workspace");
         Check(!ui.Notice.IsVisible && ui.Footer.IsVisible, "new workspace has no empty notice");
         Check(editor.FocusMode.IsChecked == false, "new workspace defaults to Focus mode off");
         Invoke("Save");
         Check(ui.Notice.IsVisible && ui.Notice.Text.Length > 0, "validation still visible");
         editor.WorkspaceName.Text = "Planning";
+        ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ui.UpdateLayout();
+        Check(editor.WorkspaceName.Text == "Planning" && ui.EditorHost.Content == editor && editor.HasChanges,
+              "switching appearance keeps the unsaved editor draft");
+        ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ui.UpdateLayout();
         Invoke("Save");
         Check(ui.Notice.IsVisible && store.Load().Length == 0, "a named workspace still requires a window");
         foreach (var choice in All<CheckBox>(editor.WindowsList).ToArray().Where(c => new[] { D.Name, E.Name }.Any(AutomationProperties.GetName(c).StartsWith)))
@@ -336,11 +343,13 @@ static partial class Program
         double fontSize = ui.FontSize;
         ui.FontSize = 21;
         await Capture("editor-scaled");
+        CheckEditorHeading(ui, "Visual Editor");
         Check(editor.Board.ActualHeight >= 160 && editor.WindowScroll.ScrollableHeight > 0,
               "larger text preserves the canvas and lets the sidebar scroll");
         ui.FontSize = fontSize;
         ui.Width = 560;
         await Capture("editor-narrow");
+        CheckEditorHeading(ui, "Visual Editor");
         await CheckPicker("quick-layouts-narrow");
         Check(editor.Board.ActualWidth > 0 && editor.Board.ActualHeight > 0 && ui.Footer.ActualWidth > 0 && ui.OpenThemes.TranslatePoint(new Point(0, ui.OpenThemes.ActualHeight), ui).Y <
               ui.Footer.TranslatePoint(new Point(), ui).Y, "editor and appearance controls stay separate");

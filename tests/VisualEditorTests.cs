@@ -24,6 +24,8 @@ static partial class Program
         {
             await Until(() => ui.Rows.Children.Count == 4);
             await capture("gallery", ui);
+            double brandHeight = ui.BrandBar.ActualHeight;
+            double galleryTop = ui.Heading.TranslatePoint(new Point(), ui).Y;
             Check(ui.Rows.Columns == 2 && All<Preview>(ui.Rows).Select(p => p.Windows.Length).SequenceEqual([3, 3, 4, 3]) &&
                 ui.Rows.Children[3].TranslatePoint(new Point(), ui).Y > ui.Rows.Children[0].TranslatePoint(new Point(), ui).Y,
                 "four Gallery cards show the saved layouts even when every application is closed");
@@ -37,10 +39,18 @@ static partial class Program
             editor = await ReadyEditor(ui, 3, "Research");
             editor.QuickLayout.SelectedIndex = 2;
             await capture("gallery-editor", ui);
+            CheckEditorHeading(ui, "Visual Editor");
+            double reclaimed = galleryTop - ui.Heading.TranslatePoint(new Point(), ui).Y;
+            Check(brandHeight > 0 && Math.Abs(reclaimed - brandHeight) < 1,
+                "editor uses the entire height of the hidden Gallery brand bar");
+            Console.WriteLine($"SIZE editor reclaimed {reclaimed:F1}, canvas height {editor.Board.ActualHeight:F1}");
             Check(editor.Result.SequenceEqual(MonitorProfiles.Select(samples[0], fake.Monitors).Windows) &&
                 fake.Launches == 0 && fake.Moves == 0 && !editor.HasChanges, "Edit uses the matching alternate profile without applying it");
             Invoke("Cancel");
             ui.UpdateLayout();
+            Check(ui.BrandBar.IsVisible && ui.BrandBar.IsAncestorOf(ui.OpenThemes) &&
+                ui.BrandBar.IsAncestorOf(ui.SwitchAppearance) && ui.BrandBar.ActualHeight == brandHeight,
+                "leaving the editor restores the original Gallery header and both appearance buttons");
             ui.FontSize = 22;
             await capture("gallery-scaled", ui);
             Check(ui.Rows.Columns == 1 && ui.Scroll.ScrollableHeight > 0 &&
@@ -59,6 +69,20 @@ static partial class Program
             await AppIcons.LoadAsync(new("", "package")) == null &&
             await AppIcons.LoadAsync(new("relative.exe", "")) == null &&
             await AppIcons.LoadAsync(A.App) == null, "local disposable executable icon is cached with fallback for missing or unsupported apps");
+    }
+
+    static void CheckEditorHeading(MainWindow ui, string title)
+    {
+        ui.UpdateLayout();
+        var refresh = All<Button>(ui.Actions).Single(b => AutomationProperties.GetName(b) == "Refresh");
+        Button[] tools = [ui.OpenThemes, ui.SwitchAppearance, refresh];
+        var buttons = tools.Select(b => new Rect(b.TranslatePoint(new Point(), ui), b.RenderSize)).ToArray();
+        var heading = new Rect(ui.Heading.TranslatePoint(new Point(), ui), ui.Heading.RenderSize);
+        Check(ui.Heading.Text == title && !ui.BrandBar.IsVisible && ui.Title == "JAM WorkSpaces" &&
+            tools.All(b => b.IsVisible && b.Focusable && b.IsTabStop) &&
+            buttons.All(r => r.Top < heading.Bottom && r.Bottom > heading.Top && r.Right <= ui.ActualWidth) &&
+            heading.Right <= buttons[0].Left && buttons[0].Right <= buttons[1].Left && buttons[1].Right <= buttons[2].Left,
+            $"{title} has one heading row with palette, appearance toggle and Refresh in order");
     }
 
     static void CheckHomeTargets(MainWindow ui)

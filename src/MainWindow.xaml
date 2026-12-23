@@ -34,11 +34,12 @@
   </Style>
  </Window.Resources>
  <DockPanel>
- <Border DockPanel.Dock="Top" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+ <Border Name="BrandBar" DockPanel.Dock="Top" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
          BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="24,9">
   <DockPanel>
-   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+   <StackPanel Name="BrandTools" DockPanel.Dock="Right" Orientation="Horizontal">
     <StackPanel x:Name="HomeTools" Orientation="Horizontal" VerticalAlignment="Center"/>
+    <StackPanel Name="AppearanceTools" Orientation="Horizontal">
      <Button Name="OpenThemes" Margin="0,0,6,0" Width="34" Height="34"
               VerticalAlignment="Center" Padding="0" FontSize="18"
               AutomationProperties.Name="Color themes" ToolTip="Color themes">
@@ -74,6 +75,7 @@
         </Canvas>
       </Viewbox>
      </Button>
+    </StackPanel>
    </StackPanel>
    <DockPanel VerticalAlignment="Center">
     <Grid Width="26" Height="23" Margin="0,0,11,0">
@@ -95,13 +97,22 @@
    <RowDefinition/>
    <RowDefinition Height="Auto"/>
   </Grid.RowDefinitions>
-  <DockPanel Margin="0,0,0,10">
-   <StackPanel x:Name="Actions" DockPanel.Dock="Right" VerticalAlignment="Top"/>
-   <StackPanel Margin="0,0,0,3">
-    <TextBlock x:Name="Heading" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
-    <TextBlock x:Name="Hint" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+  <Grid Margin="0,0,0,10">
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition/>
+    <ColumnDefinition Width="Auto"/>
+   </Grid.ColumnDefinitions>
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <StackPanel Name="HeadingTools" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+    <StackPanel x:Name="Actions"/>
    </StackPanel>
-  </DockPanel>
+   <TextBlock x:Name="Heading" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,3" TextWrapping="Wrap"/>
+   <TextBlock x:Name="Hint" Grid.Row="1" Margin="0,3,0,3" TextWrapping="Wrap"
+              Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+  </Grid>
   <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                 HorizontalScrollBarVisibility="Disabled" Padding="0,0,5,0">
    <local:GalleryPanel x:Name="Rows"/>

@@ -30,7 +30,7 @@ internal sealed class AppearanceController
     readonly Action<string> tell;
     const string preferDark = "gtk-application-prefer-dark-theme";
     nint toggle;
-    bool systemDark, contrast, updating;
+    bool systemDark, contrast, updating, compactToggle;
     internal Appearance Choice { get; private set; }
     internal bool Contrast => contrast;
 
@@ -50,8 +50,9 @@ internal sealed class AppearanceController
         Apply();
     }
 
-    internal nint ToggleButton()
+    internal nint ToggleButton(bool compact = false)
     {
+        compactToggle = compact;
         toggle = Button("", () =>
         {
             bool reset = gtk_get_current_event_state(out uint modifiers) != 0 && (modifiers & 1) != 0;
@@ -65,9 +66,13 @@ internal sealed class AppearanceController
     void UpdateButton()
     {
         if (toggle == 0) return;
-        var text = contrast ? "System contrast" : Choice.IsDark(systemDark, contrast) ? "Light mode" : "Dark mode";
-        gtk_button_set_label(toggle, text);
-        Tip(toggle, contrast ? "Desktop contrast takes priority" : "Switch appearance. Shift-click for System Default.");
+        bool dark = Choice.IsDark(systemDark, contrast);
+        var text = contrast ? "System contrast" : dark ? "Light mode" : "Dark mode";
+        if (compactToggle)
+            ButtonSymbol(toggle, dark ? "weather-clear-symbolic" : "weather-clear-night-symbolic", text);
+        else gtk_button_set_label(toggle, text);
+        var hint = compactToggle ? text : "Switch appearance";
+        Tip(toggle, contrast ? "Desktop contrast takes priority" : $"{hint}. Shift-click for System Default.");
         Enable(toggle, !contrast);
     }
 
@@ -135,6 +140,7 @@ internal sealed class AppearanceController
         .badge { border-radius: 9px; font-weight: bold; padding: 2px 9px; font-size: 90%;
             border: 1px solid alpha(currentColor, .25); }
         .workspaces button, .workspaces entry { border-radius: 8px; }
+        .workspaces button.editor-symbol { min-width: 20px; padding-left: 6px; padding-right: 6px; }
         .landscape drawingarea { font-size: 90%; }
         .workspaces button.suggested-action { font-weight: bold; padding-left: 15px; padding-right: 15px; }
         .workspaces button.landscape { background: transparent; box-shadow: none; border: none;

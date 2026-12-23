@@ -21,10 +21,11 @@ public partial class MainWindow
         if (!Discard()) return;
         if (previous != null) lastEdited = previous;
         var profile = previous == null ? null : MonitorProfiles.Select(previous, displays);
-        Page(previous == null ? "New workspace" : "Edit workspace",
+        Page(previous == null ? "New workspace" : "Visual Editor",
             profile != null && !MonitorProfiles.Exact(profile, displays)
                 ? "Save to remember this display setup separately. Other layouts will be kept."
-                : "Choose windows, then drag to move or use the lower-right corner to resize. Apps stay in place until you apply.");
+                : "Choose windows, then drag to move or use the lower-right corner to resize. Apps stay in place until you apply.",
+            editing: true);
         back = () => { if (Discard()) Home(); };
         var editor = new VisualEditor(displays, previous);
         Scroll.Visibility = Visibility.Collapsed;

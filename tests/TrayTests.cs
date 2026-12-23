@@ -83,7 +83,7 @@ static partial class Program
             await ReadyEditor(ui, 1, "Captured");
             desktop.Monitors = [MainScreen, Left];
             Click("Save");
-            Check(ui.Notice.Text.Contains("changed") && ui.Heading.Text == "Edit workspace",
+            Check(ui.Notice.Text.Contains("changed") && ui.Heading.Text == "Visual Editor",
                   "display changes during editing block a save to the wrong profile");
             Click("Cancel");
             Invoke(Command("Exit"));
