@@ -20,31 +20,27 @@ static partial class Program
             {
                 ui.Width = width;
                 ui.UpdateLayout();
-                var center = ui.BrandCenter;
-                var logo = ui.BrandLogo.TransformToAncestor(ui.BrandBar).TransformBounds(new Rect(ui.BrandLogo.RenderSize));
-                Check(Math.Abs(center.X - logo.Left - logo.Width / 2) < .01 &&
-                      center.Y - 4 >= logo.Bottom && center.Y + 4 < ui.BrandBar.ActualHeight &&
-                      ui.BrandBar.InputHitTest(center) == ui.BrandBar &&
-                      !ui.BrandBar.Focusable && ui.BrandBar.ToolTip == null && ui.BrandBar.Cursor == null,
-                      "logo gap stays clear and non-interactive at width " + width);
+                Check(ui.ClientArea.InputHitTest(new Point(0, 0)) == ui.BrandBar &&
+                      !ui.ClientArea.Focusable && ui.ClientArea.ToolTip == null && ui.ClientArea.Cursor == null,
+                      "client corner stays clear at width " + width);
             }
 
-            var point = ui.BrandCenter;
+            var point = new Point(4, 4);
             const ModifierKeys shift = ModifierKeys.Shift;
             const MouseButton left = MouseButton.Left;
-            Check(!ui.BeginBrandClick(point, left, ModifierKeys.None) &&
-                  !ui.BeginBrandClick(point, left, shift | ModifierKeys.Control) &&
-                  !ui.BeginBrandClick(point, left, shift | ModifierKeys.Alt) &&
-                  !ui.BeginBrandClick(point, left, shift | ModifierKeys.Windows) &&
-                  !ui.BeginBrandClick(point, MouseButton.Right, shift) &&
-                  !ui.BeginBrandClick(point, MouseButton.Middle, shift) &&
-                  !ui.BeginBrandClick(new Point(point.X, point.Y - 9), left, shift),
-                  "ordinary, modified, secondary and logo presses are ignored");
+            Check(!ui.BeginCornerClick(point, left, ModifierKeys.None) &&
+                  !ui.BeginCornerClick(point, left, shift | ModifierKeys.Control) &&
+                  !ui.BeginCornerClick(point, left, shift | ModifierKeys.Alt) &&
+                  !ui.BeginCornerClick(point, left, shift | ModifierKeys.Windows) &&
+                  !ui.BeginCornerClick(point, MouseButton.Right, shift) &&
+                  !ui.BeginCornerClick(point, MouseButton.Middle, shift) &&
+                  !ui.BeginCornerClick(new Point(point.X, point.Y - 9), left, shift),
+                  "ordinary, modified, secondary and outside presses are ignored");
 
             foreach (bool useButton in new[] { true, false })
             {
                 Exception? failure = null;
-                Check(ui.BeginBrandClick(point, left, shift), "eligible Windows press");
+                Check(ui.BeginCornerClick(point, left, shift), "eligible Windows press");
                 var verify = ui.Dispatcher.InvokeAsync(() =>
                 {
                     var dialog = ui.OwnedWindows.OfType<LicenseWindow>().Single();
@@ -69,7 +65,7 @@ static partial class Program
                     }
                     catch (Exception e) { failure = e; dialog.Close(); }
                 }, DispatcherPriority.ApplicationIdle);
-                ui.EndBrandClick(point, left, shift);
+                ui.EndCornerClick(point, left, shift);
                 Check(verify.Task.IsCompleted, "eligible Windows release ran the modal loop");
                 verify.Task.GetAwaiter().GetResult();
                 if (failure != null) throw failure;

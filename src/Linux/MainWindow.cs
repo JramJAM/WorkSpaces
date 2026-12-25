@@ -44,7 +44,7 @@ internal sealed partial class MainWindow
         gtk_window_set_title(Window, "JAM WorkSpaces");
         gtk_window_set_default_size(Window, 1040, 774);
         IconLoaded = gtk_window_set_icon_from_file(Window, Icon, 0);
-        Add(Window, root);
+        Add(Window, CornerOverlay());
         Style(Window, "workspaces");
         Style(page, "page");
         Style(connection, "connection");
@@ -59,7 +59,6 @@ internal sealed partial class MainWindow
         Pack(bar, cancel);
         Pack(root, bar);
         Appearance = new AppearanceController(store.Appearance, Window, Tell);
-        WatchBrandClick();
         Connect(Window, "delete-event", new Event((_, _, _) => { RequestClose(); return 1; }));
         Connect(Window, "key-press-event", new Event((_, ev, _) =>
         {

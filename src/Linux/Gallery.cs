@@ -14,13 +14,13 @@ internal sealed partial class MainWindow
     {
         var row = Gtk.Box(false, 10);
         var heading = Gtk.Box(false, 10);
-        var actions = Gtk.Box(false, 10);
         if (style != null) Style(row, style);
-        var content = style == "chrome" && IconLoaded ? AddBrand(heading, row, actions) : row;
+        if (style == "chrome" && IconLoaded) AddBrand(heading);
         Pack(heading, Label(title, "title"), true);
         Pack(row, heading, true);
+        var actions = Gtk.Box(false, 10);
         Pack(row, actions);
-        Pack(page, content);
+        Pack(page, row);
         // Keep the commands together when a large font or a small window
         // leaves too little space for the heading beside them.
         StackWhen(row, row, width =>
@@ -32,15 +32,14 @@ internal sealed partial class MainWindow
         return actions;
     }
 
-    nint AddBrand(nint chrome, nint row, nint actions)
+    void AddBrand(nint chrome)
     {
         var icon = gdk_pixbuf_scale_simple(gtk_window_get_icon(Window), 30, 30, 2);
-        if (icon == 0) return row;
+        if (icon == 0) return;
         var logo = gtk_image_new_from_pixbuf(icon);
         g_object_unref(icon);
         gtk_widget_set_valign(logo, 3);
         Pack(chrome, logo);
-        return BrandOverlay(row, logo, actions);
     }
 
     static nint IconButton(string text, string icon, Action click, string? style = null)

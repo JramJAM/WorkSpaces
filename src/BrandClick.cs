@@ -17,13 +17,13 @@ internal static class AppLicense
     }
 }
 
-// Coordinates are logical pixels relative to the center below the current logo.
-internal sealed class BrandClick
+// Coordinates are logical pixels from the upper-left corner of the client area.
+internal sealed class CornerClick
 {
     double startX, startY;
     internal bool Active { get; private set; }
 
-    static bool Inside(double x, double y) => x is >= -4 and < 4 && y is >= -4 and < 4;
+    static bool Inside(double x, double y) => x is >= 0 and < 8 && y is >= 0 and < 8;
 
     internal bool Begin(double x, double y, bool eligible)
     {

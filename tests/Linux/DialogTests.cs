@@ -30,10 +30,10 @@ static partial class Program
 
     static async Task DialogTests(MainWindow ui)
     {
-        void CheckTarget(bool narrow = false)
+        void CheckTarget()
         {
-            var (logo, target, actions) = ui.Brand;
-            Check(logo != 0 && target != 0 && gtk_widget_get_mapped(target) &&
+            var target = ui.CornerTarget;
+            Check(target != 0 && gtk_widget_get_mapped(target) &&
                 !gtk_event_box_get_visible_window(target) && !gtk_widget_get_can_focus(target) &&
                 !gtk_widget_get_has_tooltip(target), "GTK target has no visible or keyboard affordance");
             var children = gdk_window_peek_children(gtk_widget_get_window(target));
@@ -43,35 +43,28 @@ static partial class Program
             gdk_window_get_geometry(input, out var left, out var top, out var width, out var height);
             Check(owner == target && (left, top, width, height) == (0, 0, 8, 8),
                 "GTK event coordinates use the 8px target as their origin");
-            int bottom = gtk_widget_get_allocated_height(logo);
-            Check(gtk_widget_translate_coordinates(actions, logo, 0, 0, out _, out var commands) &&
-                (!narrow || commands > bottom), "GTK header reflows on a narrow window");
-            int offset = commands > bottom ? Math.Min(8, (commands - bottom) / 2) : 8;
             Check(gtk_widget_get_allocated_width(target) == 8 && gtk_widget_get_allocated_height(target) == 8 &&
-                gtk_widget_translate_coordinates(target, logo, 4, 4, out var x, out var y) &&
-                x == gtk_widget_get_allocated_width(logo) / 2 && y == bottom + offset &&
-                (commands <= bottom || y + 4 <= commands),
-                "GTK target follows the actual logo");
+                gtk_widget_translate_coordinates(target, ui.Window, 0, 0, out var x, out var y) && x == 0 && y == 0,
+                "GTK target stays at the client origin");
         }
 
         const uint shift = 1, held = 257;
         const int press = 4, motion = 3, release = 7;
-        bool Start() => ui.BrandPointer(press, 1, shift, 4, 4);
-        bool Finish() => ui.BrandPointer(release, 1, held, 4, 4);
+        bool Start() => ui.CornerPointer(press, 1, shift, 4, 4);
+        bool Finish() => ui.CornerPointer(release, 1, held, 4, 4);
         CheckTarget();
         foreach (uint state in new uint[] { 0, 5, 9, 65, 129, 513, 1025, 1 << 26 | 1 })
-            Check(!ui.BrandPointer(press, 1, state, 4, 4) && !Finish(), "GTK ignores other modifiers and buttons");
-        Check(!ui.BrandPointer(press, 3, shift, 4, 4) && !Finish(), "GTK ignores secondary click");
-        Check(Start() && ui.BrandPointer(motion, 0, held, 8, 4) && !Finish(), "GTK rejects leave and return");
-        Check(Start() && ui.BrandPointer(motion, 0, 256, 4, 4) && !Finish(), "GTK rejects dropped Shift");
-        Check(Start(), "GTK accepts eligible press");
+            Check(!ui.CornerPointer(press, 1, state, 4, 4) && !Finish(), "GTK ignores other modifiers and buttons");
+        Check(!ui.CornerPointer(press, 3, shift, 4, 4) && !Finish(), "GTK ignores secondary click");
+        Check(Start() && ui.CornerPointer(motion, 0, held, 8, 4) && !Finish(), "GTK rejects leave and return");
+        Check(Start() && ui.CornerPointer(motion, 0, 256, 4, 4) && !Finish(), "GTK rejects dropped Shift");
         ui.Themes();
-        Check(ui.Brand == default && !Finish() && !Start(), "GTK cancels when the logo goes away");
+        CheckTarget();
         gtk_button_clicked(ui.ThemesDone);
         int originalWidth = gtk_widget_get_allocated_width(ui.Window), originalHeight = gtk_widget_get_allocated_height(ui.Window);
         gtk_window_resize(ui.Window, 340, 520);
         await Task.Delay(200);
-        CheckTarget(narrow: true);
+        CheckTarget();
         gtk_window_resize(ui.Window, originalWidth, originalHeight);
         await Task.Delay(160);
         CheckTarget();

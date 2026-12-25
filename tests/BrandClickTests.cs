@@ -6,23 +6,23 @@ using Jam;
 
 static partial class Program
 {
-    static void BrandClickTests()
+    static void CornerClickTests()
     {
         Check(AppLicense.Text == File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "LICENSE")),
             "embedded terms match the complete distribution license");
-        var click = new BrandClick();
+        var click = new CornerClick();
         Check(!click.Begin(0, 0, false) && !click.End(0, 0, true), "ineligible press cannot arm later");
-        Check(!click.Begin(-4.01, 0, true) && !click.Begin(0, 4, true) &&
-              click.Begin(-4, -4, true) && click.End(-3, -2, true), "eight logical pixel bounds");
+        Check(!click.Begin(-0.01, 0, true) && !click.Begin(0, 8, true) &&
+              click.Begin(0, 0, true) && click.End(1, 2, true), "eight logical pixel bounds");
         Check(!click.End(0, 0, true), "release is consumed once");
-        click.Begin(3, 2, true);
-        click.Move(4, 2, true);
-        click.Move(3, 2, true);
-        Check(!click.End(3, 2, true), "leaving and returning cancels");
-        click.Begin(-3, 0, true);
+        click.Begin(7, 2, true);
+        click.Move(8, 2, true);
+        click.Move(7, 2, true);
+        Check(!click.End(7, 2, true), "leaving and returning cancels");
+        click.Begin(5, 0, true);
         Check(!click.End(1, 0, true), "drag inside cancels even without an intermediate motion");
-        click.Begin(0, 3, true);
-        Check(!click.End(0, 4, true), "release outside cancels");
+        click.Begin(0, 7, true);
+        Check(!click.End(0, 8, true), "release outside cancels");
         click.Begin(0, 0, true);
         click.Move(0, 0, false);
         Check(!click.End(0, 0, true), "modifier or button change cancels permanently");

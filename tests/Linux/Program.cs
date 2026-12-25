@@ -9,7 +9,7 @@ static partial class Program
     {
         if (args is ["--dialogs"])
         {
-            BrandClickTests();
+            CornerClickTests();
             X11Tests.RequirePrivateDisplay();
             Gui(dialogsOnly: true);
             return;

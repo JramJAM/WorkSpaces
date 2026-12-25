@@ -501,7 +501,7 @@ static partial class Program
             int result = 0;
             try
             {
-                BrandClickTests();
+                CornerClickTests();
                 DialogTests(Path.Combine(root.FullName, "dialogs"));
                 if (args is ["--dialogs"]) return;
                 MatchingTests.Run();
