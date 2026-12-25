@@ -10,5 +10,7 @@
   <ItemGroup>
     <Compile Include="../CoreTests.cs;../MatchingTests.cs;../MonitorProfileTests.cs;../RestoreTests.cs;../LayoutToolsTests.cs"/>
     <ProjectReference Include="../../src/Linux/WorkSpaces.Linux.csproj"/>
+    <Compile Include="../BrandClickTests.cs"/>
+    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

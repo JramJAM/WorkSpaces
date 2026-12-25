@@ -19,6 +19,7 @@
   <ItemGroup>
     <Compile Remove='Linux/**/*.cs'/>
     <None Include='../LICENSE' Pack='true' PackagePath=''/>
+    <EmbeddedResource Include="../LICENSE" LogicalName="Jam.LICENSE"/>
     <InternalsVisibleTo Include="WorkSpacesTests"/>
   </ItemGroup>
 </Project>

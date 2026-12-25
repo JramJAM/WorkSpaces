@@ -151,7 +151,7 @@ static partial class Program
         finally { gtk_widget_destroy(ui.Window); }
     }
 
-    static void Gui()
+    static void Gui(bool dialogsOnly = false)
     {
         if (!gtk_init_check(0, 0)) throw new Exception("No GTK display");
         SynchronizationContext.SetSynchronizationContext(new GtkContext());
@@ -168,6 +168,8 @@ static partial class Program
                 try
                 {
                     await Render(ui, "empty");
+                    await DialogTests(ui);
+                    if (dialogsOnly) return;
                     await GalleryTests(Path.Combine(root.FullName, "gallery"));
                     if (Environment.GetEnvironmentVariable("JAM_WS_TEST_TRAY") == "1")
                     {

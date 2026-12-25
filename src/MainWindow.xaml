@@ -78,7 +78,7 @@
     </StackPanel>
    </StackPanel>
    <DockPanel VerticalAlignment="Center">
-    <Grid Width="26" Height="23" Margin="0,0,11,0">
+    <Grid Name="BrandLogo" Width="26" Height="23" Margin="0,0,11,0">
      <Grid.RenderTransform><SkewTransform AngleY="-6" CenterX="13"/></Grid.RenderTransform>
      <Rectangle RadiusX="2" RadiusY="2" Width="14" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}"/>
      <Rectangle RadiusX="2" RadiusY="2" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Top"

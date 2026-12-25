@@ -7,6 +7,13 @@ static partial class Program
 {
     static async Task Main(string[] args)
     {
+        if (args is ["--dialogs"])
+        {
+            BrandClickTests();
+            X11Tests.RequirePrivateDisplay();
+            Gui(dialogsOnly: true);
+            return;
+        }
         if (args is ["--gui"])
         {
             Gui();

@@ -1,0 +1,20 @@
+<!-- Copyright (C) 2026 JramJAM
+     SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0 -->
+<Window x:Class="Jam.LicenseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="646" Height="520" MinWidth="380" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True">
+  <DockPanel Margin="22,18">
+    <TextBlock DockPanel.Dock="Top" Text="License" FontWeight="SemiBold" FontSize="24" Margin="0,0,0,12"/>
+    <Button Name="Dismiss" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right"
+            IsCancel="True" MinWidth="96" Margin="0,14,0,0" Style="{DynamicResource AccentButtonStyle}"/>
+    <TextBlock Name="Notices" DockPanel.Dock="Bottom" Margin="0,10,0,0" TextWrapping="Wrap"
+               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+               Text="For the .NET host, see app/dotnet-host-LICENSE.txt and app/dotnet-host-NOTICES.txt."/>
+    <TextBox Name="Terms" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+             HorizontalScrollBarVisibility="Disabled" Padding="12,8" AutomationProperties.Name="License"
+             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+             Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+  </DockPanel>
+</Window>

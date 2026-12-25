@@ -16,6 +16,8 @@
     <Compile Include="../Models.cs;../Restore.cs;../UndoRestore.cs;../MonitorProfiles.cs;../VisualEditorGeometry.cs"/>
     <Compile Include="../AppearanceStore.cs;../ColorTheme.cs;../ThemeLibrary.cs"/>
     <Compile Include="../WorkspacePreview.cs;../GalleryArt.cs;../VisualEditor.Layout.cs"/>
+    <Compile Include="../BrandClick.cs"/>
+    <EmbeddedResource Include="../../LICENSE" LogicalName="Jam.LICENSE"/>
     <InternalsVisibleTo Include="WorkSpaces.Linux.Tests"/>
   </ItemGroup>
   <Target Name="ExtractLinuxIcon" BeforeTargets="PrepareForBuild"

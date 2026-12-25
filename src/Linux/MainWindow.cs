@@ -59,6 +59,7 @@ internal sealed partial class MainWindow
         Pack(bar, cancel);
         Pack(root, bar);
         Appearance = new AppearanceController(store.Appearance, Window, Tell);
+        WatchBrandClick();
         Connect(Window, "delete-event", new Event((_, _, _) => { RequestClose(); return 1; }));
         Connect(Window, "key-press-event", new Event((_, ev, _) =>
         {

@@ -71,6 +71,7 @@ public partial class MainWindow
         palette = custom?.Brushes();
         if (palette != null) Resources.MergedDictionaries.Add(palette);
         ColorTheme.StyleWindow(this, custom);
+        if (licenseWindow != null) ColorTheme.StyleWindow(licenseWindow, custom);
         SunIcon.Visibility = dark ? Visibility.Collapsed : Visibility.Visible;
         MoonIcon.Visibility = dark ? Visibility.Visible : Visibility.Collapsed;
         var action = contrast ? "Use system default" : dark ? "Switch to light mode" : "Switch to dark mode";

@@ -16,7 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove='Linux/**/*.cs'/>
-    <None Include='../LICENSE' Pack='true' PackagePath=''/>
+    <None Include='../LICENSE' Pack='true' PackagePath='' Link="LICENSE" CopyToOutputDirectory="PreserveNewest"/>
     <ProjectReference Include="../src/WorkSpaces.csproj"/>
   </ItemGroup>
 </Project>

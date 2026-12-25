@@ -501,6 +501,9 @@ static partial class Program
             int result = 0;
             try
             {
+                BrandClickTests();
+                DialogTests(Path.Combine(root.FullName, "dialogs"));
+                if (args is ["--dialogs"]) return;
                 MatchingTests.Run();
                 MonitorProfileTests(Path.Combine(root.FullName, "monitors"));
                 await WorkspaceSwitchTests(Path.Combine(root.FullName, "switch"));

@@ -40,6 +40,7 @@ public partial class MainWindow : Window
             Resources["GalleryPreviewHeight"] = Math.Clamp(Scroll.ActualHeight - 96, 110, 184);
         SizeChanged += (_, _) => ScaleHeading();
         InitializeAppearance();
+        InitializeBrandInput();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 12);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 12);
         Loaded += FirstLoad;

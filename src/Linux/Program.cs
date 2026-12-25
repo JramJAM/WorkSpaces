@@ -132,7 +132,7 @@ internal static class Program
             {
                 for (int i = 0; i < 50 && !gtk_widget_get_mapped(ui.Window); i++) await Task.Delay(100);
                 await Task.Delay(250);
-                if (gtk_widget_get_mapped(ui.Window) && ui.IconLoaded && ui.HomeVisible) result = 0;
+                if (gtk_widget_get_mapped(ui.Window) && ui.IconLoaded && ui.HomeVisible && AppLicense.Text.Length > 0) result = 0;
                 gtk_widget_destroy(ui.Window);
             }
             Verify();
