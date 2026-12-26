@@ -4,11 +4,11 @@ This build saves and restores arrangements of windows on GNOME Wayland with the 
 
 ## Getting started
 
-Use a Linux x64 desktop with .NET 10 Runtime, GTK 3 and the XCB, XCB RandR and XCB Res libraries. On Ubuntu 26.04 these packages are named `dotnet-runtime-10.0`, `libgtk-3-0t64`, `libxcb1`, `libxcb-randr0` and `libxcb-res0`. Keep the executable **JAM WorkSpaces** next to the lowercase **app** directory. Launch it from the file manager or run `./"JAM WorkSpaces"` in a terminal. Once the prerequisites are installed, the app works offline.
+Use a Linux x64 desktop with .NET 10 Runtime, GTK 3 and XCB. On Ubuntu 26.04 these packages are named `dotnet-runtime-10.0`, `libgtk-3-0t64` and `libxcb1`. For X11, add `libxcb-res0` to identify windows and `libxcb-randr0` for separate displays. Keep the executable **JAM WorkSpaces** next to the lowercase **app** directory. Launch it from the file manager or run `./"JAM WorkSpaces"` in a terminal. Once the prerequisites are installed, the app works offline.
 
-## GNOME Wayland on Zorin Core and Pro
+## Connect to GNOME Wayland
 
-Check `echo "$XDG_SESSION_TYPE"` and `gnome-shell --version` from your desktop terminal. The companion supports **wayland** with GNOME Shell **43** or **46**. Shell extensions run inside your desktop. Only install a copy you trust.
+Check `echo "$XDG_SESSION_TYPE"` and `gnome-shell --version` from your desktop terminal. The companion supports **wayland** with GNOME Shell **43** or **46 through 50**. Shell extensions run inside your desktop. Only install a copy you trust.
 
 1. From the directory containing **JAM WorkSpaces**, run `./app/wayland install` as your regular user. This copies the matching extension into the user extensions directory. It does not change system settings or replace an existing copy.
 2. Save your work, sign out and back into Wayland, and return to the same directory. Run `./app/wayland enable` and check `./app/wayland status`. If your desktop blocks extensions, ask your administrator or use a supported X11 session. Keep GNOME's version checks enabled.
@@ -22,12 +22,14 @@ If the prompt does not appear, check the extension status, close WorkSpaces and 
 ## Using workspaces
 
 1. Arrange the apps you want on your current desktop. Choose **New workspace**, enter a name and check the windows to save.
-2. In the visual editor, drag a window or resize it from its lower-right corner. Use the arrow keys to move, Shift with the arrows to resize and Ctrl for single pixels. You can select the display and window state or reset the selected window. These edits leave your apps in place.
+2. In the visual editor, drag a window or resize it from its lower-right corner. Hold **Ctrl** while dragging to bypass **Snap to edges**. Use the arrow keys to move, Shift with the arrows to resize and Ctrl for single pixels. You can also choose a **Quick layout** and press **Arrange** to place two, three or four checked windows on the selected display. These edits leave your apps in place.
 3. **Refresh** updates matched windows with their current positions and states. **Save** stores up to 64 selected windows in each of 250 workspaces. **Focus mode** also minimizes other eligible windows when you apply the workspace.
 4. **Apply** puts matching windows in place. **Cancel** or Esc stops further work. **Undo** returns surviving windows to their prior positions and leaves newly opened apps open. Only the last restore can be undone during this session.
-5. **Quick Update** saves matching windows as they are now and keeps unmatched entries. **Edit** lets you rename or delete a workspace. Saving with different displays connected preserves your other monitor arrangements.
+5. Click a saved preview or choose **Edit** to change, rename or delete a workspace. **Quick Update** saves matching windows as they are now and keeps unmatched entries. Saving with different displays connected preserves your other monitor arrangements.
 
-On desktops with an XEmbed notification area, use **Hide to tray** and the icon menu to apply, undo or capture. Otherwise keep the window open. **Color themes** offers System Default, light and dark modes and JSON theme import and removal. High contrast takes priority. Shift-click the appearance switch to follow the desktop again.
+Use **Hide to tray** and the icon menu to apply, undo or capture. On X11 this needs an XEmbed notification area. On Wayland it needs an AppIndicator panel and the Ayatana library (`libayatana-appindicator3-1` on Ubuntu 26.04). If the button is missing, keep the window open.
+
+Use **Appearance** to import or remove JSON themes. The light and dark mode button switches colors. Shift-click it to follow the desktop again. High contrast takes priority.
 
 ## Desktop support
 

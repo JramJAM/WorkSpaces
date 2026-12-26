@@ -11,27 +11,31 @@ New here? [Check the requirements](#system-requirements) and [install WorkSpaces
 ## Getting Started
 
 1. Double-click **JAM WorkSpaces.exe** on Windows or run `./"JAM WorkSpaces"` in the extracted folder on Linux. For native GNOME Wayland windows, [connect to GNOME](#connect-to-gnome-wayland) first.
-2. Open two apps and arrange them side by side. In WorkSpaces, choose **New workspace** and name it **Writing**.
+2. Open two apps and arrange them side by side. In WorkSpaces, choose **New workspace** and name it **First layout**.
 3. Check the two windows you want to remember. Use the diagram to tell them apart. If you moved or opened a window after entering the editor, choose **Refresh**.
-4. Leave **Focus mode** off for now. Choose **Save**. Look for your new workspace in the list.
-5. Move one of the two windows, then choose **Apply** beside **Writing**. The window should return to its saved position. Choose **Undo** to put it back where it was just before you applied the layout.
+4. Leave **Focus mode** off for now. Choose **Save**. Look for the **First layout** card in the gallery.
+5. Move one of the two windows, then choose **Apply** on the **First layout** card. The window should return to its saved position. Choose **Undo** to put it back where it was just before you applied the layout.
 
-![Windows workspace list with Apply and Quick Update beside Art studio and Planning](docs/screenshots/workspaces.png)
+![Windows gallery showing Research with three windows on one display and Design studio with three windows across two displays](docs/screenshots/workspaces.png)
 
-Each row shows the apps, window count and display arrangement. In this example, **Art studio** uses two displays and **Planning** uses one. You can save up to 250 workspaces with up to 64 windows per layout.
+Each card previews a saved arrangement, even when the apps are closed. In **Research**, one window takes up most of the display and two smaller windows share the right side. **Design studio** spreads three windows across two displays. You can save up to 250 workspaces with up to 64 windows per layout.
 
 ## How to Use
 
 ### Arrange windows in the Visual Editor
 
-Choose **Open Visual Editor** and select a saved workspace. On Linux, you can also choose **Edit** on its row. Check the windows to include and clear any you want to leave out.
+Click a preview or choose the pencil button (**Edit**) on its card. You can also choose **Open Visual Editor** and select a saved workspace. Check the windows to include and clear any you want to leave out.
 
-![Art studio in the Windows editor with Color Lab selected on Display 1 and Field Notes maximized on Display 2](docs/screenshots/editor.png)
+![Windows Visual Editor showing the three-window Research layout on Display 2, with Daybook selected and Snap to edges on](docs/screenshots/editor.png)
 
-In **Art studio**, Color Lab is set to **Minimized**. To make it visible beside Sketchpad when you apply the layout, select **Color Lab** and change **Window state** to **Normal**.
+To try the **Research** arrangement, check three windows on the same display. Select the one you want on the left. Open the layout menu beside **Arrange** and choose **3 · Large left, two right**. Choosing a layout shows a preview. Press **Arrange** to change your draft.
+
+You can also place two windows side by side, stack two windows or put four in a grid. The selected window gets the first spot. WorkSpaces fills the other spots in the order shown in the window list. Extra windows and other displays stay as they are.
 
 - Drag a preview to move it. Drag its lower-right corner to resize it. Use **Display** to choose another screen.
+- **Snap to edges** helps you line up windows with each other and the display. Watch for guide lines as you drag. Hold **Ctrl** to move freely, or press **Esc** during a drag to undo that move.
 - With the diagram focused, press the **arrow keys** to move or **Shift + arrows** to resize. Hold **Ctrl** as well for one pixel at a time.
+- Use **Window state** to choose whether a window appears normally, fills the display or starts minimized. **Minimized (opens maximized)** makes it fill the display when you bring it back.
 - Choose **Reset window** to discard your changes to the selected window.
 - **Refresh** copies the current positions and states of matching windows into your draft, replacing edits to those windows.
 
@@ -41,9 +45,9 @@ Choose **Save** to keep the layout, then **Apply** to move the actual windows. T
 
 With **Focus mode** off, other windows stay where they are. Turn it on in the editor and choose **Save** if you want fewer distractions. When WorkSpaces places at least one saved window, it minimizes other eligible windows. Your apps stay open.
 
-On Linux, look under the app names. In this example, **Planning** has **Focus mode** on. Choose **Edit** on that row to change it.
+Look for the **Focus** badge beside the workspace name. In the Linux example below, **Research** and **Writing** have Focus mode on. Choose **Edit** to change it.
 
-![Linux workspace list showing Focus mode enabled for Planning, with Edit, Quick Update and Apply on the right](docs/screenshots/linux.png)
+![Linux gallery showing Focus badges on Research and Writing, with Quick Update, Edit and Apply on each card](docs/screenshots/linux.png)
 
 If GNOME shares secondary displays across virtual desktops, applying a layout can also move or minimize windows on those displays.
 
@@ -63,9 +67,9 @@ You can undo only the most recent **Apply** in this session. Newly opened apps s
 
 ### Save a better arrangement
 
-If you’ve already moved your windows where you want them, choose **Quick Update** beside the workspace. It saves the current positions and states of matching windows. Unmatched entries keep their saved positions. Use the editor to add or remove windows.
+If you’ve already moved your windows where you want them, choose **Quick Update** on the card. On Windows, look for the circular arrow next to the pencil. Quick Update saves the current positions and states of matching windows. Unmatched entries keep their saved positions. Use the editor to add or remove windows.
 
-For example, you can keep a **Writing** layout for your laptop and another for the same laptop with a monitor attached. Connect the monitor, arrange the windows and choose **Quick Update** on **Writing**. WorkSpaces remembers both setups and chooses the matching one when you apply it. For a new setup, it uses the closest saved layout and puts windows from missing displays on the primary display.
+For example, you can keep a **Research** layout for your laptop and another for the same laptop with a monitor attached. Connect the monitor, arrange the windows and choose **Quick Update** on **Research**. WorkSpaces remembers both setups as separate profiles and chooses the matching one when you apply it. For a new setup, it uses the closest saved layout and puts windows from missing displays on the primary display.
 
 ### Rename or delete a workspace
 
@@ -75,21 +79,21 @@ To remove the workspace, choose **Delete** and confirm. This removes **all its d
 
 ### Use the tray menu
 
-On Windows, look for the WorkSpaces icon near the clock or under the hidden icons arrow. On Linux, the icon needs a panel with an XEmbed notification area. If **Hide to tray** is available, use it to keep WorkSpaces running in the background. Otherwise, keep the window open.
+On Windows, look for the WorkSpaces icon near the clock or under the hidden icons arrow. On Linux, the icon needs an XEmbed notification area on X11 or a panel that supports AppIndicator icons on Wayland. If **Hide to tray** is available, use it to keep WorkSpaces running in the background. Otherwise, keep the window open.
 
-Right-click the icon and choose **Apply workspace**, **Undo** or **Capture new workspace**. Capture opens the editor so you can review the windows before saving. Choose **Open JAM WorkSpaces** to show the window or **Exit** to quit.
+Open the icon menu and choose **Apply workspace**, **Undo** or **Capture new workspace**. Capture opens the editor so you can review the windows before saving. Choose **Open JAM WorkSpaces** to show the window or **Exit** to quit.
 
 ### Change the colors
 
 Use the **sun or moon** on Windows or the **Light mode** or **Dark mode** button on Linux. Shift-click the same control to follow your desktop again. High contrast takes priority.
 
-To use your own colors, open the **palette** on Windows or **Color themes** on Linux.
+To use your own colors, choose the palette icon on Windows or **Appearance** on Linux. You can also use the palette beside **Refresh** while editing a layout. Your unsaved changes stay in the editor.
 
 1. Choose **Add/remove themes**, then **Add from JSON…**.
 2. Select one or more theme files or collections. WorkSpaces accepts JAM Theme Builder version 2 exports.
 3. Choose **Back to themes** and select a theme to apply it. Choose **System Default** to follow the desktop.
 
-![Your themes with Add from JSON, Remove selected and Back to themes](docs/screenshots/themes.png)
+![The empty Your themes window on Windows, ready to add the first theme from a JSON file](docs/screenshots/themes.png)
 
 To replace a theme, check it and choose **Remove selected** before importing its replacement. Your original files stay intact.
 
@@ -107,9 +111,9 @@ Close WorkSpaces before copying this folder for safekeeping. Layouts are in `wor
 ## System Requirements
 
 - **Windows** — Windows 11 x64 with the Microsoft .NET 10 Desktop Runtime for Windows x64.
-- **Linux** — A local x64 desktop with the .NET 10 Runtime, GTK 3, XCB, XCB RandR and XCB Res. Check your session type with `echo "$XDG_SESSION_TYPE"` in a terminal.
+- **Linux** — A local x64 desktop with the .NET 10 Runtime, GTK 3 and XCB. Check your session type with `echo "$XDG_SESSION_TYPE"` in a terminal.
   - **X11** requires an EWMH window manager that lists and arranges windows, plus XRes 1.2 to identify their owners. RandR 1.5 lets WorkSpaces see displays separately.
-  - **Wayland** requires GNOME Shell 43 or 46 and the included companion for native windows. On other Wayland desktops, only XWayland windows may be available. WSLg can’t arrange Windows apps and may limit access to Linux windows.
+  - **Wayland** requires GNOME Shell 43 or 46 through 50 and the included companion to arrange native windows. On other Wayland desktops, only XWayland windows may be available. WSLg can’t arrange Windows apps and may limit access to Linux windows.
 
 ## Installation
 
@@ -124,11 +128,13 @@ Open the [latest JAM WorkSpaces release](https://github.com/JramJAM/WorkSpaces/r
 ### Linux
 
 1. Download the **JAM WorkSpaces Linux TAR.GZ**.
-2. Install any missing packages. On Ubuntu 26.04, run the following command in a terminal.
+2. Install any missing packages. On Ubuntu 26.04, this command includes the extra libraries for X11 window identification and separate displays.
 
    ```sh
    sudo apt install dotnet-runtime-10.0 libgtk-3-0t64 libxcb1 libxcb-randr0 libxcb-res0
    ```
+
+   For the optional Wayland tray icon on Ubuntu 26.04, install `libayatana-appindicator3-1` as well. Your desktop panel must support these icons.
 
 3. Extract the entire archive into your home folder. Open a terminal in the extracted **JAM WorkSpaces** folder and run the launcher as your regular user.
 
@@ -140,7 +146,7 @@ On either system, keep the launcher beside the **app** folder. You can read the 
 
 ### Connect to GNOME Wayland
 
-Run `echo "$XDG_SESSION_TYPE"` and `gnome-shell --version`. Continue only if you see `wayland` and GNOME Shell **43** or **46**. The companion runs inside GNOME Shell. Install only a copy you trust.
+Run `echo "$XDG_SESSION_TYPE"` and `gnome-shell --version`. Continue only if you see `wayland` and GNOME Shell **43** or **46 through 50**. The companion runs inside GNOME Shell. Install only a copy you trust.
 
 1. In the extracted **JAM WorkSpaces** folder, run `./app/wayland install` as your regular user, without `sudo`.
 2. Save your work, sign out and sign back into Wayland. From the same folder, run `./app/wayland enable`, then `./app/wayland status`.
@@ -168,6 +174,10 @@ Extract the entire download again and check that the **app** folder is beside th
 Open the app on the current desktop and choose **Refresh** in the editor. If the program moved or several windows look alike, clear the old entry, check the right window using its display and position, then choose **Save**.
 
 Dialogs, fullscreen windows, protected apps and some pinned windows may be unavailable. GNOME also excludes partially maximized windows and some sandboxed apps. Apps can limit sizing and placement. On GNOME, resizing can bring a window forward.
+
+### Arrange is unavailable
+
+Select a checked window, then check the message below the layout menu. The chosen layout needs enough checked windows on that same display. Use **Display** to move another window there in the draft, or choose a layout with fewer windows.
 
 ### GNOME doesn’t ask for permission
 
