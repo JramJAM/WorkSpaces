@@ -24,11 +24,13 @@ internal static partial class Native
         get
         {
             using var x = new X11Connection();
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME")) &&
+                Environment.GetEnvironmentVariable("DISPLAY") is null or "" or ":0" or ":0.0")
+                return "WSLg controls placement and may hide Linux windows. Windows apps are unavailable. Use a full Linux X11 desktop for restore.";
+            if (x.Root == 0 && Wayland)
+                return "Native window placement needs GNOME Wayland with the companion. No XWayland display is available.";
             if (x.Root == 0)
                 return "No local X11 display. Use an X11 session to capture or restore windows.";
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME")) &&
-                Environment.GetEnvironmentVariable("DISPLAY") is ":0" or ":0.0")
-                return "WSLg controls placement and may hide Linux windows. Windows apps are unavailable. Use a full Linux X11 desktop for restore.";
             if (!x.HasIdentity)
                 return "Window access needs libxcb-res0 and local XRes 1.2 process identification.";
             if (!x.Supported)

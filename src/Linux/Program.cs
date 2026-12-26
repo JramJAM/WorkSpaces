@@ -61,7 +61,9 @@ internal static class Program
         if (!OperatingSystem.IsLinux()) return 1;
         if (args.Length != 0 && args is not ["--smoke-test"]) return 2;
         g_set_application_name("JAM WorkSpaces");
-        foreach (string library in new[] { LIB, "libxcb.so.1", "libxcb-randr.so.0", "libxcb-res.so.0" })
+        // XRes is needed only for X11 ownership checks. RandR is optional
+        // there, too. Neither should prevent the native Shell connection.
+        foreach (string library in new[] { LIB, "libxcb.so.1" })
         {
             if (!NativeLibrary.TryLoad(library, out var handle))
             {

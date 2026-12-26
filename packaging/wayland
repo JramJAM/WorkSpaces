@@ -40,8 +40,8 @@ case "$1" in
         version=$(LC_ALL=C gnome-shell --version) || fail 'GNOME Shell is required.'
         case "$version" in
             'GNOME Shell 43.'*) major=43 ;;
-            'GNOME Shell 46.'*) major=46 ;;
-            *) fail 'This companion supports GNOME Shell 43 and 46 on Wayland.' ;;
+            'GNOME Shell 4'[6-9].*|'GNOME Shell 50.'*) major=46 ;;
+            *) fail 'This companion supports GNOME Shell 43 and 46 through 50 on Wayland.' ;;
         esac
         [[ ! -L $dest && ! -e $dest ]] ||
             fail 'An extension already exists. Disable it and review the installed copy before removing it.'

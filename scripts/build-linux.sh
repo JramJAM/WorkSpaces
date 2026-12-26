@@ -27,13 +27,16 @@ install -m644 src/Linux/gnome/COPYING "$out/app/gnome/"
 for version in 43 46; do
     dest="$out/app/gnome/$version"
     mkdir "$dest"
+    # One shared ES module for the modern Shell versions.
+    versions='"43"'
+    if [[ $version == 46 ]]; then versions='"46", "47", "48", "49", "50"'; fi
     cat src/Linux/gnome/{shell"$version",windows,bridge}.js > "$dest/extension.js"
     cat > "$dest/metadata.json" <<EOF
 {
   "name": "JAM WorkSpaces",
   "description": "Allow JAM WorkSpaces to arrange Wayland windows after you approve the connection.",
   "uuid": "jam-workspaces@jramjam.github.io",
-  "shell-version": ["$version"],
+  "shell-version": [$versions],
   "url": "https://github.com/JramJAM/WorkSpaces"
 }
 EOF

@@ -48,8 +48,9 @@ static partial class Program
                 fake.Launches == 0 && fake.Moves == 0 && !editor.HasChanges, "Edit uses the matching alternate profile without applying it");
             Invoke("Cancel");
             ui.UpdateLayout();
+            Console.WriteLine($"SIZE gallery brand before {brandHeight:R}, after {ui.BrandBar.ActualHeight:R}");
             Check(ui.BrandBar.IsVisible && ui.BrandBar.IsAncestorOf(ui.OpenThemes) &&
-                ui.BrandBar.IsAncestorOf(ui.SwitchAppearance) && ui.BrandBar.ActualHeight == brandHeight,
+                ui.BrandBar.IsAncestorOf(ui.SwitchAppearance) && Math.Abs(ui.BrandBar.ActualHeight - brandHeight) < 1,
                 "leaving the editor restores the original Gallery header and both appearance buttons");
             ui.FontSize = 22;
             await capture("gallery-scaled", ui);

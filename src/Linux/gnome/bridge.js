@@ -13,8 +13,14 @@ function reply(invocation, result) {
     invocation.return_value(new GLib.Variant('(s)', [JSON.stringify(result)]));
 }
 
+function waylandSession() {
+    // Newer Mutter no longer exports the X11/Wayland compositor switch.
+    return typeof Meta.is_wayland_compositor === 'function'
+        ? Meta.is_wayland_compositor() : GLib.getenv('XDG_SESSION_TYPE') === 'wayland';
+}
+
 function activeSession() {
-    return Meta.is_wayland_compositor() && !Main.sessionMode.isLocked && !Main.sessionMode.isGreeter;
+    return waylandSession() && !Main.sessionMode.isLocked && !Main.sessionMode.isGreeter;
 }
 
 // Ask the bus daemon for the authenticated caller. The well-known name by
@@ -35,7 +41,7 @@ function busLookup(method, name) {
 
 class WorkSpacesBridge {
     enable() {
-        if (!Meta.is_wayland_compositor())
+        if (!waylandSession())
             return;
         this._observed = new Map();
         this._connectors = new Map();

@@ -7,6 +7,11 @@ static partial class Program
 {
     static async Task Main(string[] args)
     {
+        if (args is ["--indicator"])
+        {
+            IndicatorTest();
+            return;
+        }
         if (args is ["--dialogs"])
         {
             CornerClickTests();

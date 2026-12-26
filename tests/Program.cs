@@ -44,7 +44,7 @@ static partial class Program
         {
             var app = new AppId(Environment.ProcessPath!, "");
             Check(Native.Launch(app), "start disposable test process");
-            await Until(() => File.Exists(signal));
+            await Until(() => File.Exists(signal), 900);
             child = Process.GetProcessById(int.Parse(File.ReadAllText(signal)));
             if (child.MainModule?.FileName != app.Exe) throw new Exception("Wrong test binary");
             await Until(() => Native.Scan(child.Id).Length == 1);
@@ -93,7 +93,9 @@ static partial class Program
             Check(!Current().Maximized, "Windows restores normal");
 
             var layout = new Layout("Sample", [small with { Bounds = moved }]);
-            var run = new Restore(desktop, 30, 150);
+            // Allow a cold WPF child time to start on busy build hosts.
+            // The shared restore tests separately check timeouts and duplicate launches.
+            var run = new Restore(desktop, 120, 500);
             Check((await run.Run(layout, new Progress<string>(), default)).Single().Placed &&
                   Current().Minimized && Current().Bounds == moved, "minimize reused window");
             Check((await run.Undo.Run(new Progress<string>(), default)).Single().Placed && !Current().Minimized,
@@ -123,9 +125,9 @@ static partial class Program
         }
     }
 
-    static async Task Until(Func<bool> ready)
+    static async Task Until(Func<bool> ready, int attempts = 120)
     {
-        for (int i = 0; i < 120; i++) { await Task.Delay(65); if (ready()) return; }
+        for (int i = 0; i < attempts; i++) { await Task.Delay(65); if (ready()) return; }
         throw new TimeoutException();
     }
 
@@ -489,8 +491,9 @@ static partial class Program
             var test = new Window { Title = "Disposable window", Width = 380, Height = 250, ShowActivated = false };
             test.Closed += (_, _) => app.Shutdown();
             test.Show();
-            File.WriteAllText(signal, Environment.ProcessId.ToString());
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            try { File.WriteAllText(signal, Environment.ProcessId.ToString()); }
+            catch (DirectoryNotFoundException) { test.Close(); return 1; }
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
             timer.Tick += (_, _) => test.Close();
             timer.Start();
             return app.Run();

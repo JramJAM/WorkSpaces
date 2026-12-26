@@ -115,6 +115,7 @@ internal sealed partial class MainWindow
         Clear(page);
         Cards.Clear();
         HomeVisible = false;
+        UpdateIndicator();
         if (offerWayland) Clear(connection);
         if (!keepEditor)
         {
@@ -201,6 +202,7 @@ internal sealed partial class MainWindow
         Enable(page, false);
         Enable(connection, false);
         Show(cancel);
+        UpdateIndicator();
         Tell(message);
         try { await action(source.Token); }
         catch (OperationCanceledException) { Tell("Canceled. Changes already made remain in place."); }
@@ -218,7 +220,8 @@ internal sealed partial class MainWindow
                     Tell("GNOME access ended. Return to the list and reconnect before arranging windows.");
                 }
                 gtk_widget_hide(cancel);
-                if (tray == 0 || !TrayAvailable) PresentIfHidden();
+                if (!TrayAvailable) PresentIfHidden();
+                UpdateIndicator();
             }
         }
     }

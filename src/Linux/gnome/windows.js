@@ -11,15 +11,26 @@ function onDesktop(window) {
             Meta.prefs_get_workspaces_only_on_primary() && !window.is_always_on_all_workspaces());
 }
 
+// Mutter 49 removed get_maximized() and the flags argument to maximize().
+// Check both axes so a tiled or partially maximized window stays excluded.
+function maximized(window) {
+    if (typeof window.get_maximized === 'function') {
+        const flags = window.get_maximized();
+        return flags === 0 ? false : flags === Meta.MaximizeFlags.BOTH ? true : null;
+    }
+    const horizontal = window.maximized_horizontally;
+    const vertical = window.maximized_vertically;
+    return typeof horizontal === 'boolean' && horizontal === vertical ? horizontal : null;
+}
+
 function eligible(window, ownerPid) {
-    const flags = window.get_maximized();
     return window.get_client_type() === Meta.WindowClientType.WAYLAND &&
         window.get_window_type() === Meta.WindowType.NORMAL &&
         window.get_pid() > 0 && window.get_pid() !== ownerPid &&
         window.get_stable_sequence() > 0 && !window.is_skip_taskbar() &&
         !window.get_transient_for() && onDesktop(window) &&
         !window.is_override_redirect() && !window.is_fullscreen() &&
-        (flags === 0 || flags === Meta.MaximizeFlags.BOTH);
+        maximized(window) !== null;
 }
 
 function box(rect) {
@@ -51,7 +62,7 @@ function snapshot(pid, connectors, observed) {
             continue;
         const id = win.get_stable_sequence();
         windows.push({id, pid: win.get_pid(), monitor, ...box(frame),
-            maximized: win.get_maximized() === Meta.MaximizeFlags.BOTH,
+            maximized: maximized(win),
             minimized: win.minimized, canMinimize: win.can_minimize()});
         observed.set(id, win);
     }
@@ -83,7 +94,7 @@ function change(request, ownerPid, observed) {
 
     switch (request.action) {
     case 'move': {
-        if (win.minimized || win.get_maximized() || !win.allows_move() ||
+        if (win.minimized || maximized(win) || !win.allows_move() ||
             !validFrame(request, monitors(workspace, new Map())))
             return unsupported;
         const {x, y, w, h} = request;
@@ -111,11 +122,17 @@ function change(request, ownerPid, observed) {
         if (!win.can_maximize())
             return unsupported;
         win.raise();
-        win.maximize(Meta.MaximizeFlags.BOTH);
+        if (typeof win.get_maximized === 'function')
+            win.maximize(Meta.MaximizeFlags.BOTH);
+        else
+            win.maximize();
         break;
     case 'unmaximize':
         win.raise();
-        win.unmaximize(Meta.MaximizeFlags.BOTH);
+        if (typeof win.get_maximized === 'function')
+            win.unmaximize(Meta.MaximizeFlags.BOTH);
+        else
+            win.unmaximize();
         break;
     default:
         return unsupported;

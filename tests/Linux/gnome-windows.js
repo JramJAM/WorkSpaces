@@ -67,4 +67,29 @@ assert.equal(act({}).ok, true);
 assert.deepEqual(changes, ['raised', [true, -800, 100, 500, 300]]);
 workspace.list_windows = () => [{...target}];
 assert.equal(act({}).reason, 'stale');
+for (const modern of [false, true]) {
+    const client = {...target, can_maximize: () => true,
+        maximize: (...args) => changes.push(['maximize', ...args]),
+        unmaximize: (...args) => changes.push(['unmaximize', ...args])};
+    if (modern) {
+        delete client.get_maximized;
+        assert.equal(eligible(client, 41), false);
+        client.maximized_horizontally = client.maximized_vertically = false;
+    }
+    workspace.list_windows = () => [client];
+    assert.equal(snapshot(41, new Map(), observed).windows[0].maximized, false);
+    assert.equal(act({action: 'maximize'}).ok, true);
+    assert.deepEqual(changes.at(-1), modern ? ['maximize'] : ['maximize', 3]);
+    if (modern) {
+        client.maximized_vertically = true;
+        assert.equal(eligible(client, 41), false);
+        client.maximized_horizontally = true;
+    } else {
+        client.get_maximized = () => Meta.MaximizeFlags.BOTH;
+    }
+    assert.equal(snapshot(41, new Map(), observed).windows[0].maximized, true);
+    assert.equal(act({}).ok, false);
+    assert.equal(act({action: 'unmaximize'}).ok, true);
+    assert.deepEqual(changes.at(-1), modern ? ['unmaximize'] : ['unmaximize', 3]);
+}
 console.log('GNOME Shell eligibility, privacy fields, stale targets, frames and action restrictions passed.');

@@ -27,12 +27,13 @@ internal sealed partial class MainWindow
     static readonly Position position = gtk_status_icon_position_menu;
     nint tray;
     bool hidden, returnToTray;
-    internal bool TrayAvailable => tray != 0 && gtk_status_icon_is_embedded(tray);
+    internal bool TrayAvailable => indicatorConnected || (tray != 0 && gtk_status_icon_is_embedded(tray));
 
     internal void StartTray()
     {
         // GtkStatusIcon requires XEmbed and can issue critical warnings
         // on GTK's native Wayland display.
+        if (DisplayType == "GdkWaylandDisplay") { WatchIndicator(); return; }
         if (DisplayType != "GdkX11Display") return;
         var level = gtk_main_level();
         tray = gtk_status_icon_new_from_file(Icon);
@@ -57,6 +58,7 @@ internal sealed partial class MainWindow
 
     void StopTray()
     {
+        StopIndicator();
         if (tray == 0) return;
         gtk_status_icon_set_visible(tray, false);
         g_object_unref(tray);
@@ -68,6 +70,7 @@ internal sealed partial class MainWindow
         if (!TrayAvailable || !HomeVisible) return;
         hidden = true;
         gtk_widget_hide(Window);
+        UpdateIndicator();
     }
 
     void PresentIfHidden() { if (hidden) Present(); }
@@ -76,12 +79,13 @@ internal sealed partial class MainWindow
     {
         hidden = false;
         gtk_window_present(Window);
+        UpdateIndicator();
     }
 
-    internal nint TrayMenu()
+    internal nint TrayMenu(nint menu = 0)
     {
-        bool Ready() => !Closed && HomeVisible && !Busy && supported;
-        var menu = gtk_menu_new();
+        bool Ready() => !Closed && HomeVisible && !Busy && supported && !InDialog;
+        if (menu == 0) menu = gtk_menu_new();
         static nint Item(nint parent, string text, Action? command, bool enabled = true)
         {
             var item = gtk_menu_item_new_with_label(text);
@@ -90,7 +94,7 @@ internal sealed partial class MainWindow
             Enable(item, enabled);
             return item;
         }
-        Item(menu, "Open JAM WorkSpaces", Present);
+        Item(menu, "Open JAM WorkSpaces", () => { if (!Closed && !InDialog) Present(); });
         var apply = Item(menu, "Apply workspace", null, Ready() && Layouts.Length > 0);
         var submenu = gtk_menu_new();
         gtk_menu_item_set_submenu(apply, submenu);
@@ -110,8 +114,11 @@ internal sealed partial class MainWindow
         }, Ready());
         if (operation is { } active)
             Item(menu, "Cancel operation", () => { if (operation == active) active.Cancel(); });
-        if (!hidden && TrayAvailable) Item(menu, "Hide to tray", Hide, HomeVisible && !Busy);
-        Item(menu, "Exit", RequestClose);
+        if (!hidden && TrayAvailable) Item(menu, "Hide to tray", () =>
+        {
+            if (!Closed && !InDialog && !Busy) Hide();
+        }, HomeVisible && !Busy);
+        Item(menu, "Exit", () => { if (!Closed && !InDialog) RequestClose(); });
         return menu;
     }
 }
