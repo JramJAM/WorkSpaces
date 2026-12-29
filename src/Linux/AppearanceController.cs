@@ -174,7 +174,6 @@ internal sealed class AppearanceController
         .home viewport, .home flowbox { background-color: transparent; }
         .home .home-bar { padding: 9px 12px; border-bottom: 1px solid alpha(currentColor,.14);
             background-color: alpha(currentColor,.035); }
-        .home .brand { font-size: 115%; font-weight: bold; }
         .home .home-heading { padding: 7px 12px; }
         .home .home-heading .heading { font-size: 133%; }
         .home .collection { margin: 0 12px 12px; }

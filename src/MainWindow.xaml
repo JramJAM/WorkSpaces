@@ -121,8 +121,7 @@
      </Button>
     </StackPanel>
    </StackPanel>
-   <StackPanel Name="BrandTitle" VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,14,0">
-    <Grid Width="24" Height="22" Margin="0,0,9,0">
+    <Grid Width="24" Height="22" Margin="0,0,12,0" VerticalAlignment="Center">
      <Grid.RenderTransform><SkewTransform AngleY="-6" CenterX="13"/></Grid.RenderTransform>
      <Rectangle RadiusX="2" RadiusY="2" Width="14" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}"/>
      <Rectangle RadiusX="2" RadiusY="2" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -130,9 +129,6 @@
      <Rectangle RadiusX="2" RadiusY="2" Width="10" Height="11" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Opacity=".85" Fill="{DynamicResource AccentFillColorDefaultBrush}"/>
     </Grid>
-    <TextBlock Name="BrandName" Text="JAM WorkSpaces" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
-               TextTrimming="CharacterEllipsis"/>
-   </StackPanel>
   </Grid>
  </Border>
  <Grid Margin="12,0">

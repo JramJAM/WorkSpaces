@@ -45,7 +45,6 @@ public partial class MainWindow
     void ScaleBrowser()
     {
         Heading.FontSize = FontSize * 1.31;
-        BrandName.FontSize = FontSize * 1.2;
         Resources["GalleryTitleSize"] = FontSize * 1.12;
         Resources["GalleryCaptionSize"] = FontSize * .91;
         double width = Math.Max(ActualWidth, MinWidth) - 40;
@@ -62,7 +61,6 @@ public partial class MainWindow
         Grid.SetColumnSpan(BrandTools, compact ? 3 : 1);
         BrandTools.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Center;
         BrandTools.Margin = compact && onList ? new(0, 6, 0, 0) : new(0);
-        BrandName.Visibility = width < 37 * FontSize ? Visibility.Collapsed : Visibility.Visible;
         SearchBox.Width = compact ? Math.Max(150, width - 90) : Math.Clamp(width - FontSize * 45, 165, 282);
         if (shortcuts != null) shortcuts.Visibility = width > FontSize * 66 ? Visibility.Visible : Visibility.Collapsed;
         if (onList)

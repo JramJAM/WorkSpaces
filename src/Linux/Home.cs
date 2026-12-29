@@ -58,7 +58,7 @@ internal sealed partial class MainWindow
         Clear(brand);
         var title = Gtk.Box(false, 7);
         if (IconLoaded) AddBrand(title);
-        Pack(title, Label("JAM WorkSpaces", "brand"));
+        else Pack(title, Label("ⓘ"));
         Add(brand, title);
         Pack(commands, brand);
         var create = IconButton("New workspace", "list-add-symbolic", () => _ = Edit(null), "suggested-action");
