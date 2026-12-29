@@ -184,14 +184,16 @@
     <ScrollViewer Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <Grid Name="LayoutArea" MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Name="LeftSidebar" Width="0"/>
           <ColumnDefinition/>
-          <ColumnDefinition Name="InspectorColumn" Width="240"/>
+          <ColumnDefinition Name="RightSidebar" Width="240"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-          <RowDefinition Name="InspectorRow" Height="0"/>
+          <RowDefinition Name="TopSidebar" Height="0"/>
           <RowDefinition/>
+          <RowDefinition Name="BottomSidebar" Height="0"/>
         </Grid.RowDefinitions>
-        <Border Name="Inspector" Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" CornerRadius="5"
+        <Border Name="Inspector" Grid.Row="1" Grid.Column="2" Margin="12,0,0,0" CornerRadius="5"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="6,0,6,6">
           <Grid>
             <Grid.RowDefinitions>
@@ -199,6 +201,9 @@
               <RowDefinition/>
             </Grid.RowDefinitions>
             <DockPanel Margin="6,0" MinHeight="38">
+              <Button Name="MoveSidebar" DockPanel.Dock="Right" Margin="5,0,0,0" Padding="3,0"
+                      MinWidth="28" MinHeight="28" VerticalAlignment="Center" Style="{DynamicResource FlatButton}"
+                      FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
               <TextBlock Name="Count" DockPanel.Dock="Right" AutomationProperties.LiveSetting="Polite" Style="{StaticResource CaptionText}"/>
               <TextBlock Text="Windows" FontWeight="SemiBold" FontSize="{DynamicResource EditorHeadingSize}"
                          VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -212,7 +217,7 @@
             </Canvas>
           </Grid>
         </Border>
-        <Grid Grid.Row="1" Name="EditArea">
+        <Grid Grid.Row="1" Grid.Column="1" Name="EditArea">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition MinHeight="166"/>

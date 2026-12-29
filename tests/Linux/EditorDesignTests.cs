@@ -46,8 +46,21 @@ static partial class Program
                 "GTK compact editor fits with a 64-character workspace in the picker");
             Check(!ui.HasUnsavedChanges && ui.Editor!.InitialPreset() == 2 &&
                 ui.Editor.Result.SequenceEqual(windows), "GTK initial preset keeps positions unchanged");
+            bool SidebarOnLeft() => gtk_widget_translate_coordinates(ui.Editor!.MoveSidebar, ui.Editor.QuickLayout,
+                0, 0, out int offset, out _) && offset < 0;
+            Check(!SidebarOnLeft(), "GTK Windows panel starts on the right");
+            Focus(ui.Editor!.MoveSidebar);
+            gtk_button_clicked(ui.Editor.MoveSidebar);
+            await Render(ui, "editor-sidebar-left");
+            Check(SidebarOnLeft() && gtk_widget_is_focus(ui.Editor.MoveSidebar) && !ui.HasUnsavedChanges &&
+                ui.Editor.Result.SequenceEqual(windows), "GTK Windows panel changes sides and keeps focus and draft");
 
             await ui.Edit(saved, windowIndex: 2, preset: 2);
+            await Render(ui, "editor-sidebar-retained");
+            Check(SidebarOnLeft(), "GTK remembers the panel side when reopening the editor");
+            gtk_button_clicked(ui.Editor!.MoveSidebar);
+            await Render(ui, "editor-sidebar-right");
+            Check(!SidebarOnLeft(), "GTK Windows panel returns to the right");
             var arranged = ui.Editor!.Result;
             Check(arranged[2].Bounds == windows[0].Bounds && arranged[0].Bounds == windows[1].Bounds &&
                 arranged[1].Bounds == windows[2].Bounds && ui.HasUnsavedChanges &&

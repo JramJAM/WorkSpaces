@@ -195,11 +195,19 @@ static partial class Program
             var first = await ReadyEditor(ui, 2, "Studio");
             Check(first.Result.SequenceEqual([A]) && first.WorkspacePicker.Items.Count == 2,
                   "a fresh session opens the first saved layout and lists both workspaces");
+            first.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            first.UpdateLayout();
+            Check(first.Inspector.TranslatePoint(new Point(first.Inspector.ActualWidth, 0), first).X <
+                  first.Board.TranslatePoint(new Point(), first).X && !first.HasChanges &&
+                  AutomationProperties.GetName(first.MoveSidebar) == "Move Windows panel to the right",
+                  "moving Windows to the left updates the accessible action without marking the draft changed");
             first.WorkspacePicker.IsDropDownOpen = true;
             await Until(() => first.WorkspacePicker.ItemContainerGenerator.ContainerFromIndex(1)
                 is ComboBoxItem { IsVisible: true });
             first.WorkspacePicker.SelectedIndex = 1;
             var next = await ReadyEditor(ui, 2, "Planning");
+            Check(Grid.GetColumn(next.Inspector) == 0, "the next workspace retains the panel side");
+            next.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(!first.WorkspacePicker.IsDropDownOpen && next != first && next.FocusMode.IsChecked == true && next.Result.SequenceEqual([D]) &&
                   questions.Count == 0, "switching a clean draft replaces its settings and canvas without prompting");
             Click("Cancel");
@@ -310,7 +318,7 @@ static partial class Program
         Display[] screens = [MainScreen, Left];
         var frames = Geometry.Frames(screens, new(900, 400));
         var preview = Geometry.Preview(A, Left, frames[1]);
-        Check(frames[1].Right < frames[0].Left && preview.Left == frames[1].Left &&
+        Check(Math.Abs(frames[1].Right - frames[0].Left) < .001 && preview.Left == frames[1].Left &&
               preview.Width == frames[1].Width / 2, "previews respect negative monitor coordinates");
         Point start = new(preview.Left + preview.Width / 2, preview.Top + preview.Height / 2);
         Live Drag(Point point, bool resize = false) => Geometry.Drag(A, screens, frames, start, point, resize);
@@ -383,6 +391,16 @@ static partial class Program
             Check(!editor.Result[2].Maximized && editor.Board.ActualWidth > 0 && editor.Board.ActualHeight > 0,
                   "a narrow editor keeps the canvas available");
             var draft = editor.Result[2];
+            editor.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            host.UpdateLayout();
+            Check(editor.Inspector.TranslatePoint(new Point(0, editor.Inspector.ActualHeight), editor).Y <
+                  editor.Board.TranslatePoint(new Point(), editor).Y && editor.Result[2] == draft &&
+                  editor.ActiveName.Text == draft.Name && Tiles() == 3 &&
+                  AutomationProperties.GetName(editor.MoveSidebar) == "Move Windows panel to the bottom",
+                  "stacked Windows panel moves above the canvas and keeps the active draft");
+            editor.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            host.UpdateLayout();
+            Check(Grid.GetRow(editor.Inspector) == 2, "stacked Windows panel moves back below the canvas");
             Rows()[2].IsChecked = false;
             Check(Tiles() == 2 && editor.Result.SequenceEqual([A, minimized]),
                   "unchecking the active window removes just its tile");

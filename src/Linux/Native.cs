@@ -42,7 +42,7 @@ internal static partial class Native
     internal static Display[] Displays()
     {
         using var x = new X11Connection();
-        return x.Displays();
+        return x.Displays(includeBounds: true);
     }
 
     internal static Live[] Scan(int? onlyPid = null)

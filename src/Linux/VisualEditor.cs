@@ -26,6 +26,8 @@ internal sealed partial class VisualEditor
     readonly nint monitor, state, reset, snap, arrange;
     int presetIndex;
     internal nint QuickLayout { get; }
+    internal nint MoveSidebar { get; }
+    static bool sidebarFirst; // Session preference shared by successive workspace editors.
     Live[] baseline = [];
     int index = -1;
     bool updating, reveal;
@@ -109,11 +111,31 @@ internal sealed partial class VisualEditor
         var sidebar = G.Box(true, 0);
         G.Style(sidebar, "card");
         G.Style(sidebar, "editor-windows");
-        var heading = G.Box(false);
+        var heading = G.Box(false, 4);
         G.Style(heading, "window-heading");
         G.Pack(heading, G.Label("Windows", "section"), true);
         G.Style(count, "dim-label");
         G.Pack(heading, count);
+        bool stacked = false;
+        MoveSidebar = G.Button("", () =>
+        {
+            sidebarFirst = !sidebarFirst;
+            gtk_box_reorder_child(columns, sidebar, sidebarFirst ? 0 : 1);
+            UpdateArrow();
+        }, "flat");
+        G.Style(MoveSidebar, "editor-symbol");
+        G.Pack(heading, MoveSidebar);
+        void UpdateArrow()
+        {
+            var (arrow, direction) = stacked
+                ? (sidebarFirst ? ("↓", "bottom") : ("↑", "top"))
+                : (sidebarFirst ? ("→", "right") : ("←", "left"));
+            gtk_button_set_label(MoveSidebar, arrow);
+            var caption = $"Move Windows panel to the {direction}";
+            G.Name(MoveSidebar, caption);
+            G.Tip(MoveSidebar, caption);
+        }
+        UpdateArrow();
         G.Pack(sidebar, heading);
         list = G.Scroll(rows);
         G.Size(list, 194, 150);
@@ -122,8 +144,15 @@ internal sealed partial class VisualEditor
         G.Pack(sidebar, list, true);
         G.Connect(rows, "size-allocate", new G.Notification((_, _, _) => RevealSelection()));
         G.Pack(columns, sidebar);
+        if (sidebarFirst) gtk_box_reorder_child(columns, sidebar, 0);
         G.StackWhen(Widget, columns, width => width < 810);
-        G.OnResize(Widget, (width, _) => G.Size(list, Math.Clamp((int)(width * .21) - 10, 194, 336), 150));
+        G.OnResize(Widget, (width, _) =>
+        {
+            G.Size(list, Math.Clamp((int)(width * .21) - 10, 194, 336), 150);
+            if (stacked == (width < 810)) return;
+            stacked = width < 810;
+            UpdateArrow();
+        });
         SelectWindow(-1);
     }
 
@@ -340,6 +369,8 @@ internal sealed partial class VisualEditor
     [DllImport(G.LIB)] static extern nint gtk_scrolled_window_get_vadjustment(nint scroll);
     [DllImport(G.LIB)] static extern void gtk_adjustment_clamp_page(nint adjustment, double lower, double upper);
     [DllImport(G.LIB)] static extern void gtk_box_set_homogeneous(nint box, bool homogeneous);
+    [DllImport(G.LIB)] static extern void gtk_box_reorder_child(nint box, nint child, int position);
+    [DllImport(G.LIB)] static extern void gtk_button_set_label(nint button, string label);
     [DllImport(G.LIB)] static extern void gtk_widget_get_preferred_width(nint widget, out int minimum, out int natural);
     [DllImport(G.LIB)] static extern void gtk_label_set_max_width_chars(nint label, int chars);
 }

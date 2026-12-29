@@ -10,9 +10,9 @@ namespace Jam;
 
 internal static partial class Native
 {
-    internal static Display[] Displays() => MonitorMap().Values.ToArray();
+    internal static Display[] Displays() => MonitorMap(includeBounds: true).Values.ToArray();
 
-    private static Dictionary<nint, Display> MonitorMap()
+    private static Dictionary<nint, Display> MonitorMap(bool includeBounds = false)
     {
         Dictionary<nint, Display> displays = [];
         EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
@@ -26,7 +26,10 @@ internal static partial class Native
             var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.ToUpperInvariant())));
             var number = new string(info.Device.Where(char.IsAsciiDigit).ToArray());
             if (number.Length == 0) number = (displays.Count + 1).ToString();
-            displays[monitor] = new Display(id, $"Display {number}", info.Work.Bounds, (info.Flags & 1) != 0);
+            displays[monitor] = new Display(id, $"Display {number}", info.Work.Bounds, (info.Flags & 1) != 0)
+            {
+                MonitorBounds = includeBounds && info.Monitor.Bounds.Valid ? info.Monitor.Bounds : null
+            };
             return true;
         }, 0);
         return displays;

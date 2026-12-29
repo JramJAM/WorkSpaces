@@ -12,7 +12,12 @@ internal record Box(int X, int Y, int W, int H)
                            W is > 0 and <= 100_000 && H is > 0 and <= 100_000;
 }
 
-internal record Display(string Id, string Label, Box Work, bool Primary);
+internal record Display(string Id, string Label, Box Work, bool Primary)
+{
+    // Live desktop geometry for the editor. Saved positions only depend on Work.
+    internal Box? MonitorBounds { get; init; }
+    internal Box Bounds => MonitorBounds ?? Work;
+}
 
 internal record AppId(string Exe, string Package)
 {

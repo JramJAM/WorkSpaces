@@ -32,6 +32,7 @@ static partial class Program
 
     static void LayoutToolsTests()
     {
+        MonitorFitTests();
         var browser = new WorkspaceBrowser();
         var samples = GallerySamples();
         Display[] screens = [MainScreen, Left];
@@ -131,5 +132,32 @@ static partial class Program
         var identities = WorkspacePreview.Identities(stack.Tile, stack.Items).ToArray();
         Check(identities.Length == 2 && identities[0].Item == C && identities[1].Item.App == D.App &&
             identities[0].Slot.Right == identities[1].Slot.X, "coincident maximized windows share one outline with both icons");
+    }
+
+    static void MonitorFitTests()
+    {
+        static bool Near(double a, double b) => Math.Abs(a - b) < .001;
+        var main = MainScreen with { MonitorBounds = MainScreen.Work, Work = new(0, 32, 1920, 1048) };
+        var left = Left with { MonitorBounds = new(-1080, -420, 1080, 1920), Work = new(-1080, -420, 1040, 1920) };
+        Display[] screens = [main, left];
+        var wide = Geometry.Frames(screens, new(1512, 1300));
+        Check(Near(wide[1].X, 6) && Near(wide[0].Right, 1506) &&
+            Near(wide[1].Right, wide[0].X) && Near(wide[0].Y - wide[1].Y, 210) &&
+            Near(wide[0].Width, 960) && Near(wide[1].Height, 960),
+            "fit uses one scale and keeps adjacent portrait and landscape monitors flush despite panels");
+        var tall = Geometry.Frames(screens, new(1512, 516));
+        Check(Near(tall[1].Y, 6) && Near(tall[1].Bottom, 486) && Near(tall[0].Width, 480) &&
+            Near(tall[1].X, 1512 - tall[0].Right), "height-limited fit centers the desktop with caption space");
+        var above = Left with { Work = new(0, -960, 1600, 960) };
+        var stacked = Geometry.Frames([main, above], new(800, 700));
+        var labels = Geometry.Captions(stacked, 800);
+        Check(Near(stacked[1].Bottom, stacked[0].Y) && labels[1].Right <= labels[0].X &&
+            labels.All(l => l.Y >= stacked[0].Bottom && l.Y + 18 <= 700),
+            "stacked monitors touch and all labels stay below the canvas content");
+        var seam = new Point(wide[0].X, wide[0].Y + 20);
+        var window = D with { Screen = main, Bounds = new(0, 32, 600, 400) };
+        Check(Geometry.Drag(window, screens, wide, new(seam.X + 10, seam.Y), seam, false).Screen == main &&
+            Geometry.Drag(window, screens, wide, seam, new(seam.X - 1, seam.Y), false).Screen == left,
+            "a window transfers only after the pointer crosses the shared edge");
     }
 }

@@ -46,7 +46,7 @@ internal sealed partial class X11Connection
             return (long)overlap.W * overlap.H;
         })!;
 
-    internal Display[] Displays()
+    internal Display[] Displays(bool includeBounds = false)
     {
         if (Root == 0) return [];
         var area = WorkArea();
@@ -54,8 +54,11 @@ internal sealed partial class X11Connection
         void Add(string id, Box box, bool primary)
         {
             if (!box.Valid) return;
-            if (area != null && Intersect(box, area) is { Valid: true } work) box = work;
-            screens.Add(new(id, $"Display {screens.Count + 1}", box, primary));
+            var usable = area != null && Intersect(box, area) is { Valid: true } work ? work : box;
+            screens.Add(new(id, $"Display {screens.Count + 1}", usable, primary)
+            {
+                MonitorBounds = includeBounds ? box : null
+            });
         }
 
         // RandR 1.5 names survive changes in output ordering. Only keep a

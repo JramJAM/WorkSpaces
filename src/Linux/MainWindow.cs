@@ -168,7 +168,7 @@ internal sealed partial class MainWindow
 
     Display[] Connected()
     {
-        try { return desktop is GnomeDesktop gnome ? gnome.CachedDisplays : desktop.Displays(); }
+        try { return desktop is GnomeDesktop gnome ? gnome.CachedDisplays.Select(WithMonitorBounds).ToArray() : desktop.Displays(); }
         catch (Exception) { return []; }
     }
 

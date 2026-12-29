@@ -14,6 +14,25 @@ internal sealed partial class MainWindow
     [DllImport(Gtk.Object)] static extern nint g_type_name_from_instance(nint instance);
     internal static string? DisplayType => Marshal.PtrToStringUTF8(g_type_name_from_instance(gdk_display_get_default()));
 
+    [DllImport(Gdk)] static extern nint gdk_display_get_monitor_at_point(nint display, int x, int y);
+    [DllImport(Gdk)] static extern void gdk_monitor_get_geometry(nint monitor, out Allocation rect);
+
+    // GNOME reports work areas through the companion. Match them to GTK's logical
+    // monitor bounds on the UI thread without changing the extension protocol.
+    static Display WithMonitorBounds(Display screen)
+    {
+        var work = screen.Work;
+        var monitor = gdk_display_get_monitor_at_point(gdk_display_get_default(),
+            work.X + work.W / 2, work.Y + work.H / 2);
+        if (monitor == 0) return screen;
+        gdk_monitor_get_geometry(monitor, out var r);
+        var bounds = new Box(r.X, r.Y, r.Width, r.Height);
+        if (!bounds.Valid || bounds.X > work.X || bounds.Y > work.Y ||
+            bounds.X + bounds.W < work.X + work.W || bounds.Y + bounds.H < work.Y + work.H)
+            return screen;
+        return screen with { MonitorBounds = bounds };
+    }
+
     static bool IsGnomeSession()
     {
         var session = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "";

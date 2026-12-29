@@ -23,26 +23,40 @@ internal static class VisualEditorGeometry
     internal static Live Transfer(Live item, Display display) =>
         item with { Screen = display, Bounds = Normal(item, display), NormalPlacement = null };
 
-    // Keep the virtual desktop's arrangement, including displays above or left of the primary.
-    internal static Rect[] Frames(Display[] displays, Size size)
+    // Fit the desktop once. Matching edges must use the same transform even
+    // when monitors have different dimensions, offsets or reserved panels.
+    internal static Rect[] Frames(Display[] displays, Size size, double captionHeight = 24)
     {
-        var areas = displays.Select(d => d.Work).ToArray();
+        if (displays.Length == 0) return [];
+        const double margin = 6;
+        var areas = displays.Select(d => d.Bounds).ToArray();
         int left = areas.Min(a => a.X), top = areas.Min(a => a.Y);
         int width = areas.Max(a => a.X + a.W) - left, height = areas.Max(a => a.Y + a.H) - top;
-        double scale = Math.Min(size.Width / width, size.Height / height);
-        double x = (size.Width - width * scale) / 2, y = (size.Height - height * scale) / 2;
-        bool labelSpace = areas.All(a => a.Y == top) && y >= 22;
-        return areas.Select(a =>
+        double w = Math.Max(1, size.Width - 2 * margin);
+        double h = Math.Max(1, size.Height - 2 * margin - captionHeight);
+        double scale = Math.Min(w / width, h / height);
+        double x = margin + (w - width * scale) / 2, y = margin + (h - height * scale) / 2;
+        return areas.Select(a => new Rect(x + (a.X - left) * scale, y + (a.Y - top) * scale,
+            a.W * scale, a.H * scale)).ToArray();
+    }
+
+    // Stacked monitors share horizontal space. Put their captions in reading
+    // order below the entire desktop so labels never cover another display.
+    internal static Rect[] Captions(Rect[] frames, double width)
+    {
+        if (frames.Length == 0) return [];
+        double top = frames.Max(f => f.Bottom) + 6;
+        var order = Enumerable.Range(0, frames.Length).OrderBy(i => frames[i].X).ToArray();
+        bool stacked = order.Zip(order.Skip(1)).Any(p => frames[p.First].Right > frames[p.Second].X + .01);
+        if (!stacked) return frames.Select(f => new Rect(f.X, top, f.Width, 0)).ToArray();
+        var labels = new Rect[frames.Length];
+        double slot = width / frames.Length;
+        int column = 0;
+        foreach (int i in order.OrderBy(i => frames[i].Y))
         {
-            // A horizontal row can use the space below the displays for labels.
-            // Stacked displays need a separate label gap inside each frame.
-            double fit = Math.Max(scale * .5, labelSpace
-                ? scale - Math.Clamp(a.W * scale * .07, 16, 36) / a.W
-                : Math.Min(scale - 16d / a.W, scale - 44d / a.H));
-            return new Rect(x + (a.X - left) * scale + a.W * (scale - fit) / 2,
-                y + (a.Y - top) * scale + a.H * (scale - fit) / 2 - Math.Min(14, a.H * (scale - fit) / 3),
-                a.W * fit, a.H * fit);
-        }).ToArray();
+            labels[i] = new Rect(column++ * slot, top, slot, 0);
+        }
+        return labels;
     }
 
     internal static Rect Preview(Live item, Display display, Rect frame)
@@ -131,7 +145,8 @@ internal static class VisualEditorGeometry
     {
         var source = Screen(item, displays);
         int index = Array.IndexOf(displays, source);
-        int hover = Array.FindIndex(frames, frame => frame.Contains(current));
+        // A shared edge belongs to the source until the pointer crosses it.
+        int hover = frames[index].Contains(current) ? index : Array.FindIndex(frames, frame => frame.Contains(current));
         if (resize || hover == -1 || hover == index)
         {
             var frame = frames[index];

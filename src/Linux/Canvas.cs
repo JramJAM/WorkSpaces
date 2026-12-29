@@ -15,10 +15,11 @@ internal sealed partial class VisualEditor
     Rect? vertical, horizontal;
     string? cursor;
 
-    static Rect[] Frames(nint widget, Display[] screens)
+    int labelSpace = 24;
+    Rect[] Frames(nint widget, Display[] screens)
     {
         gtk_widget_get_allocation(widget, out var size);
-        return Geometry.Frames(screens, new Size(size.Width, size.Height));
+        return Geometry.Frames(screens, new Size(size.Width, size.Height), labelSpace);
     }
 
     static Rect Bounds(Live item, Display[] screens, Rect[] frames)
@@ -46,10 +47,12 @@ internal sealed partial class VisualEditor
         G.Connect(area, "draw", new G.Event((widget, cr, _) =>
         {
             var painter = new Painter(widget, cr);
+            labelSpace = painter.Panel();
             var frames = Frames(widget, displays);
-            painter.Panel();
+            gtk_widget_get_allocation(widget, out var size);
+            var captions = Geometry.Captions(frames, size.Width);
             for (int i = 0; i < displays.Length; i++)
-                painter.Screen(frames[i], displays[i], choices.Any(c => c.Included &&
+                painter.Screen(frames[i], captions[i], displays[i], choices.Any(c => c.Included &&
                     Geometry.Screen(c.Item, displays) == displays[i]));
             foreach (var tile in Tiles(frames)) painter.Window(tile, tile.Index == index);
             if (gesture != null)
@@ -203,7 +206,7 @@ internal sealed partial class VisualEditor
             cairo_stroke(cr);
         }
 
-        internal void Panel()
+        internal int Panel()
         {
             var sample = gtk_widget_create_pango_layout(widget, "Mg");
             pango_layout_get_pixel_size(sample, out _, out int height);
@@ -221,22 +224,21 @@ internal sealed partial class VisualEditor
             cairo_fill(cr);
             bool focus = gtk_widget_has_focus(widget) != 0;
             Outline(r, 5, focus ? accent : text, focus ? 1 : .15, focus ? 2 : 1);
+            return captionHeight;
         }
 
-        internal void Screen(Rect frame, Display display, bool occupied)
+        internal void Screen(Rect frame, Rect label, Display display, bool occupied)
         {
-            const double pad = 1;
-            var bezel = new Rect(frame.X - pad, frame.Y - pad, frame.Width + pad * 2, frame.Height + pad * 2);
-            Shape(bezel, 5);
+            Shape(frame, 0);
             Ink(text, .065);
             cairo_fill(cr);
-            Outline(bezel, 5, text, .6, 1);
+            Outline(frame, 0, text, .6, 1);
             if (!occupied && frame.Width > 80 && frame.Height > captionHeight)
                 Label("No windows", frame.X, frame.Y + (frame.Height - captionHeight + 8) / 2, frame.Width, text, true);
-            if (frame.Width < 26) return;
-            var caption = display.Label + (display.Primary && frame.Width >= 145 ? " · Primary" : "");
-            if (frame.Width >= (display.Primary ? 230 : 170)) caption += $" · {display.Work.W} × {display.Work.H}";
-            Label(caption, frame.X, frame.Bottom + 6, frame.Width, text, true);
+            if (label.Width < 26) return;
+            var caption = display.Label + (display.Primary && label.Width >= 145 ? " · Primary" : "");
+            if (label.Width >= (display.Primary ? 230 : 170)) caption += $" · {display.Bounds.W} × {display.Bounds.H}";
+            Label(caption, label.X, label.Y, label.Width, text, true);
         }
 
         internal void Guide(Rect r, bool vertical)

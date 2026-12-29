@@ -24,6 +24,7 @@ internal partial class VisualEditor : UserControl
     readonly Dictionary<Display, TextBlock> emptyDisplays = [];
 
     readonly Layout? original;
+    static bool sidebarFirst; // Session preference shared by successive workspace editors.
     bool layoutChanged;
     internal bool HasChanges => layoutChanged || WorkspaceName.Text != (original?.Name ?? "") ||
         FocusMode.IsChecked != (original?.FocusMode ?? false);
@@ -53,6 +54,13 @@ internal partial class VisualEditor : UserControl
                     Minimized = State.SelectedIndex >= 2, NormalPlacement = null });
         };
         Reset.Click += (_, _) => { if (Current != null) Change(Current.Original); };
+        MoveSidebar.Click += (_, _) =>
+        {
+            sidebarFirst = !sidebarFirst;
+            Reflow();
+            MoveSidebar.UpdateLayout();
+            MoveSidebar.BringIntoView();
+        };
         Viewport.SizeChanged += (_, _) => Reflow();
         LayoutArea.SizeChanged += (_, _) => Reflow();
         EditArea.SizeChanged += (_, _) => ReflowTools();
@@ -102,13 +110,26 @@ internal partial class VisualEditor : UserControl
         NameColumn.Width = new(Math.Clamp(width * .18, 110, 270));
         RenameLabel.Visibility = width < FontSize * 22 ? Visibility.Collapsed : Visibility.Visible;
         bool stacked = LayoutArea.ActualWidth < FontSize * 46;
-        InspectorColumn.Width = new(stacked ? 0 : 12 + Math.Max(FontSize * 15, Math.Min(width * .21, 350)));
+        double listWidth = stacked ? 0 : 12 + Math.Max(FontSize * 15, Math.Min(width * .21, 350));
+        LeftSidebar.Width = new(sidebarFirst ? listWidth : 0);
+        RightSidebar.Width = new(sidebarFirst ? 0 : listWidth);
         // Leave enough of the editor visible to reach the outer scroll bar below the window list.
         double listHeight = Math.Max(56 + FontSize * 3, Math.Min(Viewport.ActualHeight * .45, FontSize * 12));
-        InspectorRow.Height = stacked ? new(listHeight) : new(0);
-        Grid.SetColumn(Inspector, stacked ? 0 : 1);
-        Grid.SetRow(Inspector, stacked ? 0 : 1);
-        Inspector.Margin = stacked ? new(0, 0, 0, 10) : new(12, 0, 0, 0);
+        TopSidebar.Height = new(stacked && sidebarFirst ? listHeight : 0);
+        BottomSidebar.Height = new(stacked && !sidebarFirst ? listHeight : 0);
+        int side = sidebarFirst ? 0 : 2;
+        Grid.SetColumn(Inspector, stacked ? 1 : side);
+        Grid.SetRow(Inspector, stacked ? side : 1);
+        Inspector.Margin = stacked
+            ? (sidebarFirst ? new Thickness(0, 0, 0, 10) : new Thickness(0, 10, 0, 0))
+            : (sidebarFirst ? new Thickness(0, 0, 12, 0) : new Thickness(12, 0, 0, 0));
+        var (glyph, direction) = stacked
+            ? (sidebarFirst ? ("\uE74B", "bottom") : ("\uE74A", "top"))
+            : (sidebarFirst ? ("\uE72A", "right") : ("\uE72B", "left"));
+        MoveSidebar.Content = glyph;
+        var caption = $"Move Windows panel to the {direction}";
+        MoveSidebar.ToolTip = caption;
+        AutomationProperties.SetName(MoveSidebar, caption);
     }
 
     void ReflowTools()
@@ -208,7 +229,9 @@ internal partial class VisualEditor : UserControl
         emptyDisplays.Clear();
         Board.Children.Add(vertical);
         Board.Children.Add(horizontal);
-        frames = Geometry.Frames(displays, Board.RenderSize);
+        double captionHeight = Math.Ceiling(Math.Max(12, FontSize * .9) * 1.5) + 6;
+        frames = Geometry.Frames(displays, Board.RenderSize, captionHeight);
+        var captions = Geometry.Captions(frames, Board.ActualWidth);
         for (int i = 0; i < displays.Length; i++)
         {
             var display = displays[i];
@@ -219,24 +242,25 @@ internal partial class VisualEditor : UserControl
                 Style = (Style)FindResource("CaptionText"), TextTrimming = TextTrimming.CharacterEllipsis
             };
             emptyDisplays.Add(display, empty);
-            var bezel = new Border { CornerRadius = new(5), BorderThickness = new(1), Child = empty };
+            var bezel = new Border { BorderThickness = new(1), Child = empty };
             bezel.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDefaultBrush");
             bezel.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
-            Locate(bezel, Rect.Inflate(frame, 1, 1));
+            Locate(bezel, frame);
             Board.Children.Add(bezel);
             string name = display.Label + (display.Primary ? " · Primary" : "");
-            string pixels = $"{display.Work.W} × {display.Work.H}";
+            var caption = captions[i];
+            string pixels = $"{display.Bounds.W} × {display.Bounds.H}";
             var label = new TextBlock
             {
                 TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-                Width = frame.Width, ToolTip = $"{name}  {pixels}"
+                Width = caption.Width, ToolTip = $"{name}  {pixels}"
             };
             label.SetResourceReference(FontSizeProperty, "EditorCaptionSize");
             label.Inlines.Add(new Run("\uE7F4") { FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets") });
             label.Inlines.Add(new Run("  " + name) { FontWeight = FontWeights.SemiBold });
-            if (frame.Width > FontSize * 16) label.Inlines.Add("  " + pixels);
-            Canvas.SetLeft(label, frame.Left);
-            Canvas.SetTop(label, frame.Bottom + 8);
+            if (caption.Width > FontSize * 16) label.Inlines.Add("  " + pixels);
+            Canvas.SetLeft(label, caption.X);
+            Canvas.SetTop(label, caption.Y);
             Board.Children.Add(label);
         }
         for (int i = 0; i < choices.Count; i++)
