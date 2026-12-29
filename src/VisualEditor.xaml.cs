@@ -4,6 +4,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using Geometry = Jam.VisualEditorGeometry;
 
@@ -20,6 +21,7 @@ internal partial class VisualEditor : UserControl
     Rect[] BoardFrames => frames;
     bool SnapEnabled => Snap.IsChecked == true;
     readonly Border vertical = Guide(), horizontal = Guide();
+    readonly Dictionary<Display, TextBlock> emptyDisplays = [];
 
     readonly Layout? original;
     bool layoutChanged;
@@ -51,8 +53,9 @@ internal partial class VisualEditor : UserControl
                     Minimized = State.SelectedIndex >= 2, NormalPlacement = null });
         };
         Reset.Click += (_, _) => { if (Current != null) Change(Current.Original); };
+        Viewport.SizeChanged += (_, _) => Reflow();
         LayoutArea.SizeChanged += (_, _) => Reflow();
-        Tools.SizeChanged += (_, _) => ReflowTools();
+        EditArea.SizeChanged += (_, _) => ReflowTools();
         Board.SizeChanged += (_, _) => DrawMonitors();
         Board.MouseLeftButtonDown += (_, _) => Board.Focus();
         Board.MouseMove += (_, e) =>
@@ -66,42 +69,67 @@ internal partial class VisualEditor : UserControl
         };
         Board.LostMouseCapture += (_, _) => EndDrag();
         Board.PreviewKeyDown += Navigate;
+        Reflow();
         SelectWindow(-1);
+    }
+
+    internal Action? SaveDraft { get; set; }
+
+    internal void HandleShortcut(KeyEventArgs e)
+    {
+        if (gesture != null || e.OriginalSource is ComboBox { IsDropDownOpen: true } or ComboBoxItem) return;
+        if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None && Rename.IsVisible)
+            Rename.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
+            SaveDraft?.Invoke();
+        else return;
+        e.Handled = true;
+    }
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property != FontSizeProperty || LayoutArea == null) return;
+        Reflow();
+        ReflowTools();
     }
 
     void Reflow()
     {
-        bool stacked = LayoutArea.ActualWidth < FontSize * 51;
-        InspectorColumn.Width = stacked ? new(0) : new(28, GridUnitType.Star);
-        InspectorRow.Height = stacked ? new(FontSize * 13) : new(0);
+        Resources["EditorCaptionSize"] = Math.Max(12, FontSize * .9);
+        Resources["EditorHeadingSize"] = FontSize * 1.15;
+        var width = LayoutArea.ActualWidth + 24;
+        NameColumn.Width = new(Math.Clamp(width * .18, 110, 270));
+        RenameLabel.Visibility = width < FontSize * 22 ? Visibility.Collapsed : Visibility.Visible;
+        bool stacked = LayoutArea.ActualWidth < FontSize * 46;
+        InspectorColumn.Width = new(stacked ? 0 : 12 + Math.Max(FontSize * 15, Math.Min(width * .21, 350)));
+        // Leave enough of the editor visible to reach the outer scroll bar below the window list.
+        double listHeight = Math.Max(56 + FontSize * 3, Math.Min(Viewport.ActualHeight * .45, FontSize * 12));
+        InspectorRow.Height = stacked ? new(listHeight) : new(0);
         Grid.SetColumn(Inspector, stacked ? 0 : 1);
         Grid.SetRow(Inspector, stacked ? 0 : 1);
-        Inspector.Margin = stacked ? new(0, 0, 0, 10) : new(14, 0, 0, 0);
-
-        bool narrow = LayoutArea.ActualWidth < FontSize * 36;
-        FocusColumn.Width = narrow ? new(0) : new(4, GridUnitType.Star);
-        Grid.SetColumn(FocusMode, narrow ? 0 : 1);
-        Grid.SetRow(FocusMode, narrow ? 1 : 0);
-        FocusMode.Margin = narrow ? new(0, 8, 0, 0) : new(0);
+        Inspector.Margin = stacked ? new(0, 0, 0, 10) : new(12, 0, 0, 0);
     }
 
     void ReflowTools()
     {
-        bool compact = Tools.ActualWidth < FontSize * 37;
-        Grid.SetRow(Snap, compact ? 1 : 0);
-        Grid.SetColumn(Snap, compact ? 0 : 1);
-        Snap.Margin = compact ? new(0, 4, 0, 0) : new(16, 0, 0, 0);
+        bool wrap = EditArea.ActualWidth < FontSize * 43;
+        Grid.SetRow(Options, wrap ? 1 : 0);
+        Grid.SetColumn(Options, wrap ? 0 : 1);
+        Options.Margin = wrap ? new(0, 5, 0, 0) : new(10, 0, 0, 0);
+        bool compact = EditArea.ActualWidth < FontSize * 35;
         Grid.SetRow(Reset, compact ? 1 : 0);
         Grid.SetColumn(Reset, compact ? 0 : 2);
         Grid.SetColumnSpan(Reset, compact ? 2 : 1);
-        Reset.Margin = compact ? new(0, 8, 0, 0) : new(12, 0, 0, 0);
+        Reset.Margin = compact ? new(0, 8, 0, 0) : new(10, 0, 0, 0);
     }
 
     void UpdatePreset()
     {
         if (gesture != null) return;
         var (hint, edits) = Plan(QuickLayout.SelectedIndex);
-        PresetHint.Text = hint;
+        PresetHint.Text = edits.Length == 0 ? hint : "Window order  " +
+            string.Join(" → ", edits.Select(edit => edit.Item.Name));
         ArrangeButton.IsEnabled = edits.Length > 0;
     }
 
@@ -146,24 +174,14 @@ internal partial class VisualEditor : UserControl
         }
     }
 
-    sealed record TileIdentity(string Letters, System.Windows.Media.ImageSource? Icon);
-
     ContentControl MakeTile(int index, Live item)
     {
-        var identity = new TileIdentity(WorkspacePreview.Initials(item.Name), null);
         var tile = new ContentControl
         {
             Template = (ControlTemplate)FindResource("WindowTile"),
-            DataContext = identity,
+            Content = AppIcons.Badge(item, 26),
             Focusable = false, IsTabStop = false
         };
-        tile.Loaded += LoadIcon;
-        async void LoadIcon(object sender, RoutedEventArgs args)
-        {
-            tile.Loaded -= LoadIcon;
-            if (await AppIcons.LoadAsync(item.App) is { } icon)
-                tile.DataContext = identity with { Icon = icon };
-        }
         tile.MouseLeftButtonDown += (_, e) =>
         {
             bool resize = e.OriginalSource is Border { Name: "Grip" };
@@ -187,6 +205,7 @@ internal partial class VisualEditor : UserControl
     {
         Board.ReleaseMouseCapture();
         Board.Children.Clear();
+        emptyDisplays.Clear();
         Board.Children.Add(vertical);
         Board.Children.Add(horizontal);
         frames = Geometry.Frames(displays, Board.RenderSize);
@@ -194,16 +213,28 @@ internal partial class VisualEditor : UserControl
         {
             var display = displays[i];
             var frame = frames[i];
-            var bezel = new Border { CornerRadius = new(10), BorderThickness = new(2) };
-            bezel.SetResourceReference(Border.BorderBrushProperty, "TextFillColorSecondaryBrush");
-            Locate(bezel, Rect.Inflate(frame, 4, 4));
+            var empty = new TextBlock
+            {
+                Text = "No windows", HorizontalAlignment = HorizontalAlignment.Center,
+                Style = (Style)FindResource("CaptionText"), TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            emptyDisplays.Add(display, empty);
+            var bezel = new Border { CornerRadius = new(5), BorderThickness = new(1), Child = empty };
+            bezel.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDefaultBrush");
+            bezel.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+            Locate(bezel, Rect.Inflate(frame, 1, 1));
             Board.Children.Add(bezel);
+            string name = display.Label + (display.Primary ? " · Primary" : "");
+            string pixels = $"{display.Work.W} × {display.Work.H}";
             var label = new TextBlock
             {
-                Text = $"{display.Label}{(display.Primary ? "  ·  Primary" : "")}  ·  {display.Work.W} × {display.Work.H}",
                 TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-                Width = frame.Width
+                Width = frame.Width, ToolTip = $"{name}  {pixels}"
             };
+            label.SetResourceReference(FontSizeProperty, "EditorCaptionSize");
+            label.Inlines.Add(new Run("\uE7F4") { FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets") });
+            label.Inlines.Add(new Run("  " + name) { FontWeight = FontWeights.SemiBold });
+            if (frame.Width > FontSize * 16) label.Inlines.Add("  " + pixels);
             Canvas.SetLeft(label, frame.Left);
             Canvas.SetTop(label, frame.Bottom + 8);
             Board.Children.Add(label);
@@ -214,6 +245,14 @@ internal partial class VisualEditor : UserControl
             Board.Children.Add(choices[i].Tile);
             DrawTile(i);
         }
+        UpdateEmptyDisplays();
+    }
+
+    void UpdateEmptyDisplays()
+    {
+        foreach (var (display, empty) in emptyDisplays)
+            empty.Visibility = choices.Any(choice => choice.Included && Geometry.Screen(choice.Item, displays) == display)
+                ? Visibility.Collapsed : Visibility.Visible;
     }
 
     void DrawTile(int i)
@@ -221,12 +260,11 @@ internal partial class VisualEditor : UserControl
         var item = choices[i].Item;
         var screen = Geometry.Screen(item, displays);
         var tile = choices[i].Tile;
-        var name = $"{i + 1}. {item.Name}";
-        var state = item.Minimized ? "Minimized" : item.Maximized ? "Maximized" : "";
         var bounds = Geometry.Preview(item, screen, frames[Array.IndexOf(displays, screen)]);
-        tile.Content = bounds.Width < 5 * FontSize ? $"{i + 1}" :
-            state == "" || bounds.Width < 14 * FontSize ? name : $"{name}  ·  {state}";
-        tile.ToolTip = $"{name}  ·  {item.Position}";
+        tile.DataContext = item.Name;
+        ((FrameworkElement)tile.Content).Visibility = bounds.Height < 78 || bounds.Width < 36
+            ? Visibility.Collapsed : Visibility.Visible;
+        tile.ToolTip = $"{item.Name}  ·  {item.Position}";
         AutomationProperties.SetName(tile, tile.ToolTip.ToString());
         Locate(tile, bounds);
     }
@@ -242,20 +280,24 @@ internal partial class VisualEditor : UserControl
         {
             UpdatePreset();
             Monitor.SelectedIndex = State.SelectedIndex = -1;
+            ActiveIcon.Content = null;
             ActiveName.Text = "";
             Details.Text = "Check a window to add it to the layout.";
             AutomationProperties.SetName(Board, Details.Text);
             return;
         }
         Current.Row.BringIntoView();
-        ActiveName.Text = $"{index + 1}. {Current.Item.Name}";
+        ActiveIcon.Content = AppIcons.Badge(Current.Item, 18);
+        ActiveName.Text = Current.Item.Name;
         ShowPlacement();
     }
 
     void Change(Live item)
     {
         if (Current == null || Current.Item == item) return;
+        bool transferred = Current.Item.Screen != item.Screen;
         Current.Item = item;
+        if (transferred) UpdateEmptyDisplays();
         RefreshWindow(index);
         ShowPlacement();
     }
@@ -278,9 +320,9 @@ internal partial class VisualEditor : UserControl
         updating = false;
         Reset.IsEnabled = item != Current?.Original;
         UpdatePreset();
-        var fallback = screen.Id != item.Screen.Id ? "Saved display disconnected. Preview on " : "";
-        Details.Text = $"{fallback}{screen.Label}  ·  Left {box.X - screen.Work.X}  ·  Top {box.Y - screen.Work.Y}  ·  {box.W} × {box.H}";
-        AutomationProperties.SetName(Board, $"{item.Name}, {Details.Text}");
+        var fallback = screen.Id != item.Screen.Id ? $"Saved display disconnected. Preview on {screen.Label}  ·  " : "";
+        Details.Text = $"{fallback}{box.W} × {box.H} · X {box.X - screen.Work.X} Y {box.Y - screen.Work.Y}";
+        AutomationProperties.SetName(Board, $"{item.Name}, {screen.Label}, {item.StateLabel}, {Details.Text}");
     }
 
     void Navigate(object sender, KeyEventArgs e)

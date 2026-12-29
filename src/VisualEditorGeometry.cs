@@ -31,10 +31,14 @@ internal static class VisualEditorGeometry
         int width = areas.Max(a => a.X + a.W) - left, height = areas.Max(a => a.Y + a.H) - top;
         double scale = Math.Min(size.Width / width, size.Height / height);
         double x = (size.Width - width * scale) / 2, y = (size.Height - height * scale) / 2;
+        bool labelSpace = areas.All(a => a.Y == top) && y >= 22;
         return areas.Select(a =>
         {
-            // Leave space around each work area for the bezel and display label.
-            double fit = Math.Max(scale * .5, Math.Min(scale - 16d / a.W, scale - 44d / a.H));
+            // A horizontal row can use the space below the displays for labels.
+            // Stacked displays need a separate label gap inside each frame.
+            double fit = Math.Max(scale * .5, labelSpace
+                ? scale - Math.Clamp(a.W * scale * .07, 16, 36) / a.W
+                : Math.Min(scale - 16d / a.W, scale - 44d / a.H));
             return new Rect(x + (a.X - left) * scale + a.W * (scale - fit) / 2,
                 y + (a.Y - top) * scale + a.H * (scale - fit) / 2 - Math.Min(14, a.H * (scale - fit) / 3),
                 a.W * fit, a.H * fit);

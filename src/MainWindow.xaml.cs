@@ -23,7 +23,6 @@ public partial class MainWindow : Window
         pendingUndo is { } pending && pending.Owner == item ? pending.Windows : null;
 
     Layout[] layouts = [];
-    Layout? lastEdited;
     CancellationTokenSource? active;
     bool closed, onList;
     bool HasUnsavedChanges => EditorHost.Content is VisualEditor { HasChanges: true };
@@ -36,9 +35,7 @@ public partial class MainWindow : Window
         this.store = store;
         this.desktop = desktop;
         this.confirm = confirm ?? Confirm;
-        Scroll.SizeChanged += (_, _) =>
-            Resources["GalleryPreviewHeight"] = Math.Clamp(Scroll.ActualHeight - 96, 110, 184);
-        SizeChanged += (_, _) => ScaleHeading();
+        InitializeBrowser();
         InitializeAppearance();
         InitializeCornerInput();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 12);
@@ -62,8 +59,27 @@ public partial class MainWindow : Window
         Closing += (_, e) => e.Cancel = !Discard();
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape) return;
+            // A held key must not undo a just-applied layout or re-enter an editor.
+            if (e.IsRepeat && e.Key is Key.Enter or Key.F2 or Key.F4 or Key.Escape)
+            {
+                e.Handled = true;
+                return;
+            }
+            if (e.Key != Key.Escape)
+            {
+                if (active == null && EditorHost.Content is VisualEditor visual) visual.HandleShortcut(e);
+                else if (onList && active == null) e.Handled = BrowseKey(e.Key, Keyboard.Modifiers);
+                return;
+            }
             if (e.OriginalSource is ComboBox { IsDropDownOpen: true } or ComboBoxItem) return;
+            if (onList && active == null && (Search.IsKeyboardFocusWithin || Search.Text.Length > 0 || browser.Filter != 0))
+            {
+                filters.SelectedIndex = 0;
+                Search.Clear();
+                FocusSelection();
+                e.Handled = true;
+                return;
+            }
             if (EditorHost.Content is VisualEditor editor && editor.CancelGesture())
             {
                 e.Handled = true;
@@ -105,22 +121,16 @@ public partial class MainWindow : Window
         {
             int scale = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility",
                 "TextScaleFactor", 100) as int? ?? 100;
-            FontSize = Math.Max(SystemFonts.MessageFontSize, 14 * Math.Clamp(scale, 100, 225) / 100d);
+            FontSize = Math.Max(SystemFonts.MessageFontSize, 13 * Math.Clamp(scale, 100, 225) / 100d);
         }
         catch (Exception) { FontSize = SystemFonts.MessageFontSize; }
     }
-
-    // Leave the list scrollable when large text and a small window coincide.
-    void ScaleHeading() => Heading.FontSize = Math.Clamp(ActualWidth / 20, FontSize, FontSize * 2);
 
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (e.Property != FontSizeProperty || Heading == null) return;
-        ScaleHeading();
-        Resources["GalleryTitleSize"] = FontSize * 1.22;
-        Resources["GalleryCaptionSize"] = FontSize * .94;
-        Resources["GalleryBadgeSize"] = FontSize * .9;
+        ScaleBrowser();
     }
 
     bool Confirm(string question) => MessageBox.Show(this, question, Title,
@@ -152,10 +162,17 @@ public partial class MainWindow : Window
         // Deleting that workspace discards its snapshot.
         if (pendingUndo is { } pending && !next.Contains(pending.Owner))
             pendingUndo = replacement == null ? null : pending with { Owner = replacement };
-        if (EditorHost.Content is VisualEditor || (lastEdited != null && !next.Contains(lastEdited)))
-            lastEdited = replacement;
         layouts = next;
-        Home();
+        if (replacement != null)
+        {
+            browser.Selected = replacement;
+            if (!browser.Visible(layouts, Connected()).Contains(replacement))
+            {
+                browser.Filter = 0;
+                Search.Clear();
+            }
+        }
+        Home(replacement);
         return true;
     }
 
@@ -163,21 +180,28 @@ public partial class MainWindow : Window
     {
         onList = false;
         BrandBar.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
-        // Let editor instructions use the full width below the tools on narrow windows.
-        Grid.SetColumnSpan(Hint, editing ? 2 : 1);
-        Grid.SetRowSpan(HeadingTools, editing ? 1 : 2);
+        EditorBack.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        SearchBox.Visibility = LayoutCount.Visibility = Visibility.Collapsed;
+        BrowseArea.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        TitleRow.Margin = editing ? new(0, 10, 0, 12) : new(0, 8, 0, 8);
+        Bottom.Margin = editing ? new(0, 6, 0, 0) : new(0, 10, 0, 0);
+        EditorHeadingContent.Children.Clear();
+        EditorActions.Children.Clear();
+        ListHeading.Content = InspectorScroll.Content = null;
+        cards.Clear();
+        SetDocking(0);
         // Keep the same controls and handlers when switching between pages.
         var tools = editing ? HeadingTools : BrandTools;
         if (AppearanceTools.Parent != tools)
         {
             ((Panel)AppearanceTools.Parent).Children.Remove(AppearanceTools);
-            tools.Children.Insert(editing ? 0 : tools.Children.Count, AppearanceTools);
+            tools.Children.Insert(editing ? 1 : tools.Children.Count, AppearanceTools);
         }
         Heading.Text = title;
         Hint.Text = hint;
         Hint.Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         HomeTools.Children.Clear();
-        Rows.Gallery = false;
+        Rows.List = Rows.Gallery = false;
         Actions.Children.Clear();
         EditorHost.Content = null;
         EditorHost.Visibility = Visibility.Collapsed;
@@ -186,6 +210,8 @@ public partial class MainWindow : Window
         Footer.Children.Clear();
         Footer.LastChildFill = true;
         Tell("");
+        if (editing) StatusLine(Connected(), false);
+        ScaleBrowser();
         back = null;
         Scroll.ScrollToHome();
     }
@@ -200,7 +226,7 @@ public partial class MainWindow : Window
 
     static Button Command(string label, Action click, bool primary = false, string? forName = null)
     {
-        var button = new Button { Content = label, Padding = new(15, 6, 15, 6), Margin = new(8, 1, 1, 1),
+        var button = new Button { Content = label, Padding = new(10, 3, 10, 3), Margin = new(6, 0, 0, 0), MinHeight = 30,
             VerticalAlignment = VerticalAlignment.Center };
         if (primary) button.SetResourceReference(StyleProperty, "AccentButtonStyle");
         AutomationProperties.SetName(button, forName == null ? label : $"{label} {forName}");
@@ -232,68 +258,26 @@ public partial class MainWindow : Window
         panel.Children.Add(child);
     }
 
-    void Home(Layout? selected = null)
+    internal static Button ToolButton(string glyph, string label, string tooltip, Action click)
     {
-        if (returnToTray)
-        {
-            returnToTray = false;
-            if (tray?.Available == true) Hide();
-        }
-        Page("Workspaces", "");
-        var create = Command("+  New workspace", () => Edit(null), true);
-        create.MinHeight = 38;
-        create.FontWeight = FontWeights.SemiBold;
-        create.Margin = new(8, 0, 1, 2);
-        Actions.Children.Add(create);
-        var open = Command("Open Visual Editor", () =>
-        {
-            if (layouts.Length > 0) Edit(lastEdited ?? layouts[0]);
-        });
-        open.Margin = new(8, 0, 14, 0);
-        open.IsEnabled = layouts.Length > 0;
-        if (!open.IsEnabled)
-        {
-            open.ToolTip = "Save your first workspace to edit it here.";
-            ToolTipService.SetShowOnDisabled(open, true);
-        }
-        HomeTools.Children.Add(open);
-        if (layouts.Length == 0)
-        {
-            var intro = new StackPanel { Margin = new(12, 30, 12, 38), HorizontalAlignment = HorizontalAlignment.Center };
-            var symbol = Text("\uECA5");
-            symbol.FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-            symbol.FontSize = 52;
-            symbol.HorizontalAlignment = HorizontalAlignment.Center;
-            symbol.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
-            intro.Children.Add(symbol);
-            var title = Text("Start with your windows in place", bold: true);
-            title.HorizontalAlignment = HorizontalAlignment.Center;
-            title.FontSize = FontSize * 1.35;
-            title.Margin = new(0, 15, 0, 9);
-            intro.Children.Add(title);
-            var tip = Text("Open and arrange your apps, then choose New workspace.\nPick the windows to remember and give the layout a name.", true);
-            tip.TextAlignment = TextAlignment.Center;
-            intro.Children.Add(tip);
-            Rows.Children.Add(Card(intro));
-        }
-        onList = true;
-        var displays = Connected();
-        Button focus = create;
-        Rows.Gallery = layouts.Length > 0;
-        for (int i = 0; i < layouts.Length; i++)
-        {
-            var card = WorkspaceCard(layouts[i], displays, i, out var action);
-            Rows.Children.Add(card);
-            if (layouts[i] == selected) focus = action;
-        }
-        if (tray?.Available == true)
-        {
-            var hide = Command("Hide to tray", Hide);
-            hide.ToolTip = "Right-click the JAM WorkSpaces icon in the notification area to apply, undo or capture a workspace.";
-            Right(Footer, hide);
-        }
-        Footer.Children.Add(Text("Saved on this PC  ·  Other apps stay open", true));
-        focus.Focus();
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        if (glyph.Length > 0)
+            content.Children.Add(new TextBlock
+            {
+                Text = glyph, FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new(0, 0, label.Length == 0 ? 0 : 6, 0)
+            });
+        if (label.Length > 0) content.Children.Add(Text(label));
+        var button = Command(label, click);
+        button.SetResourceReference(StyleProperty, "FlatButton");
+        button.Margin = new(2, 0, 0, 0);
+        button.Padding = new(label.Length == 0 ? 3 : 8, 3, label.Length == 0 ? 3 : 8, 3);
+        button.MinWidth = 30;
+        button.Content = content;
+        button.ToolTip = tooltip;
+        AutomationProperties.SetName(button, label.Length == 0 ? tooltip : label);
+        return button;
     }
 
     static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
@@ -301,8 +285,11 @@ public partial class MainWindow : Window
     async Task QuickUpdate(Layout item)
     {
         if (active != null) return;
+        browser.Selected = item;
+        ShowSelection();
         using var cancel = active = new();
-        HomeTools.IsEnabled = Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = false;
+        SearchBox.IsEnabled = Inspector.IsEnabled = HomeTools.IsEnabled =
+            Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = false;
         Tell("Finding matching windows… Press Esc to cancel.");
         try
         {
@@ -337,7 +324,8 @@ public partial class MainWindow : Window
         finally
         {
             active = null;
-            HomeTools.IsEnabled = Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = true;
+            SearchBox.IsEnabled = Inspector.IsEnabled = HomeTools.IsEnabled =
+                Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = true;
         }
     }
 

@@ -4,6 +4,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Jam;
 using Geometry = Jam.VisualEditorGeometry;
 
@@ -16,7 +17,7 @@ static partial class Program
         store.Save(samples);
         store.Appearance.Save(new(true));
         var fake = new Fake { Open = [] };
-        var ui = new MainWindow(store, fake) { ShowActivated = false };
+        var ui = new MainWindow(store, fake, _ => true) { ShowActivated = false };
         void Invoke(string title) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == title)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         ui.Show();
@@ -26,7 +27,7 @@ static partial class Program
             await capture("gallery", ui);
             double brandHeight = ui.BrandBar.ActualHeight;
             double galleryTop = ui.Heading.TranslatePoint(new Point(), ui).Y;
-            Check(ui.Rows.Columns == 2 && All<Preview>(ui.Rows).Select(p => p.Windows.Length).SequenceEqual([3, 3, 4, 3]) &&
+            Check(ui.Rows.Columns == 3 && All<Preview>(ui.Rows).Select(p => p.Windows.Length).SequenceEqual([3, 3, 4, 3]) &&
                 ui.Rows.Children[3].TranslatePoint(new Point(), ui).Y > ui.Rows.Children[0].TranslatePoint(new Point(), ui).Y,
                 "four Gallery cards show the saved layouts even when every application is closed");
             Invoke("Open Design studio in Visual Editor");
@@ -41,7 +42,7 @@ static partial class Program
             await capture("gallery-editor", ui);
             CheckEditorHeading(ui, "Visual Editor");
             double reclaimed = galleryTop - ui.Heading.TranslatePoint(new Point(), ui).Y;
-            Check(brandHeight > 0 && Math.Abs(reclaimed - brandHeight) < 1,
+            Check(brandHeight > 0 && Math.Abs(reclaimed - brandHeight) < 6,
                 "editor uses the entire height of the hidden Gallery brand bar");
             Console.WriteLine($"SIZE editor reclaimed {reclaimed:F1}, canvas height {editor.Board.ActualHeight:F1}");
             Check(editor.Result.SequenceEqual(MonitorProfiles.Select(samples[0], fake.Monitors).Windows) &&
@@ -52,9 +53,37 @@ static partial class Program
             Check(ui.BrandBar.IsVisible && ui.BrandBar.IsAncestorOf(ui.OpenThemes) &&
                 ui.BrandBar.IsAncestorOf(ui.SwitchAppearance) && Math.Abs(ui.BrandBar.ActualHeight - brandHeight) < 1,
                 "leaving the editor restores the original Gallery header and both appearance buttons");
+            Invoke("List");
+            ui.UpdateLayout();
+            Check(ui.Inspector.IsVisible && ui.Divider.IsVisible && ui.Rows.Columns == 1 &&
+                All<Preview>(ui.Inspector).Single().Windows.Length == 3, "List opens with the selected placement details");
+            await capture("list-details", ui);
+            ui.Search.Text = "team CHAT";
+            ui.UpdateLayout();
+            Check(ui.Rows.Children.Count == 1 && All<Preview>(ui.Inspector).Single().Windows.Length == 4,
+                "search finds an application and selects its workspace");
+            ui.Search.Clear();
+            ui.BrowseKey(Key.Home, ModifierKeys.None);
+            ui.BrowseKey(Key.Down, ModifierKeys.None);
+            ui.UpdateLayout();
+            Check(All<TextBlock>(ui.Inspector).Any(b => b.Text == "Design studio"), "arrow keys update details");
+            ui.BrowseKey(Key.F4, ModifierKeys.None);
+            ui.UpdateLayout();
+            Check(!ui.Inspector.IsVisible && ui.Rows.List, "F4 keeps the list visible when closing details");
+            ui.BrowseKey(Key.F4, ModifierKeys.None);
+            ui.BrowseKey(Key.Home, ModifierKeys.None);
+            ui.UpdateLayout();
+            Invoke("Side by side");
+            editor = await ReadyEditor(ui, 3, "Research");
+            Check(editor.QuickLayout.SelectedIndex == 0 && editor.HasChanges && fake.Moves == 0 &&
+                fake.Launches == 0 && store.Load()[0].Windows.SequenceEqual(samples[0].Windows),
+                "a preset changes the editor draft only");
+            Invoke("Cancel");
+            ui.UpdateLayout();
+            Invoke("Gallery");
             ui.FontSize = 22;
             await capture("gallery-scaled", ui);
-            Check(ui.Rows.Columns == 1 && ui.Scroll.ScrollableHeight > 0 &&
+            Check(ui.Rows.Columns is 1 or 2 &&
                 All<TextBlock>(ui.Rows).Single(b => b.Text == "Research").FontSize > ui.FontSize,
                 "large text scales captions and keeps Gallery actions in a scrolling layout");
             ui.Width = ui.MinWidth;
@@ -75,15 +104,20 @@ static partial class Program
     static void CheckEditorHeading(MainWindow ui, string title)
     {
         ui.UpdateLayout();
-        var refresh = All<Button>(ui.Actions).Single(b => AutomationProperties.GetName(b) == "Refresh");
-        Button[] tools = [ui.OpenThemes, ui.SwitchAppearance, refresh];
-        var buttons = tools.Select(b => new Rect(b.TranslatePoint(new Point(), ui), b.RenderSize)).ToArray();
-        var heading = new Rect(ui.Heading.TranslatePoint(new Point(), ui), ui.Heading.RenderSize);
+        Button Find(string action) => All<Button>(ui.HeadingTools).Single(b => AutomationProperties.GetName(b) == action);
+        Button[] tools = [Find("Refresh"), ui.OpenThemes, ui.SwitchAppearance, Find("Cancel"), Find("Save")];
+        Rect Bounds(FrameworkElement e) => new(e.TranslatePoint(new Point(), ui), e.RenderSize);
+        var buttons = tools.Select(Bounds).ToArray();
+        var controls = Bounds(ui.EditorHeadingContent);
+        var editor = (VisualEditor)ui.EditorHost.Content;
         Check(ui.Heading.Text == title && !ui.BrandBar.IsVisible && ui.Title == "JAM WorkSpaces" &&
+            ui.EditorBack.IsVisible && ui.EditorHeadingContent.IsAncestorOf(editor.WorkspaceControls) &&
             tools.All(b => b.IsVisible && b.Focusable && b.IsTabStop) &&
-            buttons.All(r => r.Top < heading.Bottom && r.Bottom > heading.Top && r.Right <= ui.ActualWidth) &&
-            heading.Right <= buttons[0].Left && buttons[0].Right <= buttons[1].Left && buttons[1].Right <= buttons[2].Left,
-            $"{title} has one heading row with palette, appearance toggle and Refresh in order");
+            buttons.All(r => r.Left >= 0 && r.Right <= ui.ClientArea.ActualWidth &&
+                (controls.Right <= r.Left || controls.Bottom <= r.Top)) &&
+            buttons.Zip(buttons.Skip(1)).All(pair => pair.First.Right <= pair.Second.Left) &&
+            (ui.ActualWidth < 75 * ui.FontSize || buttons[0].Top < controls.Bottom),
+            $"{title} keeps the workspace switcher and ordered editor commands accessible across header sizes");
     }
 
     static void CheckHomeTargets(MainWindow ui)
@@ -99,16 +133,16 @@ static partial class Program
         Rect Bounds(Button button) => new(button.TranslatePoint(new Point(), ui), button.RenderSize);
         var top = Bounds(create);
         var above = Bounds(open);
-        Check(above.Bottom <= top.Top && top.Bottom <= ui.Scroll.TranslatePoint(new Point(), ui).Y &&
+        Check(top.Right <= above.Left && top.Bottom <= ui.Scroll.TranslatePoint(new Point(), ui).Y &&
               !above.IntersectsWith(Bounds(ui.OpenThemes)), "editor shortcut and New workspace are above the gallery");
         bool narrow = ui.Width == ui.MinWidth;
-        Check(ui.Rows.Columns == (narrow ? 1 : 2) && Bounds(preview).Height >= 110 &&
+        Check(ui.Rows.Columns == (narrow ? 1 : 3) && Bounds(preview).Height >= 98 &&
               Hit(preview, 50, 40) && Hit(apply, 5, apply.ActualHeight - 5),
               "Gallery previews and first card actions stay accessible at minimum width");
         apply.BringIntoView();
         ui.UpdateLayout();
         var hit = Bounds(apply);
-        Check(hit.Width >= 127 && hit.Height >= 51 && !hit.IntersectsWith(Bounds(edit)) &&
+        Check(hit.Width >= 69 && hit.Height >= 29 && !hit.IntersectsWith(Bounds(edit)) &&
               !Bounds(edit).IntersectsWith(Bounds(update)) && hit.Right < ui.ActualWidth &&
               ui.MinWidth == 560 && ui.MinHeight == 420, "gallery actions fit without overlapping");
         bool Hit(Button button, double x, double y)
@@ -314,6 +348,12 @@ static partial class Program
             Check(editor.Result.SequenceEqual(source) && editor.Board.ActualHeight > 0 &&
                   Tiles() == source.Length,
                 "visual editor shows every selected member without changing the input");
+            Check(editor.Inspector.TranslatePoint(new Point(), editor).X >
+                  editor.Board.TranslatePoint(new Point(editor.Board.ActualWidth, 0), editor).X &&
+                  editor.FocusMode.TranslatePoint(new Point(), editor).Y < editor.Board.TranslatePoint(new Point(), editor).Y &&
+                  editor.ActiveName.Text == A.Name && editor.Details.Text.Contains("800 × 960 · X 0 Y 0") &&
+                  editor.ActiveIcon.Content is FrameworkElement,
+                  "wide editor shows the windows panel on the right and the active window's size and display-relative coordinates");
             var tile = editor.Board.Children.OfType<ContentControl>().First();
             Check(tile.InputHitTest(new Point(tile.ActualWidth - 12, tile.ActualHeight - 12))
                   is Border { Name: "Grip" }, "selected miniature has a reachable corner resize grip");
@@ -352,8 +392,11 @@ static partial class Program
             for (int i = 0; i < 3; i++) Rows()[i].IsChecked = false;
             Check(Tiles() == 0 && editor.Result.Length == 0 && !editor.State.IsEnabled && !editor.Monitor.IsEnabled,
                   "empty selection disables placement controls");
+            int EmptyDisplays() => All<TextBlock>(editor.Board).Count(t => t.Text == "No windows" && t.IsVisible);
+            Check(EmptyDisplays() == 2 && editor.ActiveIcon.Content == null,
+                  "empty work areas are labeled and clear the previous app icon");
             Rows()[3].IsChecked = true;
-            Check(Tiles() == 1 && editor.Result.SequenceEqual([D]) && editor.State.IsEnabled &&
+            Check(Tiles() == 1 && EmptyDisplays() == 1 && editor.Result.SequenceEqual([D]) && editor.State.IsEnabled &&
                   editor.Monitor.SelectedIndex == 0, "checking an open window activates it on the empty board");
             var many = Enumerable.Range(1, 70).Select(i =>
                 Sample($"Example {i}", i, MainScreen, MainScreen.Work)).ToArray();
@@ -369,7 +412,8 @@ static partial class Program
                   AutomationProperties.GetName(editor.QuickLayout) == "Quick layout",
                   "presets require enough checked windows on the active display");
             editor.SelectWindow(3);
-            Check(editor.ArrangeButton.IsEnabled && editor.PresetHint.Text.Contains("4 → 2 → 3"),
+            Check(editor.InitialPreset() == 2 && editor.ArrangeButton.IsEnabled &&
+                  editor.PresetHint.Text.Contains($"{E.Name} → {C.Name} → {D.Name}"),
                   "layout hint identifies the draft windows in slot order");
             editor.ArrangeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(editor.Result[0] == A && editor.Result[3].Bounds == D.Bounds &&

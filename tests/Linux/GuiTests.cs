@@ -14,6 +14,7 @@ static partial class Program
     [DllImport(LIB)] static extern bool gtk_widget_get_sensitive(nint widget);
     [DllImport(LIB)] static extern bool gtk_widget_is_focus(nint widget);
     [DllImport(LIB)] static extern void gtk_widget_draw(nint widget, nint cr);
+    [DllImport(LIB)] static extern void gtk_container_check_resize(nint container);
     [DllImport(LIB)] static extern void gtk_button_clicked(nint button);
     [DllImport(LIB)] static extern void gtk_window_resize(nint window, int width, int height);
     [DllImport(LIB)] static extern bool gtk_widget_translate_coordinates(nint from, nint to, int x, int y, out int left, out int top);
@@ -37,6 +38,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("JAM_WS_TEST_OUTPUT") is not { } folder) return;
         var path = Path.Combine(folder, name + ".png");
         if (File.Exists(path)) throw new IOException("Choose an empty output directory.");
+        // The responsive header may have requested one last allocation on the idle queue.
+        gtk_container_check_resize(window);
         nint surface = cairo_image_surface_create(0, gtk_widget_get_allocated_width(window),
             gtk_widget_get_allocated_height(window));
         nint context = cairo_create(surface);
@@ -58,12 +61,12 @@ static partial class Program
                 "GTK editor command is part of this window");
             return (x, x + gtk_widget_get_allocated_width(button), y + gtk_widget_get_allocated_height(button) / 2);
         }
-        var a = Bounds(palette);
-        var b = Bounds(mode);
-        var c = Bounds(refresh);
+        var a = Bounds(refresh);
+        var b = Bounds(palette);
+        var c = Bounds(mode);
         Check(a.Left >= 0 && a.Right < b.Left && b.Right < c.Left && c.Right <= gtk_widget_get_allocated_width(ui.Window) &&
             Math.Abs(a.Center - c.Center) <= 1 && Math.Abs(b.Center - c.Center) <= 1,
-            "GTK palette and color mode sit together immediately before Refresh");
+            "GTK palette and color mode sit together immediately after Refresh");
     }
 
     static void EditorAppearance(MainWindow ui)
@@ -95,7 +98,10 @@ static partial class Program
     static async Task GalleryTests(string folder)
     {
         var store = new Store(folder);
-        var samples = GallerySamples();
+        var source = GallerySamples();
+        Layout[] samples = [.. source, source[2] with { Name = "Planning" }, source[1] with { Name = "Photo review" },
+            source[0] with { Name = "Meetings" }, source[1] with { Name = "Audio editing" },
+            source[3] with { Name = "Bookkeeping", Monitors = ["Offline"] }];
         store.Save(samples);
         var fake = new Fake { Open = [] };
         var ui = new MainWindow(store, fake, true);
@@ -105,17 +111,71 @@ static partial class Program
                 throw new Exception("Gallery card not mapped");
             return (x, y);
         }
+        async Task Complete()
+        {
+            for (int i = 0; i < 100 && ui.Busy; i++) await Task.Delay(30);
+            Check(!ui.Busy, "GTK card action completed");
+        }
         async Task Click(nint button)
         {
             gtk_button_clicked(button);
-            for (int i = 0; i < 100 && ui.Busy; i++) await Task.Delay(30);
-            Check(!ui.Busy, "GTK card action completed");
+            await Complete();
         }
         try
         {
             await Render(ui, "gallery");
-            Check(ui.Cards.Count == 4 && Position(0).X < Position(1).X && Position(0).Y == Position(1).Y &&
-                Position(2).Y > Position(0).Y, "GTK gallery lays out multiple workspaces side by side");
+            Check(ui.Cards.Count == 9 && Position(0).X < Position(1).X && Position(0).Y == Position(2).Y &&
+                Position(3).Y > Position(0).Y, "GTK gallery lays out three workspaces side by side");
+            Check(ui.HomeKey(0xff54, 0) && ui.Browser.Selected == ui.Layouts[3] &&
+                ui.HomeKey(0xff50, 0) && ui.Browser.Selected == ui.Layouts[0], "GTK gallery keyboard navigation");
+            Check(ui.HomeKey(0xffc1, 0), "F4 opens details");
+            await Render(ui, "workspace-details");
+            Check(ui.Split != 0 && ui.PlacementButtons.Count == 3 && ui.PresetButtons.Count == 4 &&
+                gtk_widget_get_sensitive(ui.PresetButtons[2]) && !gtk_widget_get_sensitive(ui.PresetButtons[3]),
+                "GTK details show selected profile and enable only applicable presets");
+            int position = gtk_paned_get_position(ui.Split);
+            gtk_paned_set_position(ui.Split, position - 30);
+            await Task.Delay(100);
+            Check(gtk_paned_get_position(ui.Split) == position - 30, "GTK details divider resizes");
+            gtk_paned_set_position(ui.Split, position);
+            await Click(ui.DetailsButton);
+            await Render(ui, "workspace-list");
+            Check(ui.Split == 0 && ui.Browser.List && Position(0).Y < Position(1).Y, "GTK full list");
+            await Click(ui.SelectButtons[1]);
+            Check(ui.Browser.Selected == ui.Layouts[1], "GTK list selects without opening the editor");
+            await Click(ui.SortButton);
+            Check(ui.Browser.Sort == 1 && ui.Browser.Selected == ui.Layouts[1], "GTK sort preserves selection");
+            gtk_combo_box_set_active(ui.FilterChoice, 1);
+            Check(ui.Cards.Count == samples.Count(l => l.FocusMode), "GTK Focus filter");
+            Check(ui.HomeKey('f', 4) && gtk_widget_is_focus(ui.SearchEntry), "Ctrl+F focuses search");
+            gtk_entry_set_text(ui.SearchEntry, "no results");
+            Check(ui.Cards.Count == 0 && ui.Browser.Selected == null, "GTK empty search clears selection");
+            gtk_entry_set_text(ui.SearchEntry, "journal");
+            Check(ui.Cards.Count == 2 && ui.HomeKey(0xff54, 0) && gtk_widget_is_focus(ui.SelectButtons[0]),
+                "GTK app search and result focus");
+            Check(ui.HomeKey(0xff1b, 0) && ui.Cards.Count == 9, "Escape clears filters");
+            await Click(ui.SortButton);
+            await Click(ui.SortButton);
+            await Click(ui.SelectButtons[0]);
+            await Click(ui.DetailsButton);
+            gtk_window_resize(ui.Window, 1024, 700);
+            await Render(ui, "workspace-details-small");
+            Check(gtk_widget_get_allocated_width(ui.Window) <= 1024 && gtk_widget_get_allocated_height(ui.Window) <= 700 &&
+                gtk_widget_translate_coordinates(ui.PresetButtons[3], ui.Window, 0, 0, out int right, out int bottom) &&
+                right + gtk_widget_get_allocated_width(ui.PresetButtons[3]) <= 1024 &&
+                bottom + gtk_widget_get_allocated_height(ui.PresetButtons[3]) <= 700,
+                "GTK compact details fit beside the list");
+            await Click(ui.PresetButtons[1]);
+            Check(ui.Editor!.HasChanges && fake.Moves == 0 && fake.Launches == 0 &&
+                store.Load()[0].Name == samples[0].Name, "GTK shortcut opens a draft only");
+            ui.Home();
+            await Click(ui.PlacementButtons[1]);
+            Check(ui.Editor != null && !ui.Editor.HasChanges && fake.Moves == 0, "GTK placement opens an unmodified draft");
+            ui.Home();
+            Check(ui.HomeKey('g', 0) && !ui.Browser.List, "G selects gallery view");
+            await Render(ui, "gallery-small");
+            gtk_window_resize(ui.Window, 1280, 800);
+            await Task.Delay(220);
             await Click(ui.Cards[1].Preview);
             Check(ui.Editor!.Result.SequenceEqual(samples[1].Windows) && !ui.Editor.HasChanges &&
                 fake.Moves == 0 && fake.Launches == 0, "GTK preview opens the correct saved draft with all apps closed");
@@ -142,11 +202,25 @@ static partial class Program
             Check(fake.Moves == 3 && ui.HomeVisible, "GTK Apply acts on its card directly");
             await Click(ui.Cards[1].Apply);
             Check(fake.Moves == 6 && ui.HomeVisible, "GTK Undo restores that card");
+            Check(ui.HomeKey(0xff0d, 0), "GTK Enter applies the selected workspace");
+            await Complete();
+            Check(fake.Moves == 9 && ui.HomeKey(0xff0d, 0), "GTK Enter on an applied workspace runs Undo");
+            await Complete();
+            Check(fake.Moves == 12, "GTK keyboard Undo restores the saved positions");
             gtk_window_resize(ui.Window, 580, 560);
             await Render(ui, "gallery-narrow");
             Check(Position(0).X == Position(1).X && Position(0).Y < Position(1).Y &&
                 gtk_widget_get_allocated_width(ui.Cards[0].Card) < gtk_widget_get_allocated_width(ui.Window),
                 "narrow GTK gallery reflows into one column");
+            Check(ui.HomeKey('l', 0), "L reopens the list");
+            await Render(ui, "workspace-details-narrow");
+            Check(gtk_widget_translate_coordinates(ui.PlacementButtons[0], ui.Window, 0, 0, out _, out int placementY) &&
+                placementY > Position(0).Y + gtk_widget_get_allocated_height(ui.Cards[0].Card),
+                "GTK narrow details stack below the list");
+            Check(ui.HomeKey(0xffbf, 0), "F2 starts rename from the list");
+            await Complete();
+            Check(gtk_widget_is_focus(ui.NameEntry) && Read(ui.NameEntry) == samples[1].Name &&
+                !ui.HasUnsavedChanges, "GTK rename focuses the selected saved name");
         }
         finally { gtk_widget_destroy(ui.Window); }
     }
@@ -171,6 +245,7 @@ static partial class Program
                     await DialogTests(ui);
                     if (dialogsOnly) return;
                     await GalleryTests(Path.Combine(root.FullName, "gallery"));
+                    await EditorDesignTests(Path.Combine(root.FullName, "editor-design"));
                     if (Environment.GetEnvironmentVariable("JAM_WS_TEST_TRAY") == "1")
                     {
                         X11Tests.RequirePrivateDisplay();

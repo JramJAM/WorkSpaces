@@ -32,6 +32,27 @@ static partial class Program
 
     static void LayoutToolsTests()
     {
+        var browser = new WorkspaceBrowser();
+        var samples = GallerySamples();
+        Display[] screens = [MainScreen, Left];
+        browser.Search = "  TEam chat ";
+        Check(browser.Visible(samples, screens).Single() == samples[2], "search the current arrangement by app name");
+        browser.Search = "";
+        browser.Filter = 1;
+        browser.Sort = 2;
+        var focused = browser.Visible(samples, screens);
+        Check(focused.SequenceEqual([samples[3], samples[0]]) && samples[0].Name == "Research",
+            "focus and descending order do not change storage");
+        Check(browser.Move(focused, 8) == samples[0] && browser.Move(focused, -99) == samples[3],
+            "navigation stays inside visible workspaces");
+        browser.Filter = 3;
+        Check(browser.Visible(samples, screens).Single() == samples[1] &&
+            browser.Visible(samples, [MainScreen]).Length == 0 && browser.Selected == null,
+            "display filters follow mapped windows, clearing a missing selection");
+        browser.ToggleDetails();
+        Check(browser.List && browser.Details, "details opens the list from the gallery");
+        browser.ToggleDetails();
+        Check(browser.List && !browser.Details, "details toggles independently in the list");
         var window = D with { Bounds = new(200, 200, 400, 300) };
         var other = E with { Bounds = new(800, 600, 400, 300) };
         Rect frame = new(10, 10, 960, 540);

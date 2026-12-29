@@ -66,6 +66,17 @@ internal partial class VisualEditor
         return true;
     }
 
+    internal int InitialPreset()
+    {
+        if (Current == null) return 0;
+        var screen = Geometry.Screen(Current.Item, displays);
+        var group = choices.Where(c => c.Included && Geometry.Screen(c.Item, displays) == screen).ToArray();
+        if (group.Length >= 4) return 3;
+        if (group.Length == 3) return 2;
+        return group.Length == 2 && group.All(c => Geometry.Visible(c.Item, screen).W > screen.Work.W * .75)
+            ? 1 : 0;
+    }
+
     // Compute all edits before changing any choice. The active window gets the first slot,
     // then checked windows on that display in sidebar order. Leave other displays alone.
     (string Hint, (int Index, Live Item)[] Edits) Plan(int preset)

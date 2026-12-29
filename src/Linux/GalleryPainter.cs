@@ -8,16 +8,41 @@ namespace Jam;
 
 internal sealed partial class VisualEditor
 {
-    internal static nint Preview(Live[] windows, int index, AppearanceController appearance)
+    internal static nint AppIcon(Live window)
     {
         var area = gtk_drawing_area_new();
-        G.Size(area, -1, 164);
+        G.Size(area, 20, 20);
+        G.gtk_widget_set_valign(area, 3);
+        G.Connect(area, "draw", new G.Event((widget, cr, _) =>
+        {
+            new Painter(widget, cr).AppMark(window, 10, 10, 20);
+            return 1;
+        }));
+        return area;
+    }
+
+    internal static nint PresetIcon(Preset preset)
+    {
+        var area = gtk_drawing_area_new();
+        G.Size(area, 33, 20);
+        G.Connect(area, "draw", new G.Event((widget, cr, _) =>
+        {
+            new Painter(widget, cr).Shortcut(preset, G.gtk_widget_get_allocated_width(widget));
+            return 1;
+        }));
+        return area;
+    }
+
+    internal static nint Preview(Live[] windows, int index, AppearanceController appearance, bool miniature = false)
+    {
+        var area = gtk_drawing_area_new();
+        G.Size(area, -1, miniature ? 35 : 98);
         var art = GalleryArt.For(index);
         G.Connect(area, "draw", new G.Event((widget, cr, _) =>
         {
             gtk_widget_get_allocation(widget, out var size);
             var layout = WorkspacePreview.Create(windows, size.Width, size.Height);
-            new Painter(widget, cr).Gallery(layout, size, appearance.Contrast ? null : art);
+            new Painter(widget, cr).Gallery(layout, size, appearance.Contrast ? null : art, miniature);
             return 1;
         }));
         return area;
@@ -31,12 +56,36 @@ internal sealed partial class VisualEditor
             return new((rgb >> 16) / 255d, ((rgb >> 8) & 255) / 255d, (rgb & 255) / 255d, 1);
         }
 
-        internal void Gallery(WorkspacePreview layout, Allocation size, GalleryArt? art)
+        internal void Shortcut(Preset preset, int width)
+        {
+            foreach (var pane in preset.Panes)
+            {
+                double scale = 2d / 3;
+                Shape(new((width - 32) / 2d + pane.X * scale, pane.Y * scale,
+                    pane.Width * scale, pane.Height * scale), 1);
+                Ink(text, pane == preset.Panes[0] ? 1 : .55);
+                cairo_fill(cr);
+            }
+        }
+
+        internal void Gallery(WorkspacePreview layout, Allocation size, GalleryArt? art, bool miniature)
         {
             cairo_save(cr);
-            Shape(new(0, 0, size.Width, size.Height + 14), 13);
+            Shape(new(0, 0, size.Width, size.Height), miniature ? 3 : 4);
             cairo_clip(cr);
             if (art != null) Landscape(art, size.Width, size.Height);
+            if (miniature)
+            {
+                foreach (var (zone, _) in layout.Stacks)
+                {
+                    Shape(zone, 2);
+                    Ink(art == null ? surface : new(.08, .09, .14, .76));
+                    cairo_fill(cr);
+                    Outline(zone, 2, art == null ? text : new(1, 1, 1, .8), 1, .9);
+                }
+                cairo_restore(cr);
+                return;
+            }
             foreach (var r in layout.Frames)
             {
                 var bezel = new Rect(r.X - 2, r.Y - 2, r.Width + 4, r.Height + 4);
@@ -114,15 +163,15 @@ internal sealed partial class VisualEditor
             }
             if (r.Width >= 23 && r.Height >= 28)
             {
-                bool caption = r.Width >= 55 && r.Height >= 61;
-                int size = (int)Math.Min(29, Math.Min(r.Width - 5, r.Height - (caption ? 34 : 13)));
+                bool caption = r.Width >= 55 && r.Height >= 52;
+                int size = (int)Math.Min(24, Math.Min(r.Width - 5, r.Height - (caption ? 34 : 13)));
                 double y = r.Y + (r.Height + 9 - (caption ? 20 : 0)) / 2;
                 AppMark(item, r.X + r.Width / 2, y, size);
                 if (caption) Label(item.Name, r.X + 4, y + size / 2d + 2, r.Width - 8, text, true);
             }
         }
 
-        void AppMark(Live item, double x, double y, int size)
+        internal void AppMark(Live item, double x, double y, int size)
         {
             // Ask GTK only for a simple icon name. Never open saved paths,
             // parse desktop launchers or query a running application.

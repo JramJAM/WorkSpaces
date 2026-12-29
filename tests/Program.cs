@@ -346,8 +346,11 @@ static partial class Program
         ui.FontSize = 21;
         await Capture("editor-scaled");
         CheckEditorHeading(ui, "Visual Editor");
-        Check(editor.Board.ActualHeight >= 160 && editor.WindowScroll.ScrollableHeight > 0,
-              "larger text preserves the canvas and lets the sidebar scroll");
+        Check(editor.Board.ActualHeight >= 160 && editor.WindowScroll.ViewportHeight > 0 &&
+              (editor.WindowScroll.ScrollableHeight > 0 ||
+               editor.WindowsList.Children.Cast<FrameworkElement>().All(row =>
+                   row.TranslatePoint(new Point(0, row.ActualHeight), editor.WindowScroll).Y <= editor.WindowScroll.ActualHeight + 1)),
+              "larger text preserves the canvas and makes every sidebar row reachable");
         ui.FontSize = fontSize;
         ui.Width = 560;
         await Capture("editor-narrow");

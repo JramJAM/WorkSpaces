@@ -25,9 +25,9 @@ internal sealed partial record ColorTheme
         {
             foreach (var key in keys) map[key] = Roles[role];
         }
-        Set("appBackground", "SolidBackgroundFillColorBaseBrush", "ScrollBarTrackFill", "ScrollBarTrackFillPointerOver");
+        Set("appBackground", "SolidBackgroundFillColorBaseBrush", "SolidBackgroundFillColorSecondaryBrush", "ScrollBarTrackFill", "ScrollBarTrackFillPointerOver");
         Set("surface", "CardBackgroundFillColorDefaultBrush", "ToolTipBackground");
-        Set("decorativeBorder", "CardStrokeColorDefaultBrush", "ProgressBarBackground");
+        Set("decorativeBorder", "CardStrokeColorDefaultBrush", "DividerStrokeColorDefaultBrush", "ControlStrokeColorDefaultBrush", "ProgressBarBackground");
         Set("primaryText", "TextFillColorPrimaryBrush", "WindowForeground", "CheckBoxForegroundUnchecked",
             "ToolTipForeground", "ScrollBarButtonArrowForeground");
         Set("secondaryText", "TextFillColorSecondaryBrush", "ScrollBarThumbFill");
@@ -40,7 +40,7 @@ internal sealed partial record ColorTheme
         Set("onPrimaryHover", "AccentButtonForegroundPointerOver", "AccentButtonBorderBrushPointerOver");
         Set("primaryPressed", "AccentButtonBackgroundPressed");
         Set("onPrimaryPressed", "AccentButtonForegroundPressed", "AccentButtonBorderBrushPressed");
-        Set("secondaryAction", "ButtonBackground", "ButtonBackgroundPointerOver");
+        Set("secondaryAction", "ControlFillColorDefaultBrush", "ButtonBackground", "ButtonBackgroundPointerOver");
         Set("onSecondaryAction", "ButtonForeground", "ButtonForegroundPointerOver");
         Set("selectedBackground", "ButtonBackgroundPressed", "ButtonBorderBrushPressed", "TextControlSelectionHighlightColor");
         Set("selectedForeground", "ButtonForegroundPressed");

@@ -9,7 +9,7 @@ namespace Jam;
 
 public partial class MainWindow
 {
-    async void Edit(Layout? previous, bool captureAll = false)
+    async void Edit(Layout? previous, bool captureAll = false, int windowIndex = -1, int preset = -1, bool rename = false)
     {
         if (active != null) return;
         var displays = Connected();
@@ -19,15 +19,16 @@ public partial class MainWindow
             return;
         }
         if (!Discard()) return;
-        if (previous != null) lastEdited = previous;
         var profile = previous == null ? null : MonitorProfiles.Select(previous, displays);
         Page(previous == null ? "New workspace" : "Visual Editor",
             profile != null && !MonitorProfiles.Exact(profile, displays)
                 ? "Save to remember this display setup separately. Other layouts will be kept."
-                : "Choose windows, then drag to move or use the lower-right corner to resize. Apps stay in place until you apply.",
+                : "",
             editing: true);
-        back = () => { if (Discard()) Home(); };
+        back = () => { if (active == null && Discard()) Home(previous); };
         var editor = new VisualEditor(displays, previous);
+        editor.EditorRoot.Children.Remove(editor.WorkspaceControls);
+        EditorHeadingContent.Children.Add(editor.WorkspaceControls);
         Scroll.Visibility = Visibility.Collapsed;
         EditorHost.Content = editor;
         EditorHost.Visibility = Visibility.Visible;
@@ -58,27 +59,36 @@ public partial class MainWindow
             Save(previous == null ? [updated, ..layouts] : layouts.Select(l => l == previous ? updated : l).ToArray(), updated);
         }
 
-        var save = Command("Save", SaveDraft, true);
+        editor.SaveDraft = SaveDraft;
+        var save = ToolButton("\uE74E", "Save", "Save workspace (Ctrl+S)", SaveDraft);
+        save.SetResourceReference(StyleProperty, "AccentButtonStyle");
+        save.Padding = new(10, 3, 10, 3);
         save.IsDefault = true;
-        Footer.LastChildFill = false;
-        Right(Footer, save);
-        Right(Footer, Command("Cancel", () => back?.Invoke()));
+        var cancelButton = Command("Cancel", () => back?.Invoke());
+        cancelButton.SetResourceReference(StyleProperty, "FlatButton");
+        cancelButton.ToolTip = "Cancel editing (Esc)";
+        EditorActions.Children.Add(cancelButton);
+        EditorActions.Children.Add(save);
         if (previous != null)
         {
-            var delete = Command("Delete", () =>
+            var delete = ToolButton("\uE74D", "Delete", "Delete all display arrangements for this workspace", () =>
             {
                 if (confirm($"Delete “{previous.Name}” and all its display arrangements from this PC? Your apps will stay open."))
                     Save(layouts.Where(l => l != previous).ToArray());
             });
-            delete.Margin = new(0, 1, 12, 1);
-            Footer.Children.Add(delete);
+            delete.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
+            editor.EditorFooter.Children.Insert(0, delete);
         }
+
+        void EnableEditing(bool enabled) =>
+            Actions.IsEnabled = EditorActions.IsEnabled = EditorBack.IsEnabled = editor.WorkspacePicker.IsEnabled =
+            editor.LayoutArea.IsEnabled = editor.EditorFooter.IsEnabled = Footer.IsEnabled = enabled;
 
         async Task Refresh(Live[] selected, bool capture = true)
         {
             if (active != null || !SameSetup()) return;
             using var cancel = active = new();
-            Actions.IsEnabled = editor.WorkspacePicker.IsEnabled = editor.LayoutArea.IsEnabled = Footer.IsEnabled = false;
+            EnableEditing(false);
             Tell("Finding open windows…");
             try
             {
@@ -98,15 +108,25 @@ public partial class MainWindow
             finally
             {
                 active = null;
-                Actions.IsEnabled = editor.WorkspacePicker.IsEnabled = editor.LayoutArea.IsEnabled = Footer.IsEnabled = true;
+                EnableEditing(true);
             }
         }
 
-        var refresh = Command("Refresh", async () => await Refresh(editor.Result));
-        refresh.ToolTip = "Find open windows and replace matching positions and states with their current values.";
+        var refresh = ToolButton("\uE72C", "Refresh",
+            "Find open windows and replace matching positions and states with their current values.",
+            async () => await Refresh(editor.Result));
+        refresh.ClearValue(StyleProperty);
         Actions.Children.Add(refresh);
         await Refresh(profile?.Windows ?? [], false);
-        if (!closed && previous != null && !editor.IsKeyboardFocusWithin) editor.WorkspacePicker.Focus();
+        if (closed || EditorHost.Content != editor) return;
+        if (windowIndex >= 0 && windowIndex < editor.Result.Length) editor.SelectWindow(windowIndex);
+        bool arrange = preset >= 0 && preset < VisualEditor.Presets.Length;
+        editor.QuickLayout.SelectedIndex = arrange ? preset : editor.InitialPreset();
+        if (arrange) editor.Arrange(preset);
+        if (previous == null || editor.WorkspaceName.IsKeyboardFocusWithin) return;
+        if (rename) editor.Rename.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        else if (windowIndex >= 0) editor.Board.Focus();
+        else editor.WorkspacePicker.Focus();
     }
 
     bool ValidName(TextBox name, Layout? previous)
@@ -130,7 +150,6 @@ public partial class MainWindow
 
         void ShowPicker()
         {
-            editor.WorkspaceLabel.Text = "Workspace";
             name.Visibility = editor.RenameActions.Visibility = Visibility.Collapsed;
             picker.Visibility = editor.Rename.Visibility = Visibility.Visible;
             // Show the draft name without mutating the library before Save.
@@ -152,7 +171,6 @@ public partial class MainWindow
         };
         editor.Rename.Click += (_, _) =>
         {
-            editor.WorkspaceLabel.Text = "Workspace name";
             picker.Visibility = editor.Rename.Visibility = Visibility.Collapsed;
             name.Visibility = editor.RenameActions.Visibility = Visibility.Visible;
             name.Focus();

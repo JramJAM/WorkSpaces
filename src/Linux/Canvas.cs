@@ -40,7 +40,7 @@ internal sealed partial class VisualEditor
     {
         var area = gtk_drawing_area_new();
         G.Size(area, 320, 150);
-        G.Tip(area, "Drag to move. Drag the selected window’s lower-right corner to resize. Escape cancels a drag.");
+        G.Tip(area, "Drag to move. Drag a window’s lower-right corner to resize. Escape cancels a drag.");
         const int motion = 1 << 2, press = 1 << 8, release = 1 << 9, keys = 1 << 10, leave = 1 << 13;
         gtk_widget_add_events(area, motion | press | release | keys | leave);
         G.Connect(area, "draw", new G.Event((widget, cr, _) =>
@@ -48,7 +48,9 @@ internal sealed partial class VisualEditor
             var painter = new Painter(widget, cr);
             var frames = Frames(widget, displays);
             painter.Panel();
-            for (int i = 0; i < displays.Length; i++) painter.Screen(frames[i], displays[i]);
+            for (int i = 0; i < displays.Length; i++)
+                painter.Screen(frames[i], displays[i], choices.Any(c => c.Included &&
+                    Geometry.Screen(c.Item, displays) == displays[i]));
             foreach (var tile in Tiles(frames)) painter.Window(tile, tile.Index == index);
             if (gesture != null)
             {
@@ -81,8 +83,8 @@ internal sealed partial class VisualEditor
         foreach (var tile in Tiles(frames).Reverse())
         {
             var r = tile.Bounds;
-            if (r.Contains(p)) return (tile.Index, tile.Index == index &&
-                r.Right - p.X < Math.Min(22, r.Width / 2) && r.Bottom - p.Y < Math.Min(22, r.Height / 2));
+            if (r.Contains(p)) return (tile.Index, r.Right - p.X < Math.Min(22, r.Width / 2) &&
+                r.Bottom - p.Y < Math.Min(22, r.Height / 2));
         }
         return (-1, false);
     }
@@ -209,7 +211,7 @@ internal sealed partial class VisualEditor
             captionHeight = height + 8;
             gtk_widget_get_allocation(widget, out var size);
             var r = new Rect(1, 1, Math.Max(1, size.Width - 2), Math.Max(1, size.Height - 2));
-            Shape(r, 12);
+            Shape(r, 5);
             Ink(text, .026);
             cairo_fill(cr);
             Ink(text, .15);
@@ -218,17 +220,19 @@ internal sealed partial class VisualEditor
                     cairo_rectangle(cr, x, y, 1.5, 1.5);
             cairo_fill(cr);
             bool focus = gtk_widget_has_focus(widget) != 0;
-            Outline(r, 12, text, focus ? 1 : .2, focus ? 2 : 1);
+            Outline(r, 5, focus ? accent : text, focus ? 1 : .15, focus ? 2 : 1);
         }
 
-        internal void Screen(Rect frame, Display display)
+        internal void Screen(Rect frame, Display display, bool occupied)
         {
-            const double pad = 3;
+            const double pad = 1;
             var bezel = new Rect(frame.X - pad, frame.Y - pad, frame.Width + pad * 2, frame.Height + pad * 2);
             Shape(bezel, 5);
             Ink(text, .065);
             cairo_fill(cr);
-            Outline(bezel, 5, text, .6, 1.5);
+            Outline(bezel, 5, text, .6, 1);
+            if (!occupied && frame.Width > 80 && frame.Height > captionHeight)
+                Label("No windows", frame.X, frame.Y + (frame.Height - captionHeight + 8) / 2, frame.Width, text, true);
             if (frame.Width < 26) return;
             var caption = display.Label + (display.Primary && frame.Width >= 145 ? " · Primary" : "");
             if (frame.Width >= (display.Primary ? 230 : 170)) caption += $" · {display.Work.W} × {display.Work.H}";
@@ -254,16 +258,16 @@ internal sealed partial class VisualEditor
 
         internal void Diagram(Preset preset)
         {
-            // Keep contrasting gaps even when the menu highlights the active row.
+            // Keep the accent panes distinct on a selected menu row.
             Ink(surface);
             cairo_paint(cr);
             foreach (var pane in preset.Panes)
             {
                 var r = new Rect(pane.X + .5, pane.Y + .5, pane.Width - 1, pane.Height - 1);
                 Shape(r, 2);
-                Ink(accent);
+                Ink(accent, pane == preset.Panes[0] ? 1 : .6);
                 cairo_fill(cr);
-                Outline(r, 2, text, 1, 1);
+                Outline(r, 2, text, .45, 1);
             }
         }
 
@@ -282,24 +286,28 @@ internal sealed partial class VisualEditor
             }
             var item = tile.Item;
             var suffix = item.Minimized ? " · Minimized" : item.Maximized ? " · Maximized" : "";
-            var title = r.Width < 64 ? $"{tile.Index + 1}" : $"{tile.Index + 1}. {item.Name}{suffix}";
+            var title = r.Width < 64 ? WorkspacePreview.Initials(item.Name) : $"{item.Name}{suffix}";
             Ink(active ? accent : text, active ? 1 : .12);
             cairo_rectangle(cr, r.X, r.Y, r.Width, captionHeight);
             cairo_fill(cr);
             if (r.Width > 20 && r.Height > 12)
                 Label(title, r.X + 6, r.Y + 3, r.Width - 12, active ? onAccent : text, false);
             if (r.Width >= 54 && r.Height >= captionHeight + 48)
-                AppMark(item, r.X + r.Width / 2, r.Y + (r.Height + captionHeight) / 2, 30);
-            Outline(r, 5, active ? accent : text, active ? 1 : .75, active ? 5 : 2);
-            if (active)
+                AppMark(item, r.X + r.Width / 2, r.Y + (r.Height + captionHeight) / 2, 26);
+            Outline(r, 5, active ? accent : text, active ? 1 : .75, active ? 4 : 2);
+            if (r.Height >= captionHeight + 14 && r.Width >= 26)
             {
-                Ink(r.Height < captionHeight + 10 ? onAccent : text);
-                cairo_set_line_width(cr, 2);
-                for (int i = 10; i <= 17; i += 7)
-                {
-                    cairo_move_to(cr, r.Right - i, r.Bottom - 5);
-                    cairo_line_to(cr, r.Right - 5, r.Bottom - i);
-                }
+                Ink(active ? accent : text);
+                cairo_set_line_width(cr, 1.2);
+                double x = r.Right - 5, y = r.Bottom - 5;
+                cairo_move_to(cr, x - 4, y);
+                cairo_line_to(cr, x, y);
+                cairo_line_to(cr, x, y - 4);
+                cairo_move_to(cr, x, y);
+                cairo_line_to(cr, x - 8, y - 8);
+                cairo_line_to(cr, x - 8, y - 4);
+                cairo_move_to(cr, x - 8, y - 8);
+                cairo_line_to(cr, x - 4, y - 8);
                 cairo_stroke(cr);
             }
             cairo_restore(cr);

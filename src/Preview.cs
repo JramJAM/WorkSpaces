@@ -31,7 +31,6 @@ internal sealed class Preview : Control
         backdrop = gradient;
         Focusable = false;
         IsTabStop = false;
-        SetResourceReference(HeightProperty, "GalleryPreviewHeight");
         ClipToBounds = true;
         SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
@@ -75,7 +74,7 @@ internal sealed class Preview : Control
     {
         if (ActualWidth < 1 || ActualHeight < 1) return;
         var canvas = new Rect(RenderSize);
-        var clip = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight + 14), 14, 14);
+        var clip = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight + 4), 4, 4);
         dc.PushClip(clip);
         bool contrast = SystemParameters.HighContrast;
         dc.DrawRectangle(contrast ? Background : backdrop, null, canvas);
@@ -133,23 +132,22 @@ internal sealed class Preview : Control
     void DrawIdentity(DrawingContext dc, Live window, Rect r, bool contrast)
     {
         var tint = contrast ? Foreground : Ink(WorkspacePreview.Tint(window.Name));
-        var strip = r.Height >= 32 && r.Width >= 23 ? 12 : 0;
+        if (ActualHeight < 60) return;
+        var strip = r.Height >= 45 && r.Width >= 30 ? 9 : 0;
         if (strip > 0)
         {
-            dc.PushOpacity(contrast ? .15 : .24);
-            dc.DrawRectangle(tint, null, new Rect(r.X, r.Y, r.Width, strip));
+            dc.PushOpacity(.08);
+            dc.DrawRectangle(Foreground, null, new Rect(r.X, r.Y, r.Width, strip));
             dc.Pop();
             var mark = new Pen(Foreground, 1);
             double cy = r.Y + strip / 2;
             if (window.Minimized) dc.DrawLine(mark, new Point(r.Right - 12, cy + 2), new Point(r.Right - 5, cy + 2));
             if (window.Maximized)
                 dc.DrawRectangle(null, mark, new Rect(r.Right - (window.Minimized ? 21 : 12), cy - 3, 6, 6));
-            if (!window.Minimized && !window.Maximized)
-                for (int i = 0; i < 3; i++) dc.DrawEllipse(BorderBrush, null, new Point(r.Right - 6 - i * 4, cy), 1, 1);
         }
 
-        bool showName = r.Width >= 56 && r.Height >= 60;
-        double size = Math.Min(32, Math.Min(r.Width - 6, r.Height - strip - (showName ? 22 : 6)));
+        bool showName = r.Width >= 52 && r.Height >= 51;
+        double size = Math.Min(ActualHeight > 185 ? 30 : 23, Math.Min(r.Width - 6, r.Height - strip - (showName ? 22 : 6)));
         double cx = r.X + r.Width / 2, cyIcon = r.Y + (r.Height + strip - (showName ? 16 : 0)) / 2;
         if (size >= 12)
         {

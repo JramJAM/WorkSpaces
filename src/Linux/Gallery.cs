@@ -10,12 +10,11 @@ internal sealed partial class MainWindow
 {
     internal readonly List<(nint Card, nint Preview, nint QuickUpdate, nint Edit, nint Apply)> Cards = [];
 
-    nint PageHeading(string title, string? style = null)
+    nint PageHeading(string title)
     {
         var row = Gtk.Box(false, 10);
         var heading = Gtk.Box(false, 10);
-        if (style != null) Style(row, style);
-        if (style == "chrome" && IconLoaded) AddBrand(heading);
+        Style(row, "page-title");
         Pack(heading, Label(title, "title"), true);
         Pack(row, heading, true);
         var actions = Gtk.Box(false, 10);
@@ -34,7 +33,7 @@ internal sealed partial class MainWindow
 
     void AddBrand(nint chrome)
     {
-        var icon = gdk_pixbuf_scale_simple(gtk_window_get_icon(Window), 30, 30, 2);
+        var icon = gdk_pixbuf_scale_simple(gtk_window_get_icon(Window), 24, 24, 2);
         if (icon == 0) return;
         var logo = gtk_image_new_from_pixbuf(icon);
         g_object_unref(icon);
@@ -55,93 +54,6 @@ internal sealed partial class MainWindow
         return button;
     }
 
-    nint Gallery(Display[] displays)
-    {
-        var grid = gtk_flow_box_new();
-        Style(grid, "gallery");
-        Name(grid, "Saved workspaces");
-        gtk_flow_box_set_selection_mode(grid, 0);
-        gtk_flow_box_set_homogeneous(grid, true);
-        gtk_flow_box_set_min_children_per_line(grid, 1);
-        gtk_flow_box_set_max_children_per_line(grid, 4);
-        gtk_flow_box_set_column_spacing(grid, 16);
-        gtk_flow_box_set_row_spacing(grid, 16);
-        gtk_widget_set_valign(grid, 1);
-        foreach (var item in Layouts)
-            gtk_flow_box_insert(grid, WorkspaceCard(item, displays), -1);
-        return Scroll(grid);
-    }
-
-    nint WorkspaceCard(Layout item, Display[] displays)
-    {
-        bool compatible = Compatible(item);
-        var profile = MonitorProfiles.Select(item, displays);
-        var windows = MonitorProfiles.Preview(profile, displays);
-        var saved = WorkspacePreview.Create(profile.Windows);
-        var card = Gtk.Box(true, 0);
-        Size(card, 362, -1);
-        Style(card, "card");
-        Style(card, "workspace");
-        var preview = Button("", () => _ = Edit(item), "landscape");
-        Clear(preview);
-        Add(preview, VisualEditor.Preview(profile.Windows, Cards.Count, Appearance));
-        string description = $"Edit {item.Name} in the Visual Editor. {saved.Description}";
-        Name(preview, description);
-        Tip(preview, compatible ? description : BackendHint);
-        Enable(preview, compatible);
-        Pack(card, preview);
-
-        var info = Gtk.Box(true, 6);
-        Style(info, "caption");
-        var title = Gtk.Box(false);
-        var name = Label(item.Name, "heading");
-        gtk_label_set_max_width_chars(name, 26);
-        Pack(title, name, true);
-        if (item.FocusMode)
-        {
-            var badge = Label("Focus", "badge");
-            Name(badge, "Focus mode on");
-            Tip(badge, "Minimize other windows when applying this workspace.");
-            gtk_widget_set_valign(badge, 3);
-            Pack(title, badge);
-        }
-        Pack(info, title);
-        var details = Count(windows.Length, "window") + "  ·  " +
-            saved.DisplayCount(windows.DistinctBy(w => w.Screen.Id).Count());
-        bool exact = MonitorProfiles.Exact(profile, displays);
-        if (item.Profiles?.Length > 0 || item.Monitors != null && !exact)
-            details += "  ·  " + (exact ? "Current setup" : "Closest layout") +
-                "  ·  " + Count(1 + (item.Profiles?.Length ?? 0), "profile");
-        if (!compatible) details += item.Windows[0].Handle < 0 ? "  ·  Connect to GNOME" : "  ·  X11 layout";
-        var summary = Label(details, "dim-label");
-        Name(card, $"{item.Name}, {details}, Focus mode {(item.FocusMode ? "on" : "off")}");
-        gtk_label_set_max_width_chars(summary, 40);
-        Tip(summary, string.Join("  ·  ", windows.Select(w => w.Name)));
-        Pack(info, summary);
-        Pack(card, info, true);
-
-        var actions = Gtk.Box(false, 6);
-        Style(actions, "actions");
-        nint Action(string text, string icon, Action click, bool enabled, string? style = null)
-        {
-            var button = IconButton(text, icon, click, style);
-            Name(button, text + " " + item.Name);
-            Enable(button, enabled);
-            Pack(actions, button);
-            return button;
-        }
-        var update = Action("Quick Update", "view-refresh-symbolic", () => _ = QuickUpdate(item), supported && compatible, "flat");
-        Tip(update, "Save the current positions of matching windows.");
-        Pack(actions, Gtk.Box(false), true);
-        var edit = Action("Edit", "document-edit-symbolic", () => _ = Edit(item), compatible);
-        bool undo = pending?.Item == item;
-        var apply = Action(undo ? "Undo" : "Apply", undo ? "edit-undo-symbolic" : "media-playback-start-symbolic",
-            () => _ = Run(item), supported && compatible, "suggested-action");
-        Pack(card, actions);
-        Cards.Add((card, preview, update, edit, apply));
-        return card;
-    }
-
     [DllImport(LIB)] static extern nint gtk_flow_box_new();
     [DllImport(LIB)] static extern void gtk_flow_box_set_selection_mode(nint grid, int mode);
     [DllImport(LIB)] static extern void gtk_flow_box_set_homogeneous(nint grid, bool homogeneous);
@@ -157,4 +69,167 @@ internal sealed partial class MainWindow
     [DllImport(LIB)] static extern void gtk_label_set_max_width_chars(nint label, int chars);
     [DllImport(LIB)] static extern void gtk_button_set_always_show_image(nint button, bool show);
     [DllImport(LIB)] static extern void gtk_button_set_image(nint button, nint image);
+
+    static nint Symbol(string title, string icon, Action click)
+    {
+        var button = Button("", click, "flat");
+        ButtonSymbol(button, icon, title);
+        return button;
+    }
+
+    static nint Line(string text, string? style = null)
+    {
+        var label = Label(text, style);
+        gtk_label_set_line_wrap(label, false);
+        gtk_label_set_ellipsize(label, 3);
+        return label;
+    }
+
+    static nint ContentButton(nint child, string description, Action click, string style = "flat")
+    {
+        var button = Button("", click, style);
+        Clear(button);
+        Add(button, child);
+        Name(button, description);
+        Tip(button, description);
+        gtk_widget_set_valign(button, 0);
+        return button;
+    }
+
+    nint Gallery()
+    {
+        var grid = gtk_flow_box_new();
+        Style(grid, "gallery");
+        Name(grid, "Saved workspaces");
+        gtk_flow_box_set_selection_mode(grid, 0);
+        gtk_flow_box_set_homogeneous(grid, true);
+        gtk_flow_box_set_column_spacing(grid, 10);
+        gtk_flow_box_set_row_spacing(grid, 10);
+        gtk_widget_set_valign(grid, 1);
+        var scroll = Scroll(grid);
+        foreach (var item in rows)
+            gtk_flow_box_insert(grid, WorkspaceCard(item), -1);
+        void Reflow(int width, int height)
+        {
+            columns = width >= 950 ? 3 : width >= 650 ? 2 : 1;
+            gtk_flow_box_set_min_children_per_line(grid, (uint)columns);
+            gtk_flow_box_set_max_children_per_line(grid, (uint)columns);
+            int cardHeight = columns < 3 ? 202 : Math.Max(168, (height - 20) / 3);
+            foreach (var card in Cards) Size(card.Card, -1, cardHeight);
+        }
+        Reflow(gtk_widget_get_allocated_width(Window) - 24, gtk_widget_get_allocated_height(Window) - 140);
+        OnResize(scroll, Reflow);
+        return scroll;
+    }
+
+    static nint Title(Layout item, string style)
+    {
+        var title = Gtk.Box(false, 6);
+        var name = Line(item.Name, style);
+        Tip(name, item.Name);
+        Pack(title, name);
+        if (item.FocusMode)
+        {
+            var badge = Label("◎ Focus", "focus-mode");
+            Name(badge, "Focus mode on");
+            Tip(badge, "Minimize other windows when applying this workspace.");
+            Pack(title, badge);
+        }
+        return title;
+    }
+
+    nint Preview(Layout item, Live[] windows)
+    {
+        var picture = VisualEditor.Preview(windows, Array.IndexOf(Layouts, item), Appearance);
+        var button = ContentButton(picture, $"Edit {item.Name} in the Visual Editor. " +
+            WorkspacePreview.Create(windows).Description, () => _ = Edit(item), "landscape");
+        Enable(button, Compatible(item));
+        if (!Compatible(item)) Tip(button, BackendHint);
+        return button;
+    }
+
+    static string Setup(MonitorProfile profile, Display[] screens) =>
+        profile.Monitors == null ? "Saved layout" :
+        MonitorProfiles.Exact(profile, screens) ? "Current setup" : "⚠ Closest layout";
+
+    nint WorkspaceCard(Layout item)
+    {
+        bool list = Browser.List, compatible = Compatible(item);
+        var profile = MonitorProfiles.Select(item, screens);
+        var windows = MonitorProfiles.Preview(profile, screens);
+        var saved = WorkspacePreview.Create(profile.Windows);
+        var card = Gtk.Box(!list, 0);
+        Style(card, list ? "workspace-row" : "workspace");
+        var caption = list ? card : Gtk.Box(false, 4);
+        Style(caption, "caption");
+        var info = Gtk.Box(true, 3);
+        gtk_widget_set_valign(info, 3);
+        var title = Title(item, "workspace-name");
+        Pack(info, title);
+        var details = Count(windows.Length, "window") + " · " +
+            saved.DisplayCount(windows.DistinctBy(w => w.Screen.Id).Count());
+        var profiles = Count(1 + (item.Profiles?.Length ?? 0), "profile");
+        string setup = Setup(profile, screens);
+        if (!compatible) details += item.Windows[0].Handle < 0 ? " · Connect to GNOME" : " · X11 layout";
+        else if (setup.StartsWith('⚠'))
+        {
+            if (list) Pack(title, Label("⚠"));
+            else details += " · " + setup;
+        }
+        else if (!list && item.Profiles?.Length > 0) details += " · " + profiles;
+        var summary = Line(details, "meta");
+        Pack(info, summary);
+        var description = $"{item.Name}, {details}, {setup}, Focus mode {(item.FocusMode ? "on" : "off")}";
+        Name(card, description);
+        var body = list ? ListColumns(info, item, profile.Windows, setup, profiles) : info;
+        var select = ContentButton(body, $"Select {description}", () => SelectWorkspace(item));
+        Style(select, "select-workspace");
+        SelectButtons.Add(select);
+        Tip(select, description + "\n" + string.Join(", ", windows.Select(w => w.Name)));
+        var preview = list ? select : Preview(item, profile.Windows);
+        if (!list) Pack(card, preview, true);
+        var actions = Gtk.Box(false, 3);
+        var update = Symbol("Quick Update", "view-refresh-symbolic", () => _ = QuickUpdate(item));
+        Name(update, "Quick Update " + item.Name);
+        Tip(update, "Quick Update · Save matching positions and states");
+        var edit = Symbol("Edit", "document-edit-symbolic", () => _ = Edit(item));
+        Name(edit, "Edit " + item.Name);
+        Tip(edit, "Edit " + item.Name + " in Visual Editor");
+        bool undo = pending?.Item == item;
+        string command = undo ? "Undo" : "Apply";
+        var apply = Button(command, () => _ = Run(item), "apply");
+        Name(apply, command + " " + item.Name);
+        Enable(update, supported && compatible);
+        Enable(edit, compatible);
+        Enable(apply, supported && compatible);
+        Pack(actions, update);
+        Pack(actions, edit);
+        Pack(actions, apply);
+        if (list)
+        {
+            Pack(caption, select, true);
+            Pack(caption, actions);
+        }
+        else
+        {
+            // Let the summary use the full width under the commands on compact cards.
+            var overlay = gtk_overlay_new();
+            Add(overlay, select);
+            gtk_overlay_add_overlay(overlay, actions);
+            gtk_widget_set_halign(actions, 2);
+            Pack(caption, overlay, true);
+            Pack(card, caption);
+            OnResize(overlay, (width, _) =>
+            {
+                bool compact = width < 355;
+                gtk_widget_get_preferred_width(actions, out _, out int available);
+                gtk_widget_set_margin_end(title, available + 4);
+                gtk_widget_set_margin_end(summary, compact ? 0 : available + 4);
+                gtk_widget_set_valign(actions, compact ? 1 : 3);
+                gtk_box_set_spacing(info, compact ? 9 : 3);
+            });
+        }
+        Cards.Add((card, preview, update, edit, apply));
+        return card;
+    }
 }

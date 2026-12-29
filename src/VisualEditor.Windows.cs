@@ -69,6 +69,7 @@ internal partial class VisualEditor
     void UpdateCount()
     {
         Count.Text = $"{choices.Count(c => c.Included)} selected";
+        UpdateEmptyDisplays();
         UpdatePreset();
     }
 
@@ -81,7 +82,7 @@ internal partial class VisualEditor
         internal readonly CheckBox Check;
         internal readonly Button Activate;
         internal readonly ContentControl Tile;
-        readonly TextBlock description = new() { TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock description = new() { TextTrimming = TextTrimming.CharacterEllipsis };
         internal bool Included => Check.IsChecked == true;
 
         internal WindowChoice(VisualEditor editor, int i, Live item, Live? current, bool included)
@@ -89,17 +90,20 @@ internal partial class VisualEditor
             Original = Item = item;
             this.current = current;
             Tile = editor.MakeTile(i, item);
-            Check = new() { IsChecked = included, VerticalAlignment = VerticalAlignment.Center };
-            var info = new StackPanel { Margin = new(3, 0, 0, 0) };
+            Check = new() { IsChecked = included, VerticalAlignment = VerticalAlignment.Center, Padding = new(0) };
+            var info = new StackPanel { Margin = new(9, 0, 0, 0) };
             info.Children.Add(new TextBlock
             {
-                Text = $"{i + 1}. {item.Name}", FontWeight = FontWeights.SemiBold,
+                Text = item.Name, FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
-            description.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-            description.Margin = new(0, 2, 0, 0);
+            description.Style = (Style)editor.FindResource("CaptionText");
+            description.Margin = new(0, 1, 0, 0);
             info.Children.Add(description);
-            Activate = new() { Content = info, Style = (Style)editor.FindResource("WindowName") };
+            var caption = new DockPanel();
+            caption.Children.Add(AppIcons.Badge(item, 21));
+            caption.Children.Add(info);
+            Activate = new() { Content = caption, Style = (Style)editor.FindResource("WindowName") };
             var panel = new DockPanel();
             panel.Children.Add(Check);
             panel.Children.Add(Activate);
@@ -112,7 +116,7 @@ internal partial class VisualEditor
             var prefix = current == null ? "Saved position only  ·  " : "";
             var suffix = current == null || current.Minimized == Item.Minimized ? "" :
                 current.Minimized ? "  ·  Now minimized" : "  ·  Now visible";
-            description.Text = prefix + Item.LocationSummary + suffix;
+            description.Text = $"{prefix}{Item.Screen.Label} · {Item.StateLabel}{suffix}";
             var label = $"{Item.Name}, {prefix}{Item.Position}{suffix}";
             Row.ToolTip = label;
             AutomationProperties.SetName(Check, label);

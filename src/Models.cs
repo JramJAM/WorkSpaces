@@ -33,6 +33,10 @@ internal record Live(AppId App, string Name, long Handle, int Pid, long Started,
     internal bool SameWindow(Live other) => SameApp(other) && Pid == other.Pid &&
         Handle == other.Handle && Started == other.Started && Started > 0;
 
+    internal string StateLabel => Minimized
+        ? Maximized ? "Minimized (opens maximized)" : "Minimized"
+        : Maximized ? "Maximized" : "Normal";
+
     internal string LocationSummary
     {
         get

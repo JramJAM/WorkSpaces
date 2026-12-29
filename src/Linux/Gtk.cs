@@ -25,8 +25,9 @@ internal static partial class Gtk
     [DllImport(LIB)] static extern nint gtk_box_new(int orientation, int spacing);
     [DllImport(LIB)] static extern void gtk_box_pack_start(nint box, nint child, bool expand, bool fill, uint pad);
     [DllImport(LIB)] static extern nint gtk_label_new(string text);
-    [DllImport(LIB)] static extern void gtk_label_set_xalign(nint label, float align);
-    [DllImport(LIB)] static extern void gtk_label_set_line_wrap(nint label, bool wrap);
+    [DllImport(LIB)] internal static extern void gtk_label_set_xalign(nint label, float align);
+    [DllImport(LIB)] internal static extern void gtk_label_set_line_wrap(nint label, bool wrap);
+    [DllImport(LIB)] internal static extern void gtk_label_set_ellipsize(nint label, int mode);
     [DllImport(LIB)] static extern void gtk_label_set_line_wrap_mode(nint label, int mode);
     [DllImport(LIB)] static extern void gtk_label_set_text(nint label, string text);
     [DllImport(LIB)] static extern nint gtk_button_new_with_label(string text);
@@ -55,12 +56,22 @@ internal static partial class Gtk
     [DllImport(LIB)] static extern void gtk_widget_grab_focus(nint widget);
     [DllImport(LIB)] static extern void gtk_widget_set_sensitive(nint widget, bool enabled);
     [DllImport(LIB)] static extern void gtk_widget_set_size_request(nint widget, int width, int height);
-    [DllImport(LIB)] static extern int gtk_widget_get_allocated_width(nint widget);
+    [DllImport(LIB)] internal static extern int gtk_widget_get_allocated_width(nint widget);
+    [DllImport(LIB)] internal static extern int gtk_widget_get_allocated_height(nint widget);
+    [DllImport(LIB)] internal static extern nint gtk_window_get_focus(nint window);
+    [DllImport(LIB)] internal static extern void gtk_box_set_spacing(nint box, int spacing);
+    [DllImport(LIB)] internal static extern void gtk_entry_set_placeholder_text(nint entry, string text);
+    [DllImport(LIB)] internal static extern void gtk_editable_select_region(nint entry, int start, int end);
+    [DllImport(LIB)] internal static extern nint gtk_paned_new(int orientation);
+    [DllImport(LIB)] internal static extern void gtk_paned_pack1(nint paned, nint child, bool resize, bool shrink);
+    [DllImport(LIB)] internal static extern void gtk_paned_pack2(nint paned, nint child, bool resize, bool shrink);
+    [DllImport(LIB)] internal static extern void gtk_paned_set_position(nint paned, int position);
+    [DllImport(LIB)] internal static extern int gtk_paned_get_position(nint paned);
     [DllImport(LIB)] static extern void gtk_orientable_set_orientation(nint widget, int orientation);
     [DllImport(LIB)] internal static extern void gtk_widget_set_valign(nint widget, int alignment);
     [DllImport(LIB)] static extern nint gtk_entry_new();
     [DllImport(LIB)] static extern void gtk_entry_set_max_length(nint entry, int limit);
-    [DllImport(LIB)] static extern void gtk_entry_set_text(nint entry, string text);
+    [DllImport(LIB)] internal static extern void gtk_entry_set_text(nint entry, string text);
     [DllImport(LIB)] static extern nint gtk_entry_get_text(nint entry);
     [DllImport(LIB)] static extern nint gtk_combo_box_text_new();
     [DllImport(LIB)] static extern void gtk_combo_box_text_append_text(nint combo, string text);
@@ -83,6 +94,27 @@ internal static partial class Gtk
     internal static void On(nint widget, string signal, Action callback) =>
         Connect(widget, signal, new Signal((_, _) => callback()));
     internal static nint Box(bool vertical, int spacing = 8) => gtk_box_new(vertical ? 1 : 0, spacing);
+    // Reflow outside GTK's size allocation pass and ignore queued work for a replaced page.
+    internal static void OnResize(nint widget, Action<int, int> resized)
+    {
+        bool pending = false, destroyed = false;
+        int width = 0, height = 0;
+        On(widget, "destroy", () => destroyed = true);
+        Connect(widget, "size-allocate", new Notification((_, _, _) =>
+        {
+            if (pending || destroyed) return;
+            pending = true;
+            new GtkContext().Post(_ =>
+            {
+                pending = false;
+                if (destroyed) return;
+                var size = (gtk_widget_get_allocated_width(widget), gtk_widget_get_allocated_height(widget));
+                if (size == (width, height)) return;
+                (width, height) = size;
+                resized(width, height);
+            }, null);
+        }));
+    }
     internal static void StackWhen(nint container, nint box, Func<int, bool> narrow)
     {
         // GTK ignores resize requests made inside a size allocation. Reflow

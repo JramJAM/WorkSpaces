@@ -14,7 +14,7 @@ internal sealed partial class MainWindow
     readonly bool offerWayland;
     readonly nint connection = Gtk.Box(false);
     readonly string limitation;
-    readonly nint root = Gtk.Box(true, 5);
+    readonly nint root = Gtk.Box(true, 0);
     readonly nint pages = Gtk.Box(true, 0);
     nint page = Gtk.Box(true, 14);
     readonly nint status = Label("", "status");
@@ -28,7 +28,7 @@ internal sealed partial class MainWindow
     internal bool Closed { get; private set; }
     internal static string Icon => Path.Combine(AppContext.BaseDirectory, "WorkSpaces.png");
     CancellationTokenSource? operation;
-    Layout? lastEdited;
+    string statusMessage = "";
     (Layout Item, UndoRestore Undo)? pending;
     Action? back;
     Func<bool>? dirty;
@@ -42,7 +42,7 @@ internal sealed partial class MainWindow
         if (application != 0) gtk_application_add_window(application, Window);
         limitation = supported == null ? Native.Notice : "";
         gtk_window_set_title(Window, "JAM WorkSpaces");
-        gtk_window_set_default_size(Window, 1040, 774);
+        gtk_window_set_default_size(Window, 1280, 800);
         IconLoaded = gtk_window_set_icon_from_file(Window, Icon, 0);
         Add(Window, CornerOverlay());
         Style(Window, "workspaces");
@@ -60,9 +60,29 @@ internal sealed partial class MainWindow
         Pack(root, bar);
         Appearance = new AppearanceController(store.Appearance, Window, Tell);
         Connect(Window, "delete-event", new Event((_, _, _) => { RequestClose(); return 1; }));
+        // A held Return must not undo the layout it just applied or cancel the operation.
+        bool returnHeld = false;
+        Connect(Window, "key-release-event", new Event((_, ev, _) =>
+        {
+            if (gdk_event_get_keyval(ev, out var key) && key is 0xff0d or 0xff8d) returnHeld = false;
+            return 0;
+        }));
+        Connect(Window, "focus-out-event", new Event((_, _, _) => { returnHeld = false; return 0; }));
         Connect(Window, "key-press-event", new Event((_, ev, _) =>
         {
-            if (!gdk_event_get_keyval(ev, out var key) || key != 0xff1b) return 0;
+            if (!gdk_event_get_keyval(ev, out var key)) return 0;
+            if (returnHeld && key is 0xff0d or 0xff8d) return 1;
+            gdk_event_get_state(ev, out var modifiers);
+            if (!Busy && !InDialog)
+            {
+                if (HomeVisible && HomeKey(key, modifiers))
+                {
+                    returnHeld = key is 0xff0d or 0xff8d;
+                    return 1;
+                }
+                if (Editor != null && returnToEditor == null && EditorKey(key, modifiers)) return 1;
+            }
+            if (key != 0xff1b) return 0;
             if (Busy) operation!.Cancel();
             else if (Editor?.CancelGesture() != true) back?.Invoke();
             return 1;
@@ -92,7 +112,15 @@ internal sealed partial class MainWindow
 
     internal bool HasUnsavedChanges => dirty?.Invoke() == true;
     bool Discard() => !HasUnsavedChanges || Message(Window, "Discard your unsaved changes?", true);
-    void Tell(string message) => Text(status, message);
+    void Tell(string message)
+    {
+        statusMessage = message;
+        Text(status, message);
+        if (message.Length == 0) gtk_widget_hide(status);
+        else Show(status);
+        if (HomeVisible) HomeStatus(message);
+    }
+
     void Load()
     {
         try { Layouts = store.Load(); }
@@ -110,11 +138,14 @@ internal sealed partial class MainWindow
         Tell(store.Appearance.Warning ?? store.Appearance.Library.Warning ?? "");
     }
 
-    nint Header(string title, Action? previous = null, bool branded = false, bool keepEditor = false)
+    void ResetPage(Action? previous = null, bool keepEditor = false)
     {
-        Clear(page);
-        Cards.Clear();
         HomeVisible = false;
+        Clear(page);
+        Style(page, "home", false);
+        Style(page, "editing", false);
+        gtk_box_set_spacing(page, 14);
+        Cards.Clear();
         UpdateIndicator();
         if (offerWayland) Clear(connection);
         if (!keepEditor)
@@ -127,51 +158,18 @@ internal sealed partial class MainWindow
         back = previous;
         Tell("");
         gtk_widget_hide(cancel);
-        return PageHeading(title, branded ? "chrome" : "page-title");
+    }
+
+    nint Header(string title, Action? previous = null, bool keepEditor = false)
+    {
+        ResetPage(previous, keepEditor);
+        return PageHeading(title);
     }
 
     Display[] Connected()
     {
         try { return desktop is GnomeDesktop gnome ? gnome.CachedDisplays : desktop.Displays(); }
         catch (Exception) { return []; }
-    }
-
-    internal void Home()
-    {
-        var chrome = Header("JAM WorkSpaces", branded: true);
-        Pack(chrome, IconButton("Appearance", "applications-graphics-symbolic", Themes));
-        Pack(chrome, Appearance.ToggleButton());
-        HomeVisible = true;
-        if (offerWayland) ConnectionBar();
-        var row = PageHeading("Workspaces");
-        var current = lastEdited != null && Compatible(lastEdited) ? lastEdited : Layouts.FirstOrDefault(Compatible);
-        var open = Button("Open Visual Editor", () => _ = Edit(current));
-        Enable(open, current != null);
-        Pack(row, open);
-        var create = IconButton("New workspace", "list-add-symbolic", () => _ = Edit(null), "suggested-action");
-        Enable(create, supported);
-        Pack(row, create);
-        if (Layouts.Length == 0)
-        {
-            var intro = Gtk.Box(true, 12);
-            Style(intro, "card");
-            Style(intro, "intro");
-            gtk_widget_set_valign(intro, 3);
-            Pack(intro, Label("Start with your windows in place", "heading"));
-            Pack(intro, Label(supported
-                ? "Arrange your apps and choose New workspace. Pick the windows to remember and name your layout."
-                : offerWayland ? "Enable the companion extension, then connect to GNOME to capture Wayland windows."
-                : "Use an X11 desktop with a compatible window manager to capture and apply layouts."));
-            Pack(page, Scroll(intro), true);
-        }
-        else Pack(page, Gallery(Connected()), true);
-        var footer = Gtk.Box(false);
-        Pack(footer, Label("Saved on this device  ·  Other apps stay open", "dim-label"), true);
-        if (TrayAvailable) Pack(footer, Button("Hide to tray", Hide));
-        Pack(page, footer);
-        Show(page);
-        if (returnToTray && TrayAvailable) Hide();
-        returnToTray = false;
     }
 
     static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
@@ -190,7 +188,14 @@ internal sealed partial class MainWindow
         if (pending is { } prior && prior.Item == original)
             pending = replacement == null ? null : (replacement, prior.Undo);
         Layouts = next;
-        lastEdited = replacement;
+        Browser.Selected = replacement;
+        if (replacement != null && (Browser.Filter != 0 || Browser.Search.Length > 0) &&
+            !Browser.Visible(Layouts, Connected()).Contains(replacement))
+        {
+            Browser.Filter = 0;
+            Browser.Search = "";
+            Browser.Selected = replacement;
+        }
         Home();
         return true;
     }
@@ -220,6 +225,12 @@ internal sealed partial class MainWindow
                     Tell("GNOME access ended. Return to the list and reconnect before arranging windows.");
                 }
                 gtk_widget_hide(cancel);
+                if (HomeVisible)
+                {
+                    HomeStatus(statusMessage);
+                    int selected = Array.IndexOf(rows, Browser.Selected);
+                    if (selected >= 0) Focus(SelectButtons[selected]);
+                }
                 if (!TrayAvailable) PresentIfHidden();
                 UpdateIndicator();
             }
@@ -229,6 +240,7 @@ internal sealed partial class MainWindow
     internal Task QuickUpdate(Layout item) => Work("Finding matching windows…", async token =>
     {
         if (!Compatible(item)) { Tell(BackendHint); return; }
+        if (HomeVisible) SelectWorkspace(item);
         var displays = Connected();
         var profile = MonitorProfiles.Select(item, displays);
         var (updated, matched) = await Task.Run(() =>
@@ -249,6 +261,7 @@ internal sealed partial class MainWindow
     internal Task Run(Layout item, bool force = false) => Work("Preparing workspace…", async token =>
     {
         if (!Compatible(item)) { Tell(BackendHint); return; }
+        Browser.Selected = item;
         var undo = !force && pending?.Item == item ? pending?.Undo : null;
         var apply = undo == null ? new Restore(desktop) : null;
         var source = operation;

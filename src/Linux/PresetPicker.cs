@@ -8,12 +8,24 @@ namespace Jam;
 
 internal sealed partial class VisualEditor
 {
+    // Apply before adding an image renderer. This caps only the text cell's natural
+    // width, so long workspace names never force the editor wider than the screen.
+    internal static void LimitCaption(nint combo, int characters)
+    {
+        var cells = gtk_cell_layout_get_cells(combo);
+        if (cells == 0) return;
+        var text = Marshal.ReadIntPtr(cells);
+        g_list_free(cells);
+        g_object_set(text, "ellipsize", 3, 0);
+        g_object_set(text, "max-width-chars", characters, 0);
+    }
+
     // Keep GTK's text cell and native selection, keyboard and accessibility behavior.
     // GTK uses this same cell layout in the menu and in the closed combo.
     static void AddPresetDiagrams(nint combo)
     {
         var cell = gtk_cell_renderer_pixbuf_new();
-        gtk_cell_renderer_set_padding(cell, 4, 2);
+        gtk_cell_renderer_set_padding(cell, 3, 0);
         gtk_cell_layout_pack_start(combo, cell, false);
         gtk_cell_layout_reorder(combo, cell, 0);
         gtk_cell_layout_set_cell_data_func(combo, cell, drawPreset, combo, 0);
@@ -32,11 +44,13 @@ internal sealed partial class VisualEditor
 
         var preset = Presets[index];
         int scale = gtk_widget_get_scale_factor(combo);
-        var image = cairo_image_surface_create(0, preset.Display.W * scale, preset.Display.H * scale);
+        const int width = 32, height = 19;
+        var image = cairo_image_surface_create(0, width * scale, height * scale);
         cairo_surface_set_device_scale(image, scale, scale);
         var cr = cairo_create(image);
         try
         {
+            cairo_scale(cr, width / (double)preset.Display.W, height / (double)preset.Display.H);
             new Painter(combo, cr).Diagram(preset);
             g_object_set(cell, "surface", image, 0);
         }
@@ -47,6 +61,8 @@ internal sealed partial class VisualEditor
         }
     }
 
+    [DllImport(G.LIB)] static extern nint gtk_cell_layout_get_cells(nint combo);
+    [DllImport(G.Glib)] static extern void g_list_free(nint list);
     [DllImport(G.LIB)] static extern nint gtk_cell_renderer_pixbuf_new();
     [DllImport(G.LIB)] static extern void gtk_cell_renderer_set_padding(nint cell, int x, int y);
     [DllImport(G.LIB)] static extern void gtk_cell_layout_pack_start(nint layout, nint cell, bool expand);

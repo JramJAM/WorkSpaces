@@ -4,6 +4,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,6 +13,31 @@ namespace Jam;
 
 internal static class AppIcons
 {
+    internal static FrameworkElement Badge(Live item, double size)
+    {
+        var badge = new Border
+        {
+            Width = size, Height = size, CornerRadius = new(size * .24),
+            IsHitTestVisible = false,
+            Child = new TextBlock
+            {
+                Text = WorkspacePreview.Initials(item.Name), FontSize = size * .43, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Brushes.White
+            },
+            Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(WorkspacePreview.Tint(item.Name)))
+        };
+        badge.Loaded += Loaded;
+        async void Loaded(object sender, RoutedEventArgs args)
+        {
+            badge.Loaded -= Loaded;
+            if (await LoadAsync(item.App) is not { } icon) return;
+            badge.Background = null;
+            badge.Child = new Image { Source = icon, Stretch = Stretch.Uniform };
+        }
+        return badge;
+    }
+
     const int Capacity = 256;
     static readonly Dictionary<string, Task<ImageSource?>> Cache = new(StringComparer.OrdinalIgnoreCase);
     static readonly ConcurrentExclusiveSchedulerPair Workers = new(TaskScheduler.Default, 2);
