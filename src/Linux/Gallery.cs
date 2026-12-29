@@ -31,16 +31,6 @@ internal sealed partial class MainWindow
         return actions;
     }
 
-    void AddBrand(nint chrome)
-    {
-        var icon = gdk_pixbuf_scale_simple(gtk_window_get_icon(Window), 24, 24, 2);
-        if (icon == 0) return;
-        var logo = gtk_image_new_from_pixbuf(icon);
-        g_object_unref(icon);
-        gtk_widget_set_valign(logo, 3);
-        Pack(chrome, logo);
-    }
-
     static nint IconButton(string text, string icon, Action click, string? style = null)
     {
         var button = Button(text, click, style);
@@ -62,9 +52,6 @@ internal sealed partial class MainWindow
     [DllImport(LIB)] static extern void gtk_flow_box_set_column_spacing(nint grid, uint spacing);
     [DllImport(LIB)] static extern void gtk_flow_box_set_row_spacing(nint grid, uint spacing);
     [DllImport(LIB)] static extern void gtk_flow_box_insert(nint grid, nint child, int position);
-    [DllImport(LIB)] static extern nint gtk_window_get_icon(nint window);
-    [DllImport("libgdk_pixbuf-2.0.so.0")] static extern nint gdk_pixbuf_scale_simple(nint pixbuf, int width, int height, int interpolation);
-    [DllImport(LIB)] static extern nint gtk_image_new_from_pixbuf(nint pixbuf);
     [DllImport(LIB)] static extern void gtk_widget_get_preferred_width(nint widget, out int minimum, out int natural);
     [DllImport(LIB)] static extern void gtk_label_set_max_width_chars(nint label, int chars);
     [DllImport(LIB)] static extern void gtk_button_set_always_show_image(nint button, bool show);

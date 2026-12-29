@@ -57,8 +57,8 @@ public partial class MainWindow
         Grid.SetColumnSpan(HeadingTools, stacked ? 2 : 1);
         HeadingTools.Margin = stacked ? new(0, 5, 0, 0) : new(0);
         Grid.SetRow(BrandTools, compact ? 1 : 0);
-        Grid.SetColumn(BrandTools, compact ? 0 : 2);
-        Grid.SetColumnSpan(BrandTools, compact ? 3 : 1);
+        Grid.SetColumn(BrandTools, compact ? 0 : 1);
+        Grid.SetColumnSpan(BrandTools, compact ? 2 : 1);
         BrandTools.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Center;
         BrandTools.Margin = compact && onList ? new(0, 6, 0, 0) : new(0);
         SearchBox.Width = compact ? Math.Max(150, width - 90) : Math.Clamp(width - FontSize * 45, 165, 282);

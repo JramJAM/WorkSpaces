@@ -37,6 +37,7 @@ internal sealed partial class MainWindow
             statusMessage.Length == 0));
         Pack(footer, information, true);
         Pack(footer, hints);
+        Pack(footer, Button("License", ShowLicense, "flat"));
         if (TrayAvailable) Pack(footer, IconButton("Hide to tray", "go-bottom-symbolic", Hide, "flat"));
         Pack(page, footer);
         HomeVisible = true;
@@ -52,15 +53,6 @@ internal sealed partial class MainWindow
         var bar = Gtk.Box(false, 8);
         Style(bar, "home-bar");
         var commands = Gtk.Box(false, 8);
-        var brand = Button("", ShowLicense, "flat");
-        Name(brand, "JAM WorkSpaces license");
-        Tip(brand, "JAM WorkSpaces license");
-        Clear(brand);
-        var title = Gtk.Box(false, 7);
-        if (IconLoaded) AddBrand(title);
-        else Pack(title, Label("ⓘ"));
-        Add(brand, title);
-        Pack(commands, brand);
         var create = IconButton("New workspace", "list-add-symbolic", () => _ = Edit(null), "suggested-action");
         Enable(create, supported);
         Tip(create, "New workspace · Ctrl+N");
