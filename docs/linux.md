@@ -29,7 +29,7 @@ If the prompt does not appear, check the extension status, close WorkSpaces and 
 
 Use **Hide to tray** and the icon menu to apply, undo or capture. On X11 this needs an XEmbed notification area. On Wayland it needs an AppIndicator panel and the Ayatana library (`libayatana-appindicator3-1` on Ubuntu 26.04). If the button is missing, keep the window open.
 
-Use **Appearance** to import or remove JSON themes. The light and dark mode button switches colors. Shift-click it to follow the desktop again. High contrast takes priority.
+Open **Color themes** to preview and apply a theme. **Add/remove themes** lets you import, export and remove JSON themes. The toolbar sun or moon switches modes or linked versions. Shift-click or right-click it to follow the desktop again. High contrast takes priority.
 
 ## Desktop support
 
@@ -38,6 +38,6 @@ Use **Appearance** to import or remove JSON themes. The light and dark mode butt
 - The GNOME connection handles native Wayland windows only. Partially maximized windows, windows without a verifiable local process and some sandboxed apps are unavailable. Resizing or maximizing may bring a window forward. Layouts use logical display coordinates. Stacking order and keyboard focus are outside Undo.
 - Without the companion, Wayland can expose XWayland windows only when its X11 window manager permits it. Keep native and X11 layouts separate. Start apps yourself on Wayland. WSLg alone cannot manage Windows applications and may lack the Linux client list. Other compositors have no native integration here.
 - On X11, WorkSpaces can reopen eligible system applications with a matching desktop entry and native executable in `/usr/bin`. Start other apps yourself. It never replays arguments. When a match is uncertain, open and arrange the windows again and update the workspace. Interpreter-hosted apps need their original window.
-- The settings directory is `$XDG_CONFIG_HOME/jam-workspaces` or `~/.config/jam-workspaces`. Keep it private. Layouts contain program paths, process and window identities and display geometry. No titles, screenshots or command lines are saved. Use only trusted layouts. Close WorkSpaces before moving files. If `workspaces.json` is damaged, move it aside and copy `workspaces.json.bak` to `workspaces.json` when available. Theme choices live separately in `appearance.txt` and `themes.json`.
+- The settings directory is `$XDG_CONFIG_HOME/jam-workspaces` or `~/.config/jam-workspaces`. Keep it private. Layouts contain program paths, process and window identities and display geometry. No titles, screenshots or command lines are saved. Use only trusted layouts. Close WorkSpaces before moving files. If `workspaces.json` is damaged, move it aside and copy `workspaces.json.bak` to `workspaces.json` when available. Theme choices live separately in `palettes-v1/appearance.dat` and `palettes-v1/color-themes.json`.
 
 In the Linux package, see `app/LICENSE` for the application license (MIT with Commons Clause). The separate GNOME Shell extension is distributed as JavaScript source under GPL version 2 or later. See `app/gnome/COPYING`.

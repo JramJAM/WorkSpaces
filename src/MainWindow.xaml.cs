@@ -126,11 +126,14 @@ public partial class MainWindow : Window
         catch (Exception) { FontSize = SystemFonts.MessageFontSize; }
     }
 
+    event Action? TextScaleChanged;
+
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (e.Property != FontSizeProperty || Heading == null) return;
         ScaleBrowser();
+        TextScaleChanged?.Invoke();
     }
 
     bool Confirm(string question) => MessageBox.Show(this, question, Title,

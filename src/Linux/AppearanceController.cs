@@ -20,68 +20,158 @@ internal sealed class AppearanceController
     [DllImport(Gtk.Object)] static extern void g_signal_handler_disconnect(nint instance, ulong id);
     [StructLayout(LayoutKind.Sequential)] struct Rgba { internal double R, G, B, A; }
     [DllImport(LIB)] static extern bool gtk_style_context_lookup_color(nint context, string name, out Rgba value);
-    [DllImport(LIB)] static extern void gtk_button_set_label(nint button, string label);
     [DllImport(LIB)] static extern uint gtk_get_current_event_state(out uint state);
+    [DllImport("libgdk-3.so.0")] static extern bool gdk_event_get_button(nint ev, out uint button);
+    const string Gio = "libgio-2.0.so.0";
+    [DllImport(Gio)] static extern nint g_settings_schema_source_get_default();
+    [DllImport(Gio)] static extern nint g_settings_schema_source_lookup(nint source, string id, bool recursive);
+    [DllImport(Gio)] static extern bool g_settings_schema_has_key(nint schema, string key);
+    [DllImport(Gio)] static extern void g_settings_schema_unref(nint schema);
+    [DllImport(Gio)] static extern nint g_settings_new(string id);
+    [DllImport(Gio)] static extern nint g_settings_get_string(nint settings, string key);
 
     readonly nint settings = gtk_settings_get_default();
     readonly nint provider = gtk_css_provider_new();
+    readonly nint desktop = DesktopSettings();
     readonly nint window;
-    readonly AppearanceStore store;
-    readonly Action<string> tell;
+    internal readonly PaletteLibrary Library;
     const string preferDark = "gtk-application-prefer-dark-theme";
-    nint toggle;
-    bool systemDark, contrast, updating, compactToggle;
-    internal Appearance Choice { get; private set; }
-    internal bool Contrast => contrast;
+    nint toggle, fade;
+    [DllImport(LIB)] static extern uint gtk_widget_add_tick_callback(nint widget, Event callback, nint data, nint destroy);
+    [DllImport(LIB)] static extern void gtk_widget_remove_tick_callback(nint widget, uint id);
+    [DllImport("libgdk-3.so.0")] static extern long gdk_frame_clock_get_frame_time(nint clock);
+    readonly Event tick;
+    uint tickId;
+    long fadeStart;
+    bool updating;
+    internal bool Contrast { get; private set; }
+    internal bool Dark { get; private set; }
+    internal bool IsFading => fade != 0;
+    internal event Action? Changed;
 
-    internal AppearanceController(AppearanceStore store, nint window, Action<string> tell)
+    static nint DesktopSettings()
     {
-        this.store = store;
+        const string id = "org.gnome.desktop.interface";
+        var source = g_settings_schema_source_get_default();
+        var schema = source == 0 ? 0 : g_settings_schema_source_lookup(source, id, true);
+        if (schema == 0) return 0;
+        try { return g_settings_schema_has_key(schema, "color-scheme") ? g_settings_new(id) : 0; }
+        finally { g_settings_schema_unref(schema); }
+    }
+
+    internal AppearanceController(PaletteLibrary store, nint window, Action<string> tell)
+    {
+        Library = store;
+        tick = Tick;
         this.window = window;
-        this.tell = tell;
-        Choice = store.Load();
-        var signal = Connect(settings, "notify::gtk-theme-name", new Notification((_, _, _) => Apply()));
+        void Update()
+        {
+            Apply();
+            if (store.Warning is string warning) tell(warning);
+        }
+        store.AppearanceChanging += BeginFade;
+        store.Changed += Update;
+        var theme = Connect(settings, "notify::gtk-theme-name", new Notification((_, _, _) => Apply()));
+        var animation = Connect(settings, "notify::gtk-enable-animations", new Notification((_, _, _) =>
+        {
+            if (!Animations) EndFade();
+        }));
+        if (desktop != 0) Connect(desktop, "changed::color-scheme", new Notification((_, _, _) => Apply()));
+        On(window, "unmap", EndFade);
         On(window, "destroy", () =>
         {
-            g_signal_handler_disconnect(settings, signal);
+            EndFade();
+            store.AppearanceChanging -= BeginFade;
+            store.Changed -= Update;
+            g_signal_handler_disconnect(settings, theme);
+            g_signal_handler_disconnect(settings, animation);
+            if (desktop != 0) g_object_unref(desktop);
             gtk_style_context_remove_provider_for_screen(gdk_screen_get_default(), provider);
             g_object_unref(provider);
         });
         Apply();
     }
 
-    internal nint ToggleButton(bool compact = false)
+    internal nint ToggleButton()
     {
-        compactToggle = compact;
-        toggle = Button("", () =>
+        toggle = Button("", () => Switch(gtk_get_current_event_state(out uint modifiers) != 0 && (modifiers & 1) != 0));
+        Connect(toggle, "button-press-event", new Event((_, ev, _) =>
         {
-            bool reset = gtk_get_current_event_state(out uint modifiers) != 0 && (modifiers & 1) != 0;
-            Choose(reset ? new() : Choice.Toggle(systemDark, contrast));
-        });
+            if (!gdk_event_get_button(ev, out var button) || button != 3) return 0;
+            Switch(true);
+            return 1;
+        }));
         On(toggle, "destroy", () => toggle = 0);
         UpdateButton();
         return toggle;
     }
 
+    internal void Switch(bool reset) => Library.ToggleAppearance(Dark, reset);
+
     void UpdateButton()
     {
         if (toggle == 0) return;
-        bool dark = Choice.IsDark(systemDark, contrast);
-        var text = contrast ? "System contrast" : dark ? "Light mode" : "Dark mode";
-        if (compactToggle)
-            ButtonSymbol(toggle, dark ? "weather-clear-symbolic" : "weather-clear-night-symbolic", text);
-        else gtk_button_set_label(toggle, text);
-        var hint = compactToggle ? text : "Switch appearance";
-        Tip(toggle, contrast ? "Desktop contrast takes priority" : $"{hint}. Shift-click for System Default.");
-        Enable(toggle, !contrast);
+        string source = Contrast ? "system high contrast" : Library.Selected?.Name ??
+            (Library.Mode == AppAppearance.System ? "System Default" : "app preference");
+        string state = $"{(Dark ? "Dark" : "Light")} mode ({source})";
+        ButtonSymbol(toggle, Dark ? "weather-clear-night-symbolic" : "weather-clear-symbolic", Dark ? "Dark" : "Light");
+        Name(toggle, $"App appearance, {state}");
+        Tip(toggle, $"{state}. {Library.ToggleHelp(Dark)}" + (Contrast ? " High contrast takes priority." : ""));
     }
 
-    internal void Choose(Appearance next)
+    internal bool Animations
     {
-        store.Save(next, Choice.Theme);
-        Choice = next;
-        Apply();
-        tell(store.Warning ?? "");
+        get { GetFlag(settings, "gtk-enable-animations", out var enabled, 0); return enabled != 0; }
+    }
+
+    void BeginFade()
+    {
+        if (Contrast || !Animations || !gtk_widget_get_mapped(window)) return;
+        // GTK transitions retarget from the displayed color. Keep the provider
+        // until the most recent change has had a full 200 ms to finish.
+        fadeStart = 0;
+        if (fade == 0)
+        {
+            fade = gtk_css_provider_new();
+            gtk_css_provider_load_from_data(fade, $$"""
+                window, window headerbar, window button, window entry, window viewport, window .workspace,
+                window .home-bar, window .card, window .palette-item, window .palette-check, window scrollbar,
+                window scrollbar trough, window scrollbar slider, window .modal-shade, window separator {
+                    transition-property: color, background-color, background-image, border-color, box-shadow;
+                    transition-duration: {{AppearanceTransition.DurationMs}}ms;
+                    transition-timing-function: ease-out;
+                }
+                """, -1, 0);
+            gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), fade, 601);
+            tickId = gtk_widget_add_tick_callback(window, tick, 0, 0);
+        }
+    }
+
+    int Tick(nint widget, nint clock, nint data)
+    {
+        long now = gdk_frame_clock_get_frame_time(clock);
+        if (fadeStart == 0) fadeStart = now;
+        if (now - fadeStart < AppearanceTransition.DurationMs * 1000L) return 1;
+        tickId = 0;
+        EndFade();
+        return 0;
+    }
+
+    void EndFade()
+    {
+        if (fade == 0) return;
+        if (tickId != 0) gtk_widget_remove_tick_callback(window, tickId);
+        tickId = 0;
+        gtk_style_context_remove_provider_for_screen(gdk_screen_get_default(), fade);
+        g_object_unref(fade);
+        fade = 0;
+    }
+
+    static string TakeString(nint text)
+    {
+        string result = Marshal.PtrToStringUTF8(text) ?? "";
+        g_free(text);
+        return result;
     }
 
     void Apply()
@@ -90,36 +180,45 @@ internal sealed class AppearanceController
         updating = true;
         gtk_style_context_remove_provider_for_screen(gdk_screen_get_default(), provider);
         g_object_get(settings, "gtk-theme-name", out var value, 0);
-        var theme = Marshal.PtrToStringUTF8(value) ?? "";
-        g_free(value);
-        theme = Environment.GetEnvironmentVariable("GTK_THEME") ?? theme;
-        contrast = theme.Replace("-", "").Contains("HighContrast", StringComparison.OrdinalIgnoreCase);
-        gtk_settings_reset_property(settings, preferDark);
-        GetFlag(settings, preferDark, out var dark, 0);
-        systemDark = theme.Contains("dark", StringComparison.OrdinalIgnoreCase) || dark != 0;
-        var custom = contrast ? null : Choice.Theme;
-        if (!contrast && (Choice.Dark != null || custom != null))
-            g_object_set(settings, preferDark, Choice.IsDark(systemDark, false) ? 1 : 0, 0);
-        string css = "";
-        if (!contrast && custom == null && Choice.Dark is bool requested &&
-            gtk_style_context_lookup_color(gtk_widget_get_style_context(window), "theme_bg_color", out var bg) &&
-            requested != (bg.R * .21 + bg.G * .72 + bg.B * .07 < .5))
+        var name = TakeString(value);
+        var theme = Environment.GetEnvironmentVariable("GTK_THEME") ?? name;
+        Contrast = theme.Replace("-", "").Contains("HighContrast", StringComparison.OrdinalIgnoreCase);
+        if (Contrast || !Animations) EndFade();
+        var scheme = desktop == 0 ? "" : TakeString(g_settings_get_string(desktop, "color-scheme"));
+        var custom = Contrast ? null : Library.Selected;
+        bool? requested = Contrast ? null : custom?.Dark ?? Library.Mode switch
         {
-            // A desktop theme may be missing or have just one variant.
-            // Respect explicit choices with the toolkit's built-in fallback.
-            var variant = requested ? "-dark" : "";
+            AppAppearance.Light => false,
+            AppAppearance.Dark => true,
+            _ => scheme switch
+            {
+                "prefer-dark" => true,
+                "prefer-light" => false,
+                _ when theme.Contains("dark", StringComparison.OrdinalIgnoreCase) => true,
+                _ => null
+            }
+        };
+        if (requested == null) gtk_settings_reset_property(settings, preferDark);
+        else g_object_set(settings, preferDark, requested.Value ? 1 : 0, 0);
+        bool nativeDark = gtk_style_context_lookup_color(gtk_widget_get_style_context(window), "theme_bg_color", out var bg)
+            ? bg.R * .21 + bg.G * .72 + bg.B * .07 < .5 : theme.Contains("dark", StringComparison.OrdinalIgnoreCase);
+        Dark = requested ?? nativeDark;
+        string css = "";
+        if (custom == null && Dark != nativeDark)
+        {
+            // GTK themes may only supply a single variant.
+            var variant = Dark ? "-dark" : "";
             css = $"@import url(\"resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained{variant}.css\");\n";
         }
-        css += Layout;
+        css += Layout + HomeStyles + VisualEditor.EditorStyles + PaletteLayout;
         if (custom != null) css += Palette(custom);
-        else if (contrast) css += ".dim-label { opacity: 1; } .card { border-color: currentColor; }";
+        else if (Contrast) css += ".dim-label { opacity: 1; } .card { border-color: currentColor; }";
         else css += NativeSurfaces;
-        css += HomeStyles;
-        css += VisualEditor.EditorStyles;
         gtk_css_provider_load_from_data(provider, css, -1, 0);
         gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), provider, 600);
         UpdateButton();
         updating = false;
+        Changed?.Invoke();
     }
 
     const string Layout = """
@@ -148,13 +247,6 @@ internal sealed class AppearanceController
         .inspector button { padding: 7px; }
         .inspector button.suggested-action { padding: 7px; }
         .inspector .description { font-size: 91%; }
-        .mode { padding: 14px; }
-        .mode-art { padding: 14px 18px 0; border-radius: 7px;
-            background-image: linear-gradient(to bottom right, @theme_selected_bg_color, mix(@theme_selected_bg_color, white, .45)); }
-        .mode-art > :first-child { border-top-left-radius: 6px; }
-        .mode-art > :last-child { border-top-right-radius: 6px; }
-        .light-sample { background-color: #fcfcfe; border-top: 12px solid #d9dce6; }
-        .dark-sample { background-color: #32343e; border-top: 12px solid #1e202a; }
         """;
 
     const string NativeSurfaces = """
@@ -236,29 +328,82 @@ internal sealed class AppearanceController
         .home .compact .details-body { padding: 0 9px; }
         """;
 
-    static string Palette(ColorTheme theme)
+    const string PaletteLayout = """
+        .palette-dialog .palette-title { font-size: 156%; font-weight: bold; }
+        .palette-dialog button { padding: 7px 15px; min-height: 20px; border-radius: 6px; }
+        .palette-dialog button.palette-variant { padding: 4px 8px; }
+        .palette-dialog viewport { background: transparent; }
+        .palette-dialog button.palette-card, .palette-dialog .palette-item {
+            padding: 10px; border: 1px solid alpha(currentColor, .24); border-radius: 12px;
+            color: inherit; background: transparent; box-shadow: none; text-shadow: none;
+        }
+        .palette-dialog button.palette-card:hover { background: alpha(currentColor,.06); border-color: currentColor; }
+        .palette-dialog button.palette-card:checked { border-color: currentColor; box-shadow: inset 0 0 0 1.5px currentColor; }
+        .palette-dialog button.palette-card:focus { outline: 2px dashed currentColor; outline-offset: -6px; }
+        .palette-dialog .palette-item { background: alpha(currentColor,.04); padding: 8px 11px; }
+        .palette-dialog .palette-name { font-size: 108%; font-weight: bold; }
+        .palette-dialog .palette-badge { border: 1px solid alpha(currentColor,.3); border-radius: 5px; padding: 1px 5px; font-size: 87%; }
+        .palette-dialog .palette-check { border: 1px solid currentColor; border-radius: 50%; font-weight: bold; min-width: 20px; min-height: 20px; }
+        .palette-dialog button:checked .palette-check { background: @theme_selected_bg_color; color: @theme_selected_fg_color; }
+        """;
+
+    static string Palette(AppPalette palette)
     {
-        var r = theme.Roles;
+        string C(string role) => palette.Color(role);
+        string Ink(string fg, string bg, double minimum = 4.5) =>
+            ThemeFields.Contrast(C(fg), C(bg)) >= minimum ? C(fg) :
+            ThemeFields.Contrast("#000000", C(bg)) >= 4.5 ? "#000000" : "#FFFFFF";
+        string Pair(string bg, string fg) => $"background: {C(bg)}; color: {Ink(fg, bg)};";
+        string outline = Ink("selectedBorder", "surface", 3);
         return $$"""
-            @define-color theme_bg_color {{r["appBackground"]}};
-            @define-color theme_fg_color {{r["primaryText"]}};
-            @define-color theme_selected_bg_color {{r["selectedBackground"]}};
-            @define-color theme_selected_fg_color {{r["selectedForeground"]}};
-            window, viewport, menu, popover { background-color: @theme_bg_color; color: {{r["primaryText"]}}; }
-            .card { background-color: {{r["surface"]}}; border-color: {{r["decorativeBorder"]}}; }
-            .badge { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }
-            .workspace:hover { border-color: {{r["focusIndicator"]}}; }
-            .dim-label { color: {{r["secondaryText"]}}; opacity: 1; }
-            button { background-image: none; background-color: {{r["secondaryAction"]}};
-                color: {{r["onSecondaryAction"]}}; border-color: {{r["controlBorder"]}}; text-shadow: none; }
-            button.suggested-action { background-color: {{r["primaryAction"]}}; color: {{r["onPrimaryAction"]}}; }
-            button:hover { background-color: {{r["primaryHover"]}}; color: {{r["onPrimaryHover"]}}; }
-            button:active { background-color: {{r["primaryPressed"]}}; color: {{r["onPrimaryPressed"]}}; }
-            button:disabled { opacity: 0.55; }
-            entry { background-color: {{r["inputBackground"]}}; color: {{r["inputText"]}};
-                border-color: {{r["inputBorder"]}}; }
-            selection, menuitem:hover { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }
-            *:focus { outline-color: {{r["focusIndicator"]}}; outline-width: 2px; outline-style: solid; }
+            @define-color theme_bg_color {{C("appBackground")}};
+            @define-color theme_fg_color {{Ink("primaryText", "appBackground")}};
+            @define-color theme_selected_bg_color {{C("selectedBackground")}};
+            @define-color theme_selected_fg_color {{Ink("selectedForeground", "selectedBackground")}};
+            window, window.background, window headerbar, window viewport {
+                {{Pair("appBackground", "primaryText")}} text-shadow: none; }
+            .home .home-bar, .editor-header { {{Pair("navigationBackground", "navigationText")}} }
+            window .home .workspace, window .home .details-panel, window .card {
+                {{Pair("surface", "primaryText")}} border-color: {{C("decorativeBorder")}}; }
+            window .home .workspace.picked { border-color: {{outline}}; box-shadow: inset 0 0 0 1px {{outline}}; }
+            window .home .workspace-row.picked, window .editor-window.chosen { {{Pair("alternateSurface", "primaryText")}} }
+            window .home .picked .workspace-name, window .home .focus-mode, window .home button.active-view,
+            window .home .preset drawingarea { color: inherit; }
+            window .home .workspace:hover { border-color: {{outline}}; }
+            window separator { background: {{C("decorativeBorder")}}; }
+            menu, popover, window.messagedialog, window.dialog {
+                {{Pair("elevatedSurface", "primaryText")}} border-color: {{C("decorativeBorder")}}; }
+            window .modal-shade { background: {{C("modalScrim")}};
+                opacity: {{palette.ScrimOpacity.ToString("F8", System.Globalization.CultureInfo.InvariantCulture)}}; }
+            window button {
+                {{Pair("secondaryAction", "onSecondaryAction")}}
+                border-color: {{C("controlBorder")}}; text-shadow: none; box-shadow: none; -gtk-icon-shadow: none; }
+            window button:hover { {{Pair("alternateSurface", "primaryText")}} border-color: {{outline}}; }
+            window button.suggested-action { {{Pair("primaryAction", "onPrimaryAction")}} }
+            window button.suggested-action:hover { {{Pair("primaryHover", "onPrimaryHover")}} }
+            window button:active, window button.suggested-action:active { {{Pair("primaryPressed", "onPrimaryPressed")}} }
+            window button:checked, window row:selected, window selection, menuitem:hover {
+                {{Pair("selectedBackground", "selectedForeground")}} border-color: {{C("selectedBorder")}}; }
+            window button:disabled { {{Pair("surface", "disabledText")}} }
+            window button:focus, window entry:focus, window checkbutton:focus {
+                outline: 2px solid {{Ink("focusIndicator", "appBackground", 3)}}; outline-offset: -2px; }
+            .home .home-bar button:focus, .editor-header button:focus {
+                outline-color: {{Ink("navigationFocus", "navigationBackground", 3)}}; }
+            window entry, window textview, window textview text {
+                {{Pair("inputBackground", "inputText")}} border-color: {{C("inputBorder")}};
+                caret-color: {{Ink("inputText", "inputBackground")}}; }
+            window entry placeholder { color: {{Ink("placeholder", "inputBackground")}}; }
+            window link { color: {{Ink("linkText", "appBackground")}}; }
+            window link:hover { color: {{Ink("linkHover", "appBackground")}}; }
+            window scrollbar, window scrollbar trough { background: {{C("surface")}}; }
+            window scrollbar slider { background: {{Ink("graphicAccent", "surface", 3)}}; }
+            window.palette-dialog button.palette-card, window.palette-dialog .palette-item {
+                {{Pair("surface", "primaryText")}} border-color: {{C("decorativeBorder")}}; }
+            window.palette-dialog button.palette-card:hover { border-color: {{outline}}; }
+            window.palette-dialog button.palette-card:checked {
+                {{Pair("surface", "primaryText")}} border-color: {{outline}}; box-shadow: inset 0 0 0 1.5px {{outline}}; }
+            window.palette-dialog button.palette-card:checked .palette-check {
+                background: {{Ink("primaryText", "surface")}}; color: {{C("surface")}}; }
             """;
     }
 }

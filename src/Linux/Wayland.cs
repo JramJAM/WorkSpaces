@@ -74,11 +74,11 @@ internal sealed partial class MainWindow
     {
         if (Busy || !HomeVisible) return;
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-        if (!Message(Window, "Connect to the JAM WorkSpaces extension?\n\n" +
+        if (!Confirm("Connect to the JAM WorkSpaces extension?\n\n" +
             $"Your code is {code}. Only allow the GNOME request if it shows this code. " +
             "Access ends when you disconnect, close WorkSpaces or lock the screen. " +
             "Switching connections clears the last Undo.\n\n" +
-            "First time? Follow the companion setup in app/README.md.", true)) return;
+            "First time? Follow the companion setup in app/README.md.")) return;
         _ = ConnectWayland(code);
     }
 

@@ -17,6 +17,8 @@
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="../assets/JAM Themes.json" Link="app/assets/JAM Themes.json"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never"/>
     <Compile Remove='Linux/**/*.cs'/>
     <None Include='../LICENSE' Pack='true' PackagePath=''/>
     <EmbeddedResource Include="../LICENSE" LogicalName="Jam.LICENSE"/>

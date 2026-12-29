@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
 
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -11,9 +12,11 @@ namespace Jam;
 
 public partial class MainWindow
 {
-    Appearance choice = new();
-    ThemePicker? picker;
-    ResourceDictionary? palette;
+    internal PaletteLibrary Palettes => store.Appearance;
+    internal AppPalette? AppliedPalette => colors?.Theme;
+    internal bool IsDark { get; private set; }
+    internal event Action? EffectiveModeChanged;
+    PaletteResources? colors;
 
     static bool WindowsDark()
     {
@@ -35,50 +38,77 @@ public partial class MainWindow
 
     void InitializeAppearance()
     {
-        choice = store.Appearance.Load();
-        SwitchAppearance.Click += (_, _) => Choose(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)
-            ? new() : choice.Toggle(WindowsDark(), SystemParameters.HighContrast));
-        OpenThemes.Click += (_, _) =>
+        SwitchAppearance.Click += (_, _) => ChangeAppearance(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        SwitchAppearance.PreviewMouseRightButtonDown += (_, e) =>
         {
-            picker = new ThemePicker(this, store.Appearance.Library, theme => Choose(new(Theme: theme)), RefreshAppearance);
-            picker.SourceInitialized += (_, _) => RefreshAppearance();
-            picker.ShowDialog();
-            picker = null;
-            OpenThemes.Focus();
+            e.Handled = true;
+            ChangeAppearance(reset: true);
+        };
+        OpenThemes.Click += OpenPalettes;
+        Palettes.AppearanceChanging += AppearanceFade.Start;
+        Palettes.Changed += RefreshAppearance;
+        SystemParameters.StaticPropertyChanged += SystemAppearanceChanged;
+        Closed += (_, _) =>
+        {
+            SystemParameters.StaticPropertyChanged -= SystemAppearanceChanged;
+            Palettes.AppearanceChanging -= AppearanceFade.Start;
+            Palettes.Changed -= RefreshAppearance;
+            if (colors != null) Application.Current.Resources.MergedDictionaries.Remove(colors);
         };
         SourceInitialized += (_, _) => RefreshAppearance();
     }
 
-    void Choose(Appearance next)
+    internal void ChangeAppearance(bool reset) => Palettes.ToggleAppearance(IsDark, reset);
+
+    void SystemAppearanceChanged(object? sender, PropertyChangedEventArgs args)
     {
-        store.Appearance.Save(next, choice.Theme);
-        choice = next;
-        RefreshAppearance();
+        if (args.PropertyName is not (nameof(SystemParameters.HighContrast) or nameof(SystemParameters.ClientAreaAnimation))) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (closed) return;
+            AppearanceFade.Stop();
+            RefreshAppearance();
+        });
     }
 
     void RefreshAppearance() => ApplyAppearance(WindowsDark(), SystemParameters.HighContrast);
 
     internal void ApplyAppearance(bool systemDark, bool contrast)
     {
-        var dark = choice.IsDark(systemDark, contrast);
-        var custom = contrast ? null : choice.Theme;
+        var custom = contrast ? null : Palettes.Selected;
+        bool system = contrast || (custom == null && Palettes.Mode == AppAppearance.System);
+        bool dark = system ? systemDark : custom?.Dark ?? Palettes.Mode == AppAppearance.Dark;
 #pragma warning disable WPF0001 // Use the same native Fluent theme support as App.xaml.
-        var mode = contrast || (choice.Theme == null && choice.Dark == null)
-            ? ThemeMode.System : dark ? ThemeMode.Dark : ThemeMode.Light;
+        var mode = system ? ThemeMode.System : dark ? ThemeMode.Dark : ThemeMode.Light;
         if (Application.Current.ThemeMode != mode) Application.Current.ThemeMode = mode;
 #pragma warning restore WPF0001
-        if (palette != null) Resources.MergedDictionaries.Remove(palette);
-        palette = custom?.Brushes();
-        if (palette != null) Resources.MergedDictionaries.Add(palette);
-        ColorTheme.StyleWindow(this, custom);
-        if (licenseWindow != null) ColorTheme.StyleWindow(licenseWindow, custom);
+        if (colors?.Theme != custom)
+        {
+            var next = custom == null ? null : new PaletteResources(custom);
+            var resources = Application.Current.Resources.MergedDictionaries;
+            if (next != null) resources.Add(next);
+            if (colors != null) resources.Remove(colors);
+            colors = next;
+            if (next == null) ClearValue(BackgroundProperty);
+            else SetResourceReference(BackgroundProperty, "ApplicationBackgroundBrush");
+            SearchHint.SetResourceReference(ForegroundProperty, next == null
+                ? "TextFillColorSecondaryBrush" : "TextControlPlaceholderForeground");
+            foreach (Window window in Application.Current.Windows) PaletteResources.ApplyCaption(window, next);
+        }
+
         SunIcon.Visibility = dark ? Visibility.Collapsed : Visibility.Visible;
         MoonIcon.Visibility = dark ? Visibility.Visible : Visibility.Collapsed;
-        var action = contrast ? "Use system default" : dark ? "Switch to light mode" : "Switch to dark mode";
-        SwitchAppearance.ToolTip = action;
-        AutomationProperties.SetName(SwitchAppearance, action);
-        AppearanceNotice.Text = store.Appearance.Warning;
-        AppearanceNotice.Visibility = store.Appearance.Warning == null ? Visibility.Collapsed : Visibility.Visible;
-        picker?.Update(choice, contrast, FontSize / 14, store.Appearance.Warning);
+        string source = contrast ? "Windows contrast theme" : custom?.Name ?? (system ? "System Default" : "Manual");
+        string label = $"App appearance: {(dark ? "Dark" : "Light")} ({source})";
+        string help = Palettes.ToggleHelp(dark);
+        if (contrast) help += " Windows contrast takes precedence.";
+        SwitchAppearance.ToolTip = $"{label}\n{help}";
+        AutomationProperties.SetName(SwitchAppearance, label);
+        AutomationProperties.SetHelpText(SwitchAppearance, help);
+        AppearanceNotice.Text = Palettes.Warning;
+        AppearanceNotice.Visibility = Palettes.Warning == null ? Visibility.Collapsed : Visibility.Visible;
+        if (IsDark == dark) return;
+        IsDark = dark;
+        EffectiveModeChanged?.Invoke();
     }
 }

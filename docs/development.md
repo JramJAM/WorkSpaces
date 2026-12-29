@@ -17,9 +17,9 @@ dotnet run --project tests/WorkSpacesTests.csproj -c Release
 
 The Windows launcher is `JAM WorkSpaces.exe`. Keep the original single-instance mutex for compatibility with earlier builds. The profile resolver uses existing layouts in place. Test profile lookup with a disposable directory.
 
-The test program requires an interactive Windows desktop with the Windows notification area available. It registers a temporary icon using the project artwork, opens its menu and submenu, and removes it when the test window closes. The tray commands run against synthetic workspaces. Monitor changes and drag distances are simulated. The editor tests also check WPF rendering and hit testing without generating mouse or keyboard input. It launches a disposable copy of itself, limits native placement to that process and uses synthetic data for all interface tests. To save window captures, supply an existing empty directory outside the repository after `--` on the test command. Review the PNGs and metadata before use. The capture harness uses the system solid background in place of the compositor backdrop.
+The test program requires an interactive Windows desktop with the Windows notification area available. It registers a temporary icon using the project artwork, opens its menu and submenu, and removes it when the test window closes. The tray commands run against synthetic workspaces. Monitor changes and drag distances are simulated. The editor tests also check WPF rendering and hit testing without generating mouse or keyboard input. It launches a disposable copy of itself, limits native placement to that process and uses synthetic data for all interface tests. To save window captures, supply an existing empty directory outside the repository after `-- --screens` on the test command to run the isolated UI checks alone. Review the PNGs and metadata before use. The capture harness uses the system solid background in place of the compositor backdrop.
 
-The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and all four relative image links, and preserve user files when updating the project distribution.
+The build script only accepts a new destination. Use `./scripts/build.ps1 -Output 'build/candidate'` to stage a replacement. Test the launcher from a separate folder, verify the manual and all six relative image links and the bundled collection, and preserve user files when updating the project distribution.
 
 Run the staged launcher with `--smoke-test` to render a disabled window with an empty temporary profile. It closes automatically and returns zero on success. This check can run alongside the normal instance.
 
@@ -50,7 +50,7 @@ tar -C build/extracted -xzf build/workspaces-linux.tar.gz
 "./build/extracted/JAM WorkSpaces/JAM WorkSpaces" --smoke-test
 ```
 
-For a coordinated release use `JAM WorkSpaces-Linux-YYYYMMDD.tar.gz` with the same date as the Windows ZIP. Keep the executable shell launcher at mode 755 with LF line endings and its lowercase `app/` directory beside it. Both packages include the root manual as `app/README.md`, all four images under `app/docs/screenshots/` and the project license. Verify every image link in both extracted packages. The Linux build also contains the GNOME per-user helper and both companion versions.
+For a coordinated release use `JAM WorkSpaces-Linux-YYYYMMDD.tar.gz` with the same date as the Windows ZIP. Keep the executable shell launcher at mode 755 with LF line endings and its lowercase `app/` directory beside it. Both packages include the root manual as `app/README.md`, all six images under `app/docs/screenshots/` and the project license. Verify every image link in both extracted packages. The Linux build also contains the GNOME per-user helper and both companion versions.
 
 ### Native Wayland development builds
 
@@ -70,11 +70,15 @@ With Node.js installed (tested on 22), `scripts/test-linux.sh` also checks the a
 
 For GNOME 50 use a private nested test session with a dedicated D-Bus, home and XDG directories. Start `gnome-shell --headless --wayland --no-x11 --wayland-display=wayland-private --virtual-monitor 1440x900 --virtual-monitor 1024x768` inside the isolated environment. Unset `DISPLAY` and set `WAYLAND_DISPLAY=wayland-private` and `GDK_BACKEND=wayland` for test clients. Verify movement between the two logical work areas and Undo. An ordinary WSLg smoke test only verifies GTK rendering.
 
-## Custom themes
+## Color themes
 
-New profiles start with System Default. Open the palette, choose **Add/remove themes**, then **Add from JSON…**. Select one or more files, including JAM Theme Builder version 2 exports. Choose **Back to themes** to preview and apply a theme. To replace a theme with the same ID, check the installed theme and confirm **Remove selected** before importing the replacement. Removing the current theme restores System Default.
+Both platforms compile `src/Palettes/`. The reader, validation, normalization, linked previews and file protection follow JAM Theme Builder. The app ships its own copy of `assets/JAM Themes.json` at `app/assets/JAM Themes.json`. The build and tests need no other checkout. When updating the built-in themes, verify the source bytes, preserve IDs and update the expected digest and pair counts in the tests.
 
-Imports copy themes to `themes.json` in the local WorkSpaces profile. Keep this file out of builds. An import accepts a single theme object or a collection with a `themes` array. Each theme needs an ID, name, description, light or dark appearance, named `#RRGGBB` swatches and role mappings. See `tests/CoreTests.cs` for a synthetic example. The limit is 256 installed themes and 16 MiB per batch or saved library. Matching IDs are skipped. An invalid file cancels the batch. Tests use disposable profiles and synthetic files to exercise import, removal, persistence and recovery.
+The first access to appearance settings creates `palettes-v1/color-themes.json` in the private WorkSpaces profile. This separate directory marks the new library generation. The previous `themes.json` never enters this picker. Only the old manual light or dark setting can initialize the new preference. The new choice is stored separately in `palettes-v1/appearance.dat`. The library tracks offered IDs in `jamDefaultThemes` so clearing or partially removing defaults survives a restart. An unreadable library stays untouched. Never include a profile in a build.
+
+**Add themes…** validates a batch of standalone themes or collections up to 16 MiB in total before appending new IDs in file order. IDs match without regard to case. Imported theme metadata survives while collection metadata remains with its own file. A pair needs two reciprocal links and opposite modes. Separate exports keep both IDs so the variants can be rejoined. Combined exports put light first. Whole collections keep the saved order. Each saved or exported document gets one top-level `Source` field. The local list of offered IDs stays private.
+
+Run both test programs to exercise the shared migration, import, export and file protection cases in `tests/PaletteTests.cs`. The GUI tests use disposable profiles. Check that previewing leaves the active selection and any editor draft alone, and that changing the applied appearance fades for 200 ms when animations are enabled and high contrast is off. Capture after the fade finishes.
 
 ## Windows release source and license
 

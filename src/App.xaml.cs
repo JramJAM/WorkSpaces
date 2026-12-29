@@ -14,11 +14,13 @@ public partial class App : Application
         if (e.Args is ["--smoke-test"])
         {
             var temporary = System.IO.Directory.CreateTempSubdirectory("WorkSpacesSmoke-");
-            Exit += (_, _) => temporary.Delete();
-            var sample = new MainWindow(new Store(temporary.FullName), new Desktop())
+            Exit += (_, _) => temporary.Delete(true);
+            var store = new Store(temporary.FullName);
+            var sample = new MainWindow(store, new Desktop())
                 { IsEnabled = false, ShowActivated = false };
             sample.ContentRendered += (_, _) => Shutdown(sample.OpenThemes.IsVisible &&
-                sample.SwitchAppearance.IsVisible && AppLicense.Text.Length > 0 ? 0 : 1);
+                sample.SwitchAppearance.IsVisible && store.Appearance.Themes.Count == 26 &&
+                store.Appearance.CreatePreviews(false).Count(p => p.Alternate != null) == 13 && AppLicense.Text.Length > 0 ? 0 : 1);
             sample.Show();
             return;
         }

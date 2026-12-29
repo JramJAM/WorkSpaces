@@ -22,9 +22,17 @@ Each card previews a saved arrangement, even when the apps are closed. In **Rese
 
 ## How to Use
 
+### Find a workspace and check its layout
+
+Type a workspace or app name in **Find workspace or app**. Use **All workspaces** to narrow the results to Focus mode or a display count. The sort button changes the order of the results.
+
+Choose **Gallery** for large previews or **List** for a compact view. Select a name and choose **Details** or press **F4** to see where each window will go. Select a window in the details panel to edit its position. The layout buttons under **Arrange in editor** open a preview you can adjust before saving.
+
+![List and Details showing the window positions and layout choices for Research](docs/screenshots/details.png)
+
 ### Arrange windows in the Visual Editor
 
-Click a preview or choose the pencil button (**Edit**) on its card. You can also choose **Open Visual Editor** and select a saved workspace. Check the windows to include and clear any you want to leave out.
+Click a preview or choose the pencil button (**Edit**) on its card. You can also choose **Visual Editor** and select a saved workspace. Check the windows to include and clear any you want to leave out.
 
 ![Windows Visual Editor showing the three-window Research layout on Display 2, with Daybook selected and Snap to edges on](docs/screenshots/editor.png)
 
@@ -45,7 +53,7 @@ Choose **Save** to keep the layout, then **Apply** to move the actual windows. T
 
 With **Focus mode** off, other windows stay where they are. Turn it on in the editor and choose **Save** if you want fewer distractions. When WorkSpaces places at least one saved window, it minimizes other eligible windows. Your apps stay open.
 
-Look for the **Focus** badge beside the workspace name. In the Linux example below, **Research** and **Writing** have Focus mode on. Choose **Edit** to change it.
+Look for the **Focus** badge beside the workspace name. In the Linux example below, **Research** and **Writing** have Focus mode on. Choose the pencil button to change it.
 
 ![Linux gallery showing Focus badges on Research and Writing, with Quick Update, Edit and Apply on each card](docs/screenshots/linux.png)
 
@@ -67,13 +75,13 @@ You can undo only the most recent **Apply** in this session. Newly opened apps s
 
 ### Save a better arrangement
 
-If you’ve already moved your windows where you want them, choose **Quick Update** on the card. On Windows, look for the circular arrow next to the pencil. Quick Update saves the current positions and states of matching windows. Unmatched entries keep their saved positions. Use the editor to add or remove windows.
+If you’ve already moved your windows where you want them, choose **Quick Update** on the card. Look for the circular arrow next to the pencil. Quick Update saves the current positions and states of matching windows. Unmatched entries keep their saved positions. Use the editor to add or remove windows.
 
 For example, you can keep a **Research** layout for your laptop and another for the same laptop with a monitor attached. Connect the monitor, arrange the windows and choose **Quick Update** on **Research**. WorkSpaces remembers both setups as separate profiles and chooses the matching one when you apply it. For a new setup, it uses the closest saved layout and puts windows from missing displays on the primary display.
 
 ### Rename or delete a workspace
 
-Open the workspace in the editor. On Windows, choose **Rename**, type a unique name and press **Enter**. On Linux, edit the name field directly. Choose **Save** to keep the new name.
+Open the workspace in the editor. Choose **Rename** or press **F2**, type a unique name and press **Enter**. Choose **Save** to keep it. Choose **Save** to keep the new name.
 
 To remove the workspace, choose **Delete** and confirm. This removes **all its display arrangements** and leaves your apps open.
 
@@ -85,17 +93,30 @@ Open the icon menu and choose **Apply workspace**, **Undo** or **Capture new wor
 
 ### Change the colors
 
-Use the **sun or moon** on Windows or the **Light mode** or **Dark mode** button on Linux. Shift-click the same control to follow your desktop again. High contrast takes priority.
+WorkSpaces starts with **System Default** and follows your desktop. The toolbar shows a sun in light mode and a moon in dark mode. Click it to switch modes. Right-click or Shift-click it to follow your desktop again. High contrast takes priority over your choice.
 
-To use your own colors, choose the palette icon on Windows or **Appearance** on Linux. You can also use the palette beside **Refresh** while editing a layout. Your unsaved changes stay in the editor.
+Choose the **Color themes** palette icon in the gallery or the Visual Editor. You can try colors without losing a layout you’re editing.
 
-1. Choose **Add/remove themes**, then **Add from JSON…**.
-2. Select one or more theme files or collections. WorkSpaces accepts JAM Theme Builder version 2 exports.
-3. Choose **Back to themes** and select a theme to apply it. Choose **System Default** to follow the desktop.
+1. Pick one of the 13 themes. Each has a light and a dark version. Use the sun or moon **on the card** to preview the other version. Only that card changes.
+2. Select the card to apply the version you see. The name at the bottom shows your choice. A check mark appears when the card shows the version you applied. Select **Done** to close the picker.
+3. Click the sun or moon **on the toolbar** to switch between the two versions of your chosen theme. For a theme with only one version, this switches from light to standard dark mode or from dark to standard light mode.
 
-![The empty Your themes window on Windows, ready to add the first theme from a JSON file](docs/screenshots/themes.png)
+![Color themes with Apple Dark applied, paired previews and System Default at the top](docs/screenshots/themes.png)
 
-To replace a theme, check it and choose **Remove selected** before importing its replacement. Your original files stay intact.
+With the keyboard, use **Tab** to reach a preview button and **Space** to switch its preview. With a card focused, use **Enter** or **Space** to apply it. The **arrow keys**, **Home** and **End** select and apply other cards. Press **Esc** to close the picker.
+
+### Add, share or remove themes
+
+In **Color themes**, choose **Add/remove themes**. You’ll see light and dark versions listed separately.
+
+![Your themes showing Add themes, Export all and separate actions for each version](docs/screenshots/manager.png)
+
+- **Add themes…** opens one or more JSON themes or collections from JAM Theme Builder. WorkSpaces copies new themes into your library and skips IDs you already have. Close the manager to choose a new card.
+- **Export…** beside a version lets you save just that version, both versions together in one file, or both separately in a folder. For separate files, choose a folder where neither file exists. Adding both files restores the link.
+- **Export all…** saves the whole collection in one JSON file.
+- **Remove…** asks before removing a version from WorkSpaces. Removing the active version restores System Default. To replace a theme, remove the versions you want to replace and add the updated file. Your original files stay intact.
+
+To bring back missing built-in themes, choose **Add themes…** and open `app/assets/JAM Themes.json` from your extracted download.
 
 ### Find your saved layouts
 
@@ -106,7 +127,7 @@ WorkSpaces works offline and sends no telemetry. Keep your settings folder priva
 | Windows | `%LOCALAPPDATA%\JAM WorkSpaces` or, for some older installations, `%LOCALAPPDATA%\JAM Workspace` |
 | Linux | `~/.config/jam-workspaces` or `$XDG_CONFIG_HOME/jam-workspaces` if set |
 
-Close WorkSpaces before copying this folder for safekeeping. Layouts are in `workspaces.json`. Appearance preferences and imported themes use `appearance.txt` and `themes.json`.
+Close WorkSpaces before copying this folder for safekeeping. Layouts are in `workspaces.json`. The `palettes-v1` folder contains your color collection in `color-themes.json` and your choice in `appearance.dat`.
 
 ## System Requirements
 
@@ -161,7 +182,9 @@ To turn off the companion, run `./app/wayland disable`. To uninstall it, follow 
 
 Exit the old copy, including its tray icon. If replacing the GNOME companion, disable and remove it with the old copy first. Extract the new download into a fresh folder, leave your settings folder in place and update your shortcuts. Repeat the GNOME setup if needed.
 
-If you’re upgrading from the earlier Windows version, **Apply** replaces **Restore**. Older layouts start with Focus mode off. The previous built-in themes are no longer included. An unavailable theme falls back to **System Default**.
+If you’re upgrading from the earlier Windows version, **Apply** replaces **Restore**. Older layouts start with Focus mode off.
+
+The first upgrade to the paired theme picker starts a new library with the 13 JAM themes. WorkSpaces leaves the old `themes.json` and `appearance.txt` files untouched. A previous custom selection returns to **System Default**. Standard light and dark choices carry over. Later upgrades keep the themes you add or remove and the selection you make.
 
 ## Troubleshooting
 

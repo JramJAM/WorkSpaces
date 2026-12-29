@@ -75,7 +75,7 @@ def main():
             raise ValueError("Missing Windows draft")
         archive = zipfile.ZipFile(io.BytesIO(gh("api", f"repos/{REPO}/zipball/{sha}")))
         prefix = archive.namelist()[0]
-        for path in ("assets/WorkSpaces.ico", "scripts/build.ps1", "scripts/build-linux.sh",
+        for path in ("assets/WorkSpaces.ico", "assets/JAM Themes.json", "scripts/build.ps1", "scripts/build-linux.sh",
                      "src/WorkSpaces.csproj", "src/Linux/WorkSpaces.Linux.csproj",
                      "packaging/dotnet-host-NOTICES.txt", "docs/development.md", "LICENSE"):
             if archive.read(prefix + path) != Path(path).read_bytes():

@@ -1,132 +1,160 @@
-// Copyright (C) 2026 JramJAM
+// SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Plus-Commons-Clause-1.0
-
-using System.IO;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Controls;
 using Microsoft.Win32;
+using System.IO;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 
 namespace Jam;
 
 public partial class ThemeManager : Window
 {
-    readonly ThemeLibrary library;
-    readonly Action changed;
-    ColorTheme? active;
-    bool busy;
+    private readonly PaletteLibrary library;
+    private AppPalette? pending;
+    private bool reading;
 
-    internal ThemeManager(ThemePicker owner, ThemeLibrary library, ColorTheme? active, Action changed)
+    internal ThemeManager(PaletteLibrary library)
     {
-        InitializeComponent();
-        Owner = owner;
-        Resources.MergedDictionaries.Add(owner.Resources);
         this.library = library;
-        this.active = active;
-        this.changed = changed;
-        SourceInitialized += (_, _) => Update(SystemParameters.HighContrast, owner.Page.LayoutTransform.Value.M11);
-        Closing += (_, e) => e.Cancel = busy;
-        Import.Click += async (_, _) =>
-        {
-            var dialog = new OpenFileDialog
-            {
-                Title = "Add themes or collections", Filter = "JSON files (*.json)|*.json", Multiselect = true
-            };
-            if (dialog.ShowDialog(this) == true) await AddFiles(dialog.FileNames);
-        };
-        Remove.Click += (_, _) => RemoveChecked(question =>
-            MessageBox.Show(this, question, "Remove themes", MessageBoxButton.YesNo, MessageBoxImage.Question,
-                MessageBoxResult.No) == MessageBoxResult.Yes);
-        ShowThemes();
-        Import.IsEnabled = library.Warning == null;
-        Status.Text = library.Warning;
-    }
-
-    internal void Update(bool contrast, double scale)
-    {
-        Page.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
+        InitializeComponent();
         MaxWidth = SystemParameters.WorkArea.Width;
         MaxHeight = SystemParameters.WorkArea.Height;
-        MinWidth = Math.Min(MaxWidth, 400 * scale);
-        MinHeight = Math.Min(MaxHeight, 410 * scale);
-        ColorTheme.StyleWindow(this, contrast ? null : active);
+        Closing += (_, e) => e.Cancel = reading;
+        Loaded += (_, _) => Add.Focus();
+        Populate(library.Warning);
     }
 
-    void ShowThemes()
+    private void Populate(string? message)
     {
         Rows.Children.Clear();
-        Empty.Visibility = library.Themes.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Remove.IsEnabled = false;
-        foreach (var theme in library.Themes)
+        foreach (var palette in library.Themes)
         {
-            var label = $"{theme.Name}  ·  {(theme.Dark ? "Dark" : "Light")}" +
-                (theme == active ? "  ·  Current" : "");
-            var text = new StackPanel { Margin = new(6, 0, 0, 0) };
-            text.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            var id = new TextBlock { Text = theme.Id, FontSize = 13, TextWrapping = TextWrapping.Wrap };
-            id.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-            text.Children.Add(id);
-            var row = new CheckBox
+            var row = (FrameworkElement)((DataTemplate)Rows.FindResource("ThemeRow")).LoadContent();
+            row.DataContext = new { palette.Name, Id = $"{palette.Mode} · {palette.Id}",
+                ExportLabel = $"Export {palette.Name}, {palette.Mode} ({palette.Id})",
+                Action = $"Remove {palette.Name}, {palette.Mode} ({palette.Id})" };
+            var export = (Button)row.FindName("Export");
+            var menu = new ContextMenu();
+            void Command(string label, Action execute)
             {
-                Content = text, Tag = theme, Margin = new Thickness(4, 7, 4, 7), TabIndex = 1,
-                VerticalContentAlignment = VerticalAlignment.Center
+                var item = new MenuItem { Header = label };
+                item.Click += (_, _) => execute();
+                menu.Items.Add(item);
+            }
+            bool linked = library.HasPair(palette.Id);
+            if (linked)
+            {
+                Command("Export light and dark together…", () => Save(palette, pair: true));
+                Command("Export light and dark separately…", () => Split(palette));
+            }
+            Command(linked ? $"Export {palette.Mode.ToLowerInvariant()} only…" : "Export theme…", () => Save(palette));
+            row.ContextMenu = menu;
+            export.Click += (_, _) =>
+            {
+                if (!linked) { Save(palette); return; }
+                menu.PlacementTarget = export;
+                menu.Placement = PlacementMode.Bottom;
+                menu.IsOpen = true;
             };
-            AutomationProperties.SetName(row, label + ", " + theme.Id);
-            row.Click += (_, _) => Remove.IsEnabled = Checked().Length > 0;
+            var request = (Button)row.FindName("Request");
+            request.Click += (_, _) =>
+            {
+                pending = palette;
+                Prompt.Text = $"Remove “{palette.Name}” ({palette.Mode}) from your color themes?" +
+                    (palette == library.Selected ? " This will restore System Default." : "");
+                Prompt.ToolTip = Prompt.Text;
+                Confirm.Visibility = Visibility.Visible;
+                Status.Text = "";
+                Rows.IsEnabled = Add.IsEnabled = ExportAll.IsEnabled = false;
+                Cancel.Focus();
+            };
             Rows.Children.Add(row);
         }
+        Reset(message);
     }
 
-    ColorTheme[] Checked() => Rows.Children.OfType<CheckBox>().Where(c => c.IsChecked == true)
-        .Select(c => (ColorTheme)c.Tag).ToArray();
-
-    internal async Task AddFiles(string[] files)
+    private void Reset(string? message)
     {
-        if (busy) return;
-        busy = true;
-        Page.IsEnabled = false;
+        pending = null;
+        Confirm.Visibility = Visibility.Collapsed;
+        Rows.IsEnabled = Add.IsEnabled = Dismiss.IsEnabled = true;
+        ExportAll.IsEnabled = Rows.Children.Count > 0;
+        Status.Text = message ?? (Rows.Children.Count == 0 ? "No themes added yet." : "");
+        Status.ToolTip = Status.Text;
+        if (IsLoaded) Add.Focus();
+    }
+
+    private async void Choose(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Add themes", Multiselect = true, Filter = "JSON files (*.json)|*.json" };
+        if (dialog.ShowDialog(this) == true) await Import(dialog.FileNames);
+    }
+
+    internal async Task Import(params string[] paths)
+    {
+        if (reading || pending != null) return;
+        reading = true;
+        Add.IsEnabled = Rows.IsEnabled = Dismiss.IsEnabled = ExportAll.IsEnabled = false;
         Status.Text = "Reading themes…";
-        try
-        {
-            var (themes, skipped) = await Task.Run(() => library.PrepareImport(files));
-            int count = themes.Length - library.Themes.Length;
-            if (count > 0) Apply(themes);
-            Status.Text = (count == 1 ? "Added 1 theme." : $"Added {count} themes.") +
-                (skipped > 0 ? $" Skipped {skipped} matching IDs. Remove installed copies to replace them." : "");
-        }
-        catch (InvalidDataException ex) { Status.Text = ex.Message; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Status.Text = "Couldn't add themes. Check file access and try again.";
-        }
-        finally { busy = false; Page.IsEnabled = true; }
+        try { Populate(await library.ImportAsync(paths)); }
+        finally { reading = false; }
     }
 
-    internal void RemoveChecked(Func<string, bool> confirm)
+    private void ExportCollection(object sender, RoutedEventArgs e) => Save(null);
+
+    private void Save(AppPalette? palette, bool pair = false)
     {
-        var selected = Checked();
-        if (busy || selected.Length == 0) return;
-        var question = selected.Length == 1 ? $"Remove “{selected[0].Name}” from WorkSpaces?" :
-            $"Remove {selected.Length} checked themes from WorkSpaces?";
-        if (active != null && selected.Contains(active)) question += "\nWorkSpaces will switch to System Default.";
-        if (!confirm(question)) return;
-        try
+        string name = palette == null ? "My themes" : !pair && library.HasPair(palette.Id)
+            ? $"{palette.Name} {palette.Mode}" : palette.Name;
+        var dialog = new SaveFileDialog
         {
-            Apply(library.Themes.Except(selected).ToArray());
-            Status.Text = selected.Length == 1 ? "Removed 1 theme." : $"Removed {selected.Length} themes.";
-        }
-        catch (InvalidDataException ex) { Status.Text = ex.Message; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            Title = palette == null ? "Export whole collection" : pair ? "Export light and dark together" : "Export theme",
+            Filter = "JSON files (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = true,
+            FileName = ThemeExports.DefaultFileName(name)
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        Write(() =>
         {
-            Status.Text = "Couldn't remove themes. Check folder permissions and try again.";
-        }
+            if (palette == null) library.ExportAll(dialog.FileName);
+            else library.Export(palette.Id, dialog.FileName, pair);
+        }, "Exported " + Path.GetFileName(dialog.FileName) + ".");
     }
 
-    void Apply(ColorTheme[] next)
+    private void Split(AppPalette palette)
     {
-        library.Save(next);
-        if (active != null && !next.Contains(active)) active = null;
-        changed();
-        ShowThemes();
+        var dialog = new OpenFolderDialog { Title = "Export light and dark separately" };
+        if (dialog.ShowDialog(this) == true)
+            Write(() => library.ExportSeparate(palette.Id, dialog.FolderName), "Exported light and dark to separate files.");
+    }
+
+    private void Write(Action export, string success)
+    {
+        try { export(); Status.Text = success; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
+                                     ArgumentException or NotSupportedException or JsonException)
+        {
+            Status.Text = $"Could not export. {ex.Message}";
+        }
+        Status.ToolTip = Status.Text;
+    }
+
+    private void RemoveTheme(object sender, RoutedEventArgs e)
+    {
+        if (pending != null) Populate(library.Remove(pending.Id));
+    }
+
+    private void CancelRemoval(object sender, RoutedEventArgs e) => Reset(null);
+    private void DismissManager(object sender, RoutedEventArgs e) => Close();
+
+    private void Escape(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        if (pending != null) Reset(null);
+        else Close();
     }
 }

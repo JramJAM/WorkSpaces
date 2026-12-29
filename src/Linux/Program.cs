@@ -126,7 +126,8 @@ internal static class Program
         var temporary = Directory.CreateTempSubdirectory("jam-workspaces-");
         try
         {
-            var ui = new MainWindow(new Store(temporary.FullName), new Desktop());
+            var store = new Store(temporary.FullName);
+            var ui = new MainWindow(store, new Desktop());
             On(ui.Window, "destroy", gtk_main_quit);
             Enable(ui.Window, false);
             int result = 1;
@@ -134,7 +135,9 @@ internal static class Program
             {
                 for (int i = 0; i < 50 && !gtk_widget_get_mapped(ui.Window); i++) await Task.Delay(100);
                 await Task.Delay(250);
-                if (gtk_widget_get_mapped(ui.Window) && ui.IconLoaded && ui.HomeVisible && AppLicense.Text.Length > 0) result = 0;
+                if (gtk_widget_get_mapped(ui.Window) && ui.IconLoaded && ui.HomeVisible && AppLicense.Text.Length > 0 &&
+                    store.Appearance.Themes.Count == 26 && store.Appearance.CreatePreviews(false) is { Count: 13 } cards &&
+                    cards.All(p => p.Alternate != null)) result = 0;
                 gtk_widget_destroy(ui.Window);
             }
             Verify();

@@ -140,17 +140,18 @@ static partial class Program
 
     static async Task Screens(Application app, string folder, string? shots)
     {
-        var themes = SampleThemes();
-        var store = new Store(folder, themes);
+        var store = new Store(folder);
         var minimized = B with { Minimized = true };
         var desktop = new Fake { Open = [A, minimized, C, D, E] };
         var ui = new MainWindow(store, desktop) { ShowActivated = false };
+        await GalleryTests(Path.Combine(folder, "gallery"), Capture);
         ui.Show();
         Check(ui.Title == "JAM WorkSpaces" &&
               typeof(MainWindow).Assembly.GetName().Name == ui.Title, "application title and assembly name");
         async Task Capture(string name, Window? window = null)
         {
             await Task.Delay(300);
+            await Until(() => !Fading(window ?? ui));
             window ??= ui;
             // Mica is composed outside WPF. Use its system opaque fallback for offline captures.
             if (window.Background is not SolidColorBrush { Color.A: 255 })
@@ -175,7 +176,6 @@ static partial class Program
         void Invoke(string label) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == label)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Capture("empty");
-        await GalleryTests(Path.Combine(folder, "gallery"), Capture);
         Check(!All<Button>(ui).Single(b => AutomationProperties.GetName(b) == "Open Visual Editor").IsEnabled,
               "the editor needs a saved workspace");
         Invoke("+  New workspace");
@@ -219,56 +219,19 @@ static partial class Program
               All<Button>(ui.Rows).Count(b => AutomationProperties.GetName(b).StartsWith("Edit ")) == 2,
               "each card has Edit alongside the global editor shortcut");
         await VisualEditorTests(ui);
-        Check(ui.OpenThemes.TranslatePoint(new Point(), ui).X < ui.SwitchAppearance.TranslatePoint(new Point(), ui).X,
-              "palette precedes appearance toggle");
-        ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(store.Appearance.Load().Dark.HasValue, "switch to opposite Windows mode");
-        ui.SwitchAppearance.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(store.Appearance.Load() == new Appearance(), "switch back to system");
-        void Pick(int index, string? shot = null)
-        {
-            Exception? failure = null;
-            _ = ui.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(async () =>
-            {
-                var picker = ui.OwnedWindows.OfType<ThemePicker>().Single();
-                try
-                {
-                    Check(picker.Choices.Children.Count == themes.Length + 1, "system plus all theme cards");
-                    var option = (RadioButton)picker.Choices.Children[index];
-                    option.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
-                    Check(option.IsChecked == true && store.Appearance.Load().Theme == (ColorTheme?)option.Tag,
-                          "card applies and saves immediately");
-                    if (shot != null) await Capture(shot, picker);
-                    if (shot == "themes-empty")
-                        await ManageThemes(picker, folder, Capture);
-                    if (index == 1)
-                    {
-                        picker.Update(store.Appearance.Load(), true, 1.5, null);
-                        picker.UpdateLayout();
-                        var preview = (FrameworkElement)option.Template.FindName("Sample", option);
-                        Check(!preview.IsVisible && picker.Done.IsVisible, "scaled contrast picker hides samples");
-                        picker.Update(store.Appearance.Load(), false, 1, null);
-                        picker.UpdateLayout();
-                        Check(preview.IsVisible, "samples return after contrast");
-                    }
-                    picker.Width = 520;
-                    await Until(() => picker.Choices.ColumnDefinitions.Count == 1);
-                }
-                catch (Exception error) { failure = error; }
-                finally { picker.Done.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
-            }));
-            ui.UpdateLayout();
-            Invoke("Color themes");
-            ui.UpdateLayout();
-            if (failure != null) throw failure;
-        }
-        Pick(1, "themes");
+        Check(ui.SwitchAppearance.TranslatePoint(new Point(), ui).X < ui.OpenThemes.TranslatePoint(new Point(), ui).X &&
+              AutomationProperties.GetHelpText(ui.OpenThemes).Contains("System Default"),
+              "appearance toggle precedes the labeled palette");
+        CheckModeToggle(ui);
+        void Pick(bool? dark, string? shot = null) => PaletteDialog<ThemePicker>(ui, ui.OpenThemes,
+            picker => CheckPickerMode(ui, picker, folder, dark, shot, Capture));
+        Pick(false, "themes");
         await Capture("custom-light");
         Invoke("Open Visual Editor");
         editor = await ReadyEditor(ui, 5, "Art studio");
         await Capture("visual-light");
         await CheckPicker("quick-layouts-light");
-        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), themes[0].Roles["appBackground"]),
+        Check(UsesPalette(editor.Board, ui, dark: false),
               "the embedded editor inherits the active theme");
         Invoke("Cancel");
         Check(ui.Heading.Text == "Workspaces" && store.Load().First().Windows.Contains(minimized),
@@ -280,15 +243,15 @@ static partial class Program
               "a failed scan leaves the saved draft available");
         desktop.ScanFails = false;
         Invoke("Cancel");
-        Pick(2, "themes-dark");
+        Pick(true, "themes-dark");
         await Capture("custom-dark");
         ui.ApplyAppearance(false, true);
-        Check(app.ThemeMode == ThemeMode.System && store.Appearance.Load().Theme == themes[1],
+        Check(app.ThemeMode == ThemeMode.System && ui.AppliedPalette == null && store.Appearance.Selected is { Dark: true },
               "contrast suspends custom colors without changing preference");
         ui.ApplyAppearance(false, false);
         ui.UpdateLayout();
         Check(app.ThemeMode == ThemeMode.Dark && ui.MoonIcon.IsVisible, "custom dark restored");
-        Pick(0);
+        Pick(null);
         Check(store.Load().First().Windows.Contains(minimized), "minimized state persisted");
         desktop.Open = [A with { Bounds = B.Bounds }, minimized, C, D, E];
         Invoke("Open Visual Editor");
@@ -326,7 +289,7 @@ static partial class Program
                 "selecting a preset changes the closed preview without rearranging the WPF draft");
         }
         await CheckPicker("quick-layouts");
-        Pick(2);
+        Pick(true);
         await Capture("editor-dark");
         await CheckPicker("quick-layouts-dark");
         int Guides() => editor.Board.Children.OfType<Border>().Count(b => b.IsVisible && !b.IsHitTestVisible);
@@ -340,7 +303,7 @@ static partial class Program
         editor.DragToPoint(new(97, 100), false);
         Check(editor.CancelGesture() && Guides() == 0 && !editor.HasChanges,
             "cancel clears guides and restores a clean draft");
-        Check(ReferenceEquals(editor.Board.FindResource("SolidBackgroundFillColorBaseBrush"), themes[1].Roles["appBackground"]),
+        Check(UsesPalette(editor.Board, ui, dark: true),
               "the open canvas follows a live theme change");
         double fontSize = ui.FontSize;
         ui.FontSize = 21;
@@ -359,7 +322,7 @@ static partial class Program
         Check(editor.Board.ActualWidth > 0 && editor.Board.ActualHeight > 0 && ui.Footer.ActualWidth > 0 && ui.OpenThemes.TranslatePoint(new Point(0, ui.OpenThemes.ActualHeight), ui).Y <
               ui.Footer.TranslatePoint(new Point(), ui).Y, "editor and appearance controls stay separate");
         ui.Width = 780;
-        Pick(0);
+        Pick(null);
         desktop.Open = [A with { Bounds = B.Bounds, Minimized = true }, B, C, D, E];
         editor.FocusMode.IsChecked = true;
         Invoke("Rename workspace");
@@ -470,19 +433,10 @@ static partial class Program
         ui.Width = 570;
         await Capture("light");
         ui.Close();
-        Reopen(store, desktop);
+        Reopen(folder, desktop);
 
-        store.Appearance.Save(new(Theme: themes[1]));
-        var empty = new Store(folder, []);
-        ui = new MainWindow(empty, desktop) { ShowActivated = false };
-        ui.Show();
-        Check(empty.Appearance.Warning != null && store.Appearance.Load().Theme == themes[1],
-              "missing collection preserves the saved theme and falls back to Windows");
-        store = empty;
-        themes = [];
-        Pick(0, "themes-empty");
-        Check(store.Appearance.Load() == new Appearance(), "empty palette saves System Default");
-        ui.Close();
+        var managerProfile = Path.Combine(folder, "manager");
+        ManageThemes(managerProfile, desktop, Capture);
     }
 
     [STAThread]
@@ -507,6 +461,11 @@ static partial class Program
             int result = 0;
             try
             {
+                if (args is ["--screens", var output])
+                {
+                    await Screens(app, Path.Combine(root.FullName, "ui"), output);
+                    return;
+                }
                 CornerClickTests();
                 DialogTests(Path.Combine(root.FullName, "dialogs"));
                 if (args is ["--dialogs"]) return;

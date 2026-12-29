@@ -8,6 +8,7 @@ namespace Jam;
 
 internal sealed partial class MainWindow
 {
+    [DllImport(LIB)] static extern nint gtk_label_get_text(nint label);
     internal VisualEditor? Editor { get; private set; }
     internal nint NameEntry { get; private set; }
     internal nint FocusCheck { get; private set; }
@@ -103,11 +104,11 @@ internal sealed partial class MainWindow
         Enable(refresh, supported);
         Tip(refresh, "Refresh open windows and replace matching positions and states with their current values.");
         Pack(actions, refresh);
-        var palette = Symbol("Appearance", "applications-graphics-symbolic", EditorThemes);
-        var mode = Appearance.ToggleButton(compact: true);
+        var palette = PaletteButton();
+        var mode = Appearance.ToggleButton();
         Style(mode, "flat");
-        Pack(actions, palette);
         Pack(actions, mode);
+        Pack(actions, palette);
         EditorControls = (palette, mode, refresh);
         var cancelEdit = Button("Cancel", Cancel, "flat");
         Tip(cancelEdit, "Cancel editing · Esc");
@@ -121,7 +122,7 @@ internal sealed partial class MainWindow
         {
             var delete = IconButton("Delete", "user-trash-symbolic", () =>
             {
-                if (Message(Window, $"Delete “{original.Name}” and all its arrangements? Apps will stay open.", true))
+                if (Confirm($"Delete “{original.Name}” and all its arrangements? Apps will stay open."))
                     Save(original, null);
             }, "flat");
             Style(delete, "editor-delete");

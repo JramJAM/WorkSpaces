@@ -8,207 +8,399 @@ namespace Jam;
 
 internal sealed partial class MainWindow
 {
-    [DllImport(LIB)] static extern nint gtk_file_chooser_dialog_new(string title, nint parent, int action,
-        string cancel, int no, string add, int yes, nint end);
-    [DllImport(LIB)] static extern void gtk_file_chooser_set_select_multiple(nint chooser, bool multiple);
-    [DllImport(LIB)] static extern nint gtk_file_chooser_get_filenames(nint chooser);
-    [DllImport(LIB)] static extern nint gtk_file_filter_new();
-    [DllImport(LIB)] static extern void gtk_file_filter_set_name(nint filter, string name);
-    [DllImport(LIB)] static extern void gtk_file_filter_add_pattern(nint filter, string pattern);
-    [DllImport(LIB)] static extern void gtk_file_chooser_add_filter(nint chooser, nint filter);
-    [DllImport(Glib)] static extern void g_slist_free(nint list);
-    [DllImport(LIB)] static extern nint gtk_css_provider_new();
-    [DllImport(LIB)] static extern bool gtk_css_provider_load_from_data(nint css, string data, nint size, nint error);
-    [DllImport(LIB)] static extern void gtk_style_context_add_provider(nint context, nint provider, uint priority);
-    [DllImport(LIB)] static extern nint gtk_label_get_text(nint label);
-
-    Action? returnToEditor;
-    internal nint ThemesDone { get; private set; }
-
-    void EditorThemes()
-    {
-        // Keep the draft, its undo baseline and the actual controls alive while
-        // the user browses, imports and applies themes. Never rescan on return.
-        var editorPage = page;
-        var previous = back;
-        var message = Marshal.PtrToStringUTF8(gtk_label_get_text(status));
-        gtk_widget_hide(editorPage);
-        page = Gtk.Box(true, 14);
-        Style(page, "page");
-        Pack(pages, page, true);
-        returnToEditor = () =>
-        {
-            gtk_widget_destroy(page);
-            page = editorPage;
-            back = previous;
-            returnToEditor = null;
-            Show(page);
-            Focus(EditorControls.Palette);
-            Tell(store.Appearance.Warning ?? message ?? "");
-        };
-        Themes();
-    }
-
-    internal void Themes() => ShowThemes(false);
-
-    void ShowThemes(bool manage)
-    {
-        var library = store.Appearance.Library;
-        Action done = returnToEditor ?? Home;
-        var actions = Header(manage ? "Add or remove themes" : "Appearance", manage ? Themes : done,
-            keepEditor: returnToEditor != null);
-        var list = Gtk.Box(true, 14);
-        Margin(list, 4);
-        Pack(page, Scroll(list), true);
-        var selected = new HashSet<ColorTheme>();
-        if (manage)
-        {
-            Pack(actions, Button("Add from JSON…", Import));
-            Pack(actions, Button("Remove selected", () =>
-            {
-                if (selected.Count == 0) { Tell("Check the themes to remove first."); return; }
-                if (!Message(Window, $"Remove {Count(selected.Count, "theme")} from JAM WorkSpaces?", true)) return;
-                try
-                {
-                    library.Save(library.Themes.Except(selected).ToArray());
-                    if (Appearance.Choice.Theme is { } current && selected.Contains(current))
-                        Appearance.Choose(new());
-                    ShowThemes(true);
-                }
-                catch (Exception e) { ImportError(e); }
-            }, "destructive-action"));
-            Pack(actions, Button("Back to themes", Themes));
-        }
-        else
-        {
-            var control = Button("Add/remove themes", () => ShowThemes(true));
-            Enable(control, library.Warning == null);
-            Pack(actions, control);
-            ThemesDone = Button("Done", done, "suggested-action");
-            Pack(actions, ThemesDone);
-            void Select(Appearance next)
-            {
-                Appearance.Choose(next);
-                Themes();
-            }
-            Pack(list, Label("Color mode", "heading"));
-            var modes = Gtk.Box(false, 12);
-            gtk_box_set_homogeneous(modes, true);
-            foreach (var (text, choice) in new (string, Appearance)[]
-                { ("System Default", new()), ("Light", new(false)), ("Dark", new(true)) })
-            {
-                bool selectedMode = Appearance.Choice == choice;
-                var button = Button("", () => Select(choice), selectedMode ? "suggested-action" : null);
-                Clear(button);
-                Style(button, "mode");
-                var content = Gtk.Box(true, 10);
-                var art = Gtk.Box(false, 0);
-                Style(art, "mode-art");
-                foreach (bool dark in new[] { choice.Dark ?? false, choice.Dark ?? true })
-                {
-                    var swatch = Gtk.Box(true, 0);
-                    Style(swatch, dark ? "dark-sample" : "light-sample");
-                    Pack(art, swatch, true);
-                }
-                Size(art, -1, 78);
-                Pack(content, art);
-                var caption = text + (selectedMode ? "  ✓" : "");
-                var label = Label(caption, "section");
-                gtk_widget_set_halign(label, 3);
-                Pack(content, label);
-                Add(button, content);
-                Name(button, selectedMode ? $"{text}, selected" : text);
-                Pack(modes, button, true);
-            }
-            Pack(list, modes);
-            Pack(list, Label("Color themes", "heading"));
-        }
-        if (library.Themes.Length == 0)
-            Pack(list, Label("Add a JSON theme or collection to use your own colors. Desktop contrast takes priority.", "card"));
-
-        nint focus = 0;
-        foreach (var theme in library.Themes)
-        {
-            var row = Gtk.Box(false, 12);
-            Style(row, "card");
-            var info = Gtk.Box(true, 4);
-            Pack(info, Label(theme.Name, "heading"));
-            Pack(info, Label(theme.Description, "dim-label"));
-            var colors = Gtk.Box(false, 4);
-            foreach (var hex in theme.Swatches.Take(5))
-            {
-                var chip = Label("");
-                Size(chip, 36, 22);
-                Tip(chip, hex);
-                var css = gtk_css_provider_new();
-                gtk_css_provider_load_from_data(css, $"label {{background-color: {hex}; border-radius: 4px;}}", -1, 0);
-                gtk_style_context_add_provider(gtk_widget_get_style_context(chip), css, 700);
-                g_object_unref(css);
-                Pack(colors, chip);
-            }
-            Pack(info, colors);
-            Pack(row, info, true);
-            bool active = Appearance.Choice.Theme == theme;
-            var button = manage ? Check("Remove", false, check =>
-                { if (check) selected.Add(theme); else selected.Remove(theme); })
-                : Button(active ? "Selected" : "Use theme", () =>
-                {
-                    Appearance.Choose(new(Theme: theme));
-                    Themes();
-                }, active ? "suggested-action" : null);
-            if (active) focus = button;
-            Name(button, (manage ? "Remove " : "Use ") + theme.Name);
-            Pack(row, button);
-            Pack(list, row);
-        }
-        Show(page);
-        if (focus != 0) Focus(focus);
-        Tell(library.Warning ?? store.Appearance.Warning ?? "");
-    }
-
     [DllImport(LIB)] static extern void gtk_box_set_homogeneous(nint box, bool homogeneous);
     [DllImport(LIB)] static extern void gtk_widget_set_halign(nint widget, int alignment);
+    [DllImport(LIB)] static extern void gtk_widget_set_no_show_all(nint widget, bool noShowAll);
+    [DllImport(LIB)] static extern void gtk_overlay_set_overlay_pass_through(nint overlay, nint child, bool pass);
+    [DllImport(LIB)] static extern void gtk_window_set_modal(nint window, bool modal);
+    [DllImport(LIB)] static extern void gtk_window_set_transient_for(nint window, nint parent);
+    [DllImport(LIB)] static extern void gtk_window_set_destroy_with_parent(nint window, bool destroy);
+    [DllImport(LIB)] static extern void gtk_window_resize(nint window, int width, int height);
+    [DllImport(LIB)] static extern nint gtk_widget_get_window(nint widget);
+    [DllImport(Gdk)] static extern int gdk_screen_get_monitor_at_window(nint screen, nint window);
+    [DllImport(Gdk)] static extern void gdk_screen_get_monitor_workarea(nint screen, int monitor, out Allocation rect);
+    [DllImport(LIB)] static extern nint gtk_grid_new();
+    [DllImport(LIB)] static extern void gtk_grid_set_column_homogeneous(nint grid, bool homogeneous);
+    [DllImport(LIB)] static extern void gtk_grid_set_row_spacing(nint grid, uint spacing);
+    [DllImport(LIB)] static extern void gtk_grid_set_column_spacing(nint grid, uint spacing);
+    [DllImport(LIB)] static extern void gtk_grid_attach(nint grid, nint child, int col, int row, int width, int height);
+    [DllImport(LIB)] static extern void gtk_container_child_set(nint parent, nint child, string name, int value, nint end);
+    [DllImport(LIB)] static extern nint gtk_size_group_new(int mode);
+    [DllImport(LIB)] static extern void gtk_size_group_add_widget(nint group, nint widget);
+    [DllImport(LIB)] static extern nint gtk_toggle_button_new();
+    [DllImport(LIB)] static extern void gtk_widget_queue_draw(nint widget);
+    [DllImport(LIB)] static extern void gtk_widget_get_allocation(nint widget, out Allocation rect);
+    [DllImport(LIB)] static extern nint gtk_scrolled_window_get_vadjustment(nint scroll);
+    [DllImport(LIB)] static extern void gtk_adjustment_clamp_page(nint adjustment, double lower, double upper);
+    [DllImport(LIB)] static extern nint gtk_widget_create_pango_layout(nint widget, string text);
+    [DllImport("libpango-1.0.so.0")] static extern void pango_layout_get_pixel_size(nint layout, out int width, out int height);
 
-    void Import()
+    internal PalettePicker? Picker { get; private set; }
+    internal nint ThemesDone => Picker?.Done ?? 0;
+    internal nint PaletteControl { get; private set; }
+    readonly Dictionary<nint, nint> shades = [];
+
+    nint PaletteButton()
     {
-        var dialog = gtk_file_chooser_dialog_new("Add themes", Window, 0, "Cancel", -6, "Add", -3, 0);
-        gtk_file_chooser_set_select_multiple(dialog, true);
-        var filter = gtk_file_filter_new();
-        gtk_file_filter_set_name(filter, "JSON themes");
-        gtk_file_filter_add_pattern(filter, "*.[jJ][sS][oO][nN]");
-        gtk_file_chooser_add_filter(dialog, filter);
-        var paths = new List<string>();
-        if (gtk_dialog_run(dialog) == -3)
-        {
-            var files = gtk_file_chooser_get_filenames(dialog);
-            for (var node = files; node != 0; node = Marshal.ReadIntPtr(node, IntPtr.Size))
-            {
-                var file = Marshal.ReadIntPtr(node);
-                paths.Add(Marshal.PtrToStringUTF8(file)!);
-                g_free(file);
-            }
-            g_slist_free(files);
-        }
-        gtk_widget_destroy(dialog);
-        if (paths.Count > 0) _ = ImportFiles(paths.ToArray());
+        PaletteControl = ContentButton(VisualEditor.PaletteIcon(), "Color themes", Themes);
+        Style(PaletteControl, "editor-symbol");
+        gtk_widget_set_valign(PaletteControl, 3);
+        On(PaletteControl, "destroy", () => PaletteControl = 0);
+        return PaletteControl;
     }
 
-    void ImportError(Exception e) => Tell(e is InvalidDataException ? e.Message :
-        "Can't update themes. Check the files and folder permissions.");
-
-    internal Task ImportFiles(string[] paths) => Work("Reading themes…", async token =>
+    internal void Themes()
     {
-        try
+        if (Busy) return;
+        if (Picker == null)
         {
-            var library = store.Appearance.Library;
-            int before = library.Themes.Length;
-            var batch = await Task.Run(() => library.PrepareImport(paths), token);
-            token.ThrowIfCancellationRequested();
-            if (batch.Themes.Length != before) library.Save(batch.Themes);
-            ShowThemes(true);
-            Tell($"Added {Count(batch.Themes.Length - before, "theme")}. Skipped {batch.Skipped} duplicates.");
+            Picker = new PalettePicker(this);
+            On(Picker.Window, "destroy", () =>
+            {
+                Picker = null;
+                if (!Closed && PaletteControl != 0) Focus(PaletteControl);
+                UpdateIndicator();
+            });
+            UpdateIndicator();
         }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception e) { ImportError(e); }
-    });
+        gtk_window_present(Picker.Manager?.Window ?? Picker.Window);
+    }
+
+    void AddShade(nint overlay, nint window)
+    {
+        var shade = Gtk.Box(true, 0);
+        shades.Add(window, shade);
+        Style(shade, "modal-shade");
+        gtk_widget_set_no_show_all(shade, true);
+        gtk_overlay_add_overlay(overlay, shade);
+        gtk_overlay_set_overlay_pass_through(overlay, shade, true);
+        On(window, "destroy", () => shades.Remove(window));
+    }
+
+    void Shade(nint window, bool visible)
+    {
+        if (shades.TryGetValue(window, out var shade)) gtk_widget_set_visible(shade, visible);
+    }
+
+    int RunDialog(nint owner, nint dialog)
+    {
+        Shade(owner, true);
+        try { return gtk_dialog_run(dialog); }
+        finally { Shade(owner, false); }
+    }
+
+    nint ThemeDialog(nint owner, string title, nint layout)
+    {
+        var window = gtk_window_new(0);
+        gtk_window_set_title(window, title);
+        gtk_window_set_transient_for(window, owner);
+        gtk_window_set_modal(window, true);
+        gtk_window_set_destroy_with_parent(window, true);
+        gtk_window_set_position(window, 4);
+        Style(window, "palette-dialog");
+        var overlay = gtk_overlay_new();
+        Add(window, overlay);
+        Margin(layout, 20);
+        Add(overlay, layout);
+        AddShade(overlay, window);
+        On(window, "map", () => Shade(owner, true));
+        On(window, "unmap", () => Shade(owner, false));
+        return window;
+    }
+
+    static void Feedback(nint label, string message)
+    {
+        Tip(label, message);
+        Text(label, message.ReplaceLineEndings(" "));
+    }
+
+    internal sealed class PalettePicker
+    {
+        readonly MainWindow owner;
+        readonly AppearanceController appearance;
+        PaletteLibrary Library => appearance.Library;
+        readonly nint grid = gtk_grid_new(), hint = Line(""), scroll;
+        internal readonly nint Status = Line(""), Window, Manage, Done;
+        internal PaletteManager? Manager { get; private set; }
+        internal int Columns { get; private set; } = 1;
+        internal sealed record Card(nint Cell, nint Button, PalettePreview? Preview, nint Check,
+            nint Variant, nint Sample, Action Render);
+        internal readonly List<Card> Cards = [];
+        IReadOnlyList<AppPalette>? catalog;
+        bool compact, marking, closed;
+
+        internal PalettePicker(MainWindow owner)
+        {
+            this.owner = owner;
+            appearance = owner.Appearance;
+            var layout = Gtk.Box(true, 14);
+            Window = owner.ThemeDialog(owner.Window, "Color themes", layout);
+            compact = Library.Themes.Count == 0;
+            SetSize();
+            var heading = Gtk.Box(false, 14);
+            Pack(heading, Label("Color themes", "palette-title"));
+            Pack(heading, hint, true);
+            Pack(layout, heading);
+            gtk_grid_set_column_homogeneous(grid, true);
+            gtk_grid_set_column_spacing(grid, 14);
+            gtk_grid_set_row_spacing(grid, 14);
+            gtk_widget_set_valign(grid, 1);
+            gtk_widget_set_margin_end(grid, 6);
+            Name(grid, "Color themes");
+            scroll = Scroll(grid);
+            gtk_scrolled_window_set_policy(scroll, 2, 1);
+            Size(scroll, -1, 90);
+            Pack(layout, scroll, true);
+            var footer = Gtk.Box(false);
+            Pack(footer, Status, true);
+            var commands = Gtk.Box(false);
+            gtk_widget_set_halign(commands, 2);
+            Pack(commands, Manage = Button("Add/remove themes", ShowManager));
+            Done = Button("Done", () => gtk_widget_destroy(Window), "suggested-action");
+            Size(Done, 84, -1);
+            Pack(commands, Done);
+            Pack(footer, commands);
+            Pack(layout, footer);
+            int Em()
+            {
+                var font = gtk_widget_create_pango_layout(grid, "M");
+                pango_layout_get_pixel_size(font, out int width, out _);
+                g_object_unref(font);
+                return width;
+            }
+            bool Narrow(int width) => width < Math.Max(540, Em() * 46);
+            StackWhen(Window, heading, Narrow);
+            StackWhen(Window, footer, Narrow);
+            OnResize(Window, (width, _) =>
+            {
+                int count = Math.Clamp((width - 40) / Math.Max(300, Em() * 20), 1, 3);
+                if (Columns == count) return;
+                Columns = count;
+                PositionCards();
+            });
+            On(gtk_scrolled_window_get_vadjustment(scroll), "changed", RevealFocusedCard);
+            Connect(Window, "key-press-event", new Event((_, ev, _) =>
+                gdk_event_get_keyval(ev, out var key) && Key(key) ? 1 : 0));
+            appearance.Changed += Update;
+            On(Window, "destroy", () => { closed = true; appearance.Changed -= Update; });
+            Update();
+            Show(Window);
+            Focus(Cards.FirstOrDefault(c => Active(c.Button))?.Button ?? Cards[0].Button);
+            RevealFocusedCard();
+        }
+
+        void SetSize()
+        {
+            var screen = gdk_screen_get_default();
+            var monitor = gdk_screen_get_monitor_at_window(screen, gtk_widget_get_window(owner.Window));
+            gdk_screen_get_monitor_workarea(screen, monitor, out var area);
+            int width = Math.Min(compact ? 660 : 1040, (int)(area.Width * .95));
+            int height = Math.Min(compact ? 238 : 680, (int)(area.Height * .9));
+            if (gtk_widget_get_mapped(Window)) gtk_window_resize(Window, width, height);
+            else gtk_window_set_default_size(Window, width, height);
+        }
+
+        void ShowManager()
+        {
+            if (Manager == null)
+            {
+                Manager = new PaletteManager(owner, Window);
+                On(Manager.Window, "destroy", () => { Manager = null; if (!closed) Focus(Manage); });
+            }
+            gtk_window_present(Manager.Window);
+        }
+
+        void Update()
+        {
+            if (catalog != Library.Themes)
+            {
+                catalog = Library.Themes;
+                if (compact && catalog.Count > 0) { compact = false; SetSize(); }
+                var previews = Library.CreatePreviews(appearance.Dark, Cards.Select(c => c.Preview));
+                Feedback(hint, catalog.Count == 0 ? "Use Add/remove themes to import a JSON theme or collection." :
+                    previews.Any(p => p.Alternate != null) ? "Use the sun or moon to preview. Select a card to apply it." :
+                    "Choose a theme to apply it immediately.");
+                Clear(grid);
+                Cards.Clear();
+                AddCard(null);
+                foreach (var preview in previews) AddCard(preview);
+                Show(grid);
+            }
+            bool renamed = false;
+            foreach (var card in Cards)
+            {
+                if (card.Preview?.FollowMode(appearance.Dark) == true)
+                {
+                    renamed |= card.Preview.ChangesName;
+                    card.Render();
+                }
+                Mark(card);
+            }
+            if (renamed) PositionCards();
+            Feedback(Status, Library.Warning ?? (Library.SelectionLabel + " selected." +
+                (appearance.Contrast ? " High contrast takes priority." : "")));
+        }
+
+        void Mark(Card card)
+        {
+            bool selected = Library.Selected == card.Preview?.Current && Library.Mode == AppAppearance.System;
+            Text(card.Check, selected ? "✓" : "");
+            // GtkToggleButton emits clicked even on a programmatic change.
+            marking = true;
+            Active(card.Button, selected);
+            marking = false;
+            if (card.Sample != 0) gtk_widget_set_visible(card.Sample, !appearance.Contrast);
+        }
+
+        static void MatchSize(nint first, nint second, int mode)
+        {
+            var group = gtk_size_group_new(mode);
+            gtk_size_group_add_widget(group, first);
+            gtk_size_group_add_widget(group, second);
+            g_object_unref(group);
+        }
+
+        void AddCard(PalettePreview? preview)
+        {
+            var button = gtk_toggle_button_new();
+            Style(button, "palette-card");
+            On(button, "clicked", () => { if (!marking) Choose(preview?.Current); });
+            nint cell = button, variant = 0, sample = 0;
+            var content = Gtk.Box(true, 6);
+            Add(button, content);
+            if (preview != null)
+            {
+                sample = VisualEditor.PaletteSample(preview);
+                gtk_widget_set_no_show_all(sample, true);
+                Pack(content, sample);
+            }
+            var title = Gtk.Box(false);
+            Pack(content, title);
+            var name = Line("", "palette-name");
+            var caption = Line("");
+            var check = Label("", "palette-check");
+            gtk_widget_set_valign(check, 3);
+            gtk_label_set_xalign(check, .5f);
+            if (preview == null)
+            {
+                Pack(title, gtk_image_new_from_icon_name("video-display-symbolic", 1));
+                Pack(title, name);
+                Pack(title, caption, true);
+                Pack(title, check);
+            }
+            else
+            {
+                Pack(title, name, true);
+                if (preview.Alternate == null) Pack(title, Label(preview.Current.Mode, "palette-badge"));
+                Pack(title, check);
+                Pack(content, caption);
+                if (preview.Alternate != null)
+                {
+                    // Sibling buttons keep preview and apply independent for pointer and keyboard users.
+                    cell = gtk_overlay_new();
+                    Add(cell, button);
+                    variant = Button("", () => { }, "palette-variant");
+                    var slot = Gtk.Box(false);
+                    MatchSize(slot, variant, 3);
+                    Pack(title, slot);
+                    var controls = Gtk.Box(true, 6);
+                    gtk_widget_set_halign(controls, 2);
+                    gtk_widget_set_valign(controls, 2);
+                    Margin(controls, 11);
+                    Pack(controls, variant);
+                    var spacer = Gtk.Box(false);
+                    MatchSize(spacer, caption, 2);
+                    Pack(controls, spacer);
+                    gtk_overlay_add_overlay(cell, controls);
+                }
+            }
+
+            void Render()
+            {
+                var theme = preview?.Current;
+                string label = theme?.Name ?? "System Default";
+                string description = theme?.Description ?? "Follow desktop colors and appearance.";
+                Text(name, label.ReplaceLineEndings(" "));
+                Text(caption, description.ReplaceLineEndings(" "));
+                string tip = $"{label} ({theme?.Mode ?? "Automatic"})" + (description.Length > 0 ? "\n" + description : "");
+                Tip(button, tip);
+                Name(button, tip);
+                if (theme == null) return;
+                gtk_widget_queue_draw(sample);
+                if (variant == 0) return;
+                Clear(variant);
+                var badge = Gtk.Box(false, 5);
+                Pack(badge, gtk_image_new_from_icon_name(theme.Dark ? "weather-clear-night-symbolic" : "weather-clear-symbolic", 1));
+                Pack(badge, Label(theme.Mode));
+                Add(variant, badge);
+                Show(badge);
+                Tip(variant, preview!.ToggleHelp);
+                Name(variant, preview.ToggleHelp);
+            }
+            var card = new Card(cell, button, preview, check, variant, sample, Render);
+            if (variant != 0) On(variant, "clicked", () =>
+            {
+                preview!.Toggle();
+                Render();
+                Mark(card);
+                if (preview.ChangesName) PositionCards();
+            });
+            Render();
+            int i = Cards.Count;
+            Cards.Add(card);
+            if (i == 0) gtk_grid_attach(grid, cell, 0, 0, Columns, 1);
+            else gtk_grid_attach(grid, cell, (i - 1) % Columns, 1 + (i - 1) / Columns, 1, 1);
+        }
+
+        void PositionCards()
+        {
+            Cards.Sort((a, b) => PalettePreview.Compare(a.Preview, b.Preview));
+            gtk_container_child_set(grid, Cards[0].Cell, "width", Columns, 0);
+            for (int i = 1; i < Cards.Count; i++)
+            {
+                gtk_container_child_set(grid, Cards[i].Cell, "left-attach", (i - 1) % Columns, 0);
+                gtk_container_child_set(grid, Cards[i].Cell, "top-attach", 1 + (i - 1) / Columns, 0);
+            }
+            RevealFocusedCard();
+        }
+
+        void RevealFocusedCard() => new GtkContext().Post(_ =>
+        {
+            if (closed) return;
+            var focus = gtk_window_get_focus(Window);
+            if (focus == 0 || Cards.Find(c => c.Button == focus || c.Variant == focus) is not { } card) return;
+            gtk_widget_get_allocation(card.Cell, out var area);
+            gtk_adjustment_clamp_page(gtk_scrolled_window_get_vadjustment(scroll), area.Y, area.Y + area.Height);
+        }, null);
+
+        void Choose(AppPalette? theme)
+        {
+            if (theme == null) Library.Switch(AppAppearance.System);
+            else Library.Select(theme.Id);
+        }
+
+        internal bool Key(uint key)
+        {
+            if (key == 0xff1b) { gtk_widget_destroy(Window); return true; }
+            int i = Cards.FindIndex(c => c.Button == gtk_window_get_focus(Window));
+            if (i < 0) return false;
+            int last = Cards.Count - 1;
+            int next = key switch
+            {
+                0xff50 => 0, 0xff57 => last, // Home, End
+                0xff51 => i - 1, 0xff53 => i + 1,
+                0xff52 => i - Columns,
+                0xff54 when i == 0 => 1,
+                0xff54 => (i - 1) / Columns == (last - 1) / Columns ? i : i + Columns,
+                0x20 or 0xff0d or 0xff8d => i,
+                _ => int.MinValue
+            };
+            if (next == int.MinValue) return false;
+            var card = Cards[Math.Clamp(next, 0, last)];
+            Focus(card.Button);
+            Choose(card.Preview?.Current);
+            RevealFocusedCard();
+            return true;
+        }
+    }
 }

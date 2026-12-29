@@ -4,7 +4,9 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="646" Height="520" MinWidth="380" MinHeight="300"
+        Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True">
+  <Grid>
   <DockPanel Margin="22,18">
     <TextBlock DockPanel.Dock="Top" Text="License" FontWeight="SemiBold" FontSize="24" Margin="0,0,0,12"/>
     <Button Name="Dismiss" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right"
@@ -17,4 +19,5 @@
              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
              Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
   </DockPanel>
+  </Grid>
 </Window>

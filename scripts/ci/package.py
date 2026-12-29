@@ -10,7 +10,7 @@ import tempfile
 WINDOWS = os.name == "nt"
 APP = "JAM WorkSpaces"
 LAUNCHER = APP + (".exe" if WINDOWS else "")
-IMAGES = {f"docs/screenshots/{name}.png" for name in ("workspaces", "editor", "themes", "linux")}
+IMAGES = {f"docs/screenshots/{name}.png" for name in ("workspaces", "editor", "themes", "linux", "details", "manager")}
 NOTICES = {"dotnet-host-LICENSE.txt", "dotnet-host-NOTICES.txt"}
 
 
@@ -19,7 +19,7 @@ def run(*args, timeout=360, **kwargs):
 
 
 def verify(folder, sha):
-    common = {"README.md", "LICENSE"} | IMAGES
+    common = {"README.md", "LICENSE", "assets/JAM Themes.json"} | IMAGES
     support = folder / "app"
     manual = (support / "README.md").read_text(encoding="utf8")
     if set(re.findall(r"!\[.*?\]\((.*?)\)", manual)) != IMAGES:

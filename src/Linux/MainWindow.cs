@@ -80,7 +80,7 @@ internal sealed partial class MainWindow
                     returnHeld = key is 0xff0d or 0xff8d;
                     return 1;
                 }
-                if (Editor != null && returnToEditor == null && EditorKey(key, modifiers)) return 1;
+                if (Editor != null && EditorKey(key, modifiers)) return 1;
             }
             if (key != 0xff1b) return 0;
             if (Busy) operation!.Cancel();
@@ -111,7 +111,13 @@ internal sealed partial class MainWindow
     }
 
     internal bool HasUnsavedChanges => dirty?.Invoke() == true;
-    bool Discard() => !HasUnsavedChanges || Message(Window, "Discard your unsaved changes?", true);
+    bool Confirm(string message)
+    {
+        Shade(Window, true);
+        try { return Message(Window, message, true); }
+        finally { Shade(Window, false); }
+    }
+    bool Discard() => !HasUnsavedChanges || Confirm("Discard your unsaved changes?");
     void Tell(string message)
     {
         statusMessage = message;
@@ -135,7 +141,7 @@ internal sealed partial class MainWindow
             return;
         }
         Home();
-        Tell(store.Appearance.Warning ?? store.Appearance.Library.Warning ?? "");
+        Tell(store.Appearance.Warning ?? "");
     }
 
     void ResetPage(Action? previous = null, bool keepEditor = false)

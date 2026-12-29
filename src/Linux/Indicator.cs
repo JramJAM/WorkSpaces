@@ -28,7 +28,7 @@ internal sealed partial class MainWindow
     uint watch, indicatorLevel;
     nint indicator, indicatorMenu;
     bool indicatorConnected, updatingMenu;
-    bool InDialog => indicator != 0 && gtk_main_level() != indicatorLevel;
+    bool InDialog => Picker != null || indicator != 0 && gtk_main_level() != indicatorLevel;
 
     void WatchIndicator()
     {

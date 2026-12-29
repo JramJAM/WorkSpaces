@@ -28,9 +28,11 @@
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True">
         <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundPointerOver}"/>
        </Trigger>
        <Trigger Property="IsPressed" Value="True">
         <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ButtonBackgroundPressed}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundPressed}"/>
        </Trigger>
        <Trigger Property="IsKeyboardFocused" Value="True">
         <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}"/>
@@ -67,6 +69,7 @@
    </Setter>
   </Style>
  </Window.Resources>
+ <Grid>
  <DockPanel Name="ClientArea" Background="Transparent">
  <Border Name="BrandBar" DockPanel.Dock="Top" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
          BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="12,8">
@@ -84,10 +87,24 @@
                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False"/>
     </Grid>
     <StackPanel Name="AppearanceTools" Orientation="Horizontal">
-     <Button Name="OpenThemes" Margin="0,0,6,0" Width="30" Height="30" Style="{StaticResource FlatButton}"
+     <Button Name="SwitchAppearance"
+              Width="32" Height="30" Style="{StaticResource FlatButton}" Padding="0" VerticalAlignment="Center"
+              ToolTipService.ShowOnDisabled="True">
+      <Viewbox Width="17" Height="17" IsHitTestVisible="False">
+        <Canvas Width="24" Height="24">
+          <Path Name="SunIcon" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                Data="M8 12 A4 4 0 1 1 16 12 A4 4 0 1 1 8 12 Z M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22
+                      M6 6 L4.93 4.93 M18 6 L19.07 4.93 M6 18 L4.93 19.07 M18 18 L19.07 19.07"/>
+          <Path Name="MoonIcon" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeLineJoin="Round"
+                Data="M21 12.8 A9 9 0 1 1 11.2 3 A7 7 0 0 0 21 12.8 Z"/>
+        </Canvas>
+      </Viewbox>
+     </Button>
+     <Button Name="OpenThemes" Margin="5,0,0,0" Width="32" Height="30" Style="{StaticResource FlatButton}"
               VerticalAlignment="Center" Padding="0" FontSize="18"
-              AutomationProperties.Name="Color themes" ToolTip="Color themes">
-      <Viewbox Width="17" Height="17">
+              AutomationProperties.Name="Color themes" ToolTip="Color themes" AutomationProperties.HelpText="Choose a theme or return to System Default.">
+      <Viewbox Width="19" Height="19">
         <Canvas Width="24" Height="24" IsHitTestVisible="False">
           <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                 StrokeThickness="1.8" StrokeLineJoin="Round"
@@ -102,20 +119,6 @@
               </GeometryGroup>
             </Path.Data>
           </Path>
-        </Canvas>
-      </Viewbox>
-     </Button>
-     <Button Name="SwitchAppearance"
-              Width="30" Height="30" Style="{StaticResource FlatButton}" Padding="0" VerticalAlignment="Center"
-              ToolTipService.ShowOnDisabled="True">
-      <Viewbox Width="17" Height="17" IsHitTestVisible="False">
-        <Canvas Width="24" Height="24">
-          <Path Name="SunIcon" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2"
-                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                Data="M8 12 A4 4 0 1 1 16 12 A4 4 0 1 1 8 12 Z M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22
-                      M6 6 L4.93 4.93 M18 6 L19.07 4.93 M6 18 L4.93 19.07 M18 18 L19.07 19.07"/>
-          <Path Name="MoonIcon" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeLineJoin="Round"
-                Data="M21 12.8 A9 9 0 1 1 11.2 3 A7 7 0 0 0 21 12.8 Z"/>
         </Canvas>
       </Viewbox>
      </Button>
@@ -202,4 +205,6 @@
   </StackPanel>
  </Grid>
  </DockPanel>
+ <Border x:Name="DialogScrim" IsHitTestVisible="False"/>
+ </Grid>
 </Window>

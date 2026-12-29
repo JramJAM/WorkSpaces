@@ -15,7 +15,7 @@ static partial class Program
         var store = new Store(folder);
         var samples = GallerySamples();
         store.Save(samples);
-        store.Appearance.Save(new(true));
+        store.Appearance.Select(store.Appearance.Themes.Single(t => t.Name == "Sky" && t.Dark).Id);
         var fake = new Fake { Open = [] };
         var ui = new MainWindow(store, fake, _ => true) { ShowActivated = false };
         void Invoke(string title) => All<Button>(ui).Single(b => AutomationProperties.GetName(b) == title)
@@ -105,7 +105,7 @@ static partial class Program
     {
         ui.UpdateLayout();
         Button Find(string action) => All<Button>(ui.HeadingTools).Single(b => AutomationProperties.GetName(b) == action);
-        Button[] tools = [Find("Refresh"), ui.OpenThemes, ui.SwitchAppearance, Find("Cancel"), Find("Save")];
+        Button[] tools = [Find("Refresh"), ui.SwitchAppearance, ui.OpenThemes, Find("Cancel"), Find("Save")];
         Rect Bounds(FrameworkElement e) => new(e.TranslatePoint(new Point(), ui), e.RenderSize);
         var buttons = tools.Select(Bounds).ToArray();
         var controls = Bounds(ui.EditorHeadingContent);

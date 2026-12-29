@@ -81,8 +81,7 @@ public partial class MainWindow
     {
         if (licenseWindow != null) return;
         licenseWindow = new LicenseWindow(this);
-        licenseWindow.SourceInitialized += (_, _) => RefreshAppearance();
-        try { licenseWindow.ShowDialog(); }
+        try { ShowOwned(licenseWindow); }
         finally { licenseWindow = null; }
     }
 }

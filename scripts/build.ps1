@@ -24,6 +24,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 $files = @(Get-ChildItem -LiteralPath $Output -Force)
 if ($files.Count -ne 1 -or $files[0].Name -cne 'JAM WorkSpaces.exe') { throw 'Unexpected publish contents.' }
 $support = Join-Path $Output 'app'
+$assets = New-Item -ItemType Directory -Path (Join-Path $support 'assets')
+Copy-Item -LiteralPath (Join-Path $root 'assets/JAM Themes.json') -Destination $assets.FullName
 $images = Join-Path $support 'docs/screenshots'
 New-Item -ItemType Directory -Path $images | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $support
@@ -38,7 +40,7 @@ if ($ReleaseCommit) {
 foreach ($notice in 'dotnet-host-LICENSE.txt', 'dotnet-host-NOTICES.txt') {
     Copy-Item -LiteralPath (Join-Path $root "packaging/$notice") -Destination $support
 }
-foreach ($image in 'workspaces.png', 'editor.png', 'themes.png', 'linux.png') {
+foreach ($image in 'workspaces.png', 'editor.png', 'themes.png', 'linux.png', 'details.png', 'manager.png') {
     Copy-Item -LiteralPath (Join-Path $root "docs/screenshots/$image") -Destination $images
 }
 Write-Output "Ready at $Output"

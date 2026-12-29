@@ -25,13 +25,15 @@ internal sealed partial class MainWindow
         Connect(Window, "focus-out-event", new Event(CancelCorner));
         var overlay = gtk_overlay_new();
         Add(overlay, root);
+        AddShade(overlay, Window);
         var target = CornerTarget;
         gtk_event_box_set_visible_window(target, false);
         gtk_overlay_add_overlay(overlay, target);
         // Anchor to the client area, outside page margins and scrolling content.
         // Explicit coordinates keep this on the left in right-to-left locales too.
-        Connect(overlay, "get-child-position", new PositionChild((nint _, nint _, out Allocation rect, nint _) =>
+        Connect(overlay, "get-child-position", new PositionChild((nint _, nint child, out Allocation rect, nint _) =>
         {
+            if (child != target) { rect = default; return 0; }
             rect = new(0, 0, 8, 8);
             return 1;
         }));
@@ -105,7 +107,7 @@ internal sealed partial class MainWindow
         LicenseView = (dialog, text, scroll);
         Focus(gtk_dialog_get_widget_for_response(dialog, -7));
         Show(dialog);
-        gtk_dialog_run(dialog);
+        RunDialog(Window, dialog);
         LicenseView = default;
         if (!Closed) gtk_widget_destroy(dialog);
     }

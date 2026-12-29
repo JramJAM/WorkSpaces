@@ -78,10 +78,10 @@ internal sealed partial class MainWindow
             RefreshRows(false);
         });
         Pack(tools, SearchEntry, true);
-        Pack(tools, Symbol("Appearance", "applications-graphics-symbolic", Themes));
-        var toggle = Appearance.ToggleButton(compact: true);
+        var toggle = Appearance.ToggleButton();
         Style(toggle, "flat");
         Pack(tools, toggle);
+        Pack(tools, PaletteButton());
         Pack(bar, tools);
         ResponsiveBar(bar, commands, tools);
     }

@@ -14,7 +14,8 @@
   <ItemGroup>
     <None Include="$(IntermediateOutputPath)WorkSpaces.png" Link="WorkSpaces.png" CopyToOutputDirectory="PreserveNewest"/>
     <Compile Include="../Models.cs;../Restore.cs;../UndoRestore.cs;../MonitorProfiles.cs;../VisualEditorGeometry.cs"/>
-    <Compile Include="../AppearanceStore.cs;../ColorTheme.cs;../ThemeLibrary.cs"/>
+    <Compile Include="../Palettes/*.cs"/>
+    <Content Include="../../assets/JAM Themes.json" Link="assets/JAM Themes.json" CopyToOutputDirectory="PreserveNewest"/>
     <Compile Include="../WorkspacePreview.cs;../WorkspaceBrowser.cs;../GalleryArt.cs;../VisualEditor.Layout.cs"/>
     <Compile Include="../BrandClick.cs"/>
     <EmbeddedResource Include="../../LICENSE" LogicalName="Jam.LICENSE"/>

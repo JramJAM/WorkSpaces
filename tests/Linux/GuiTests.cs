@@ -33,6 +33,7 @@ static partial class Program
     static async Task Render(MainWindow ui, string name, nint popup = 0)
     {
         await Task.Delay(260);
+        for (int i = 0; i < 60 && ui.Appearance.IsFading; i++) await Task.Delay(25);
         var window = popup == 0 ? ui.Window : popup;
         Check(gtk_widget_get_mapped(window), name + " mapped");
         if (Environment.GetEnvironmentVariable("JAM_WS_TEST_OUTPUT") is not { } folder) return;
@@ -62,8 +63,8 @@ static partial class Program
             return (x, x + gtk_widget_get_allocated_width(button), y + gtk_widget_get_allocated_height(button) / 2);
         }
         var a = Bounds(refresh);
-        var b = Bounds(palette);
-        var c = Bounds(mode);
+        var b = Bounds(mode);
+        var c = Bounds(palette);
         Check(a.Left >= 0 && a.Right < b.Left && b.Right < c.Left && c.Right <= gtk_widget_get_allocated_width(ui.Window) &&
             Math.Abs(a.Center - c.Center) <= 1 && Math.Abs(b.Center - c.Center) <= 1,
             "GTK palette and color mode sit together immediately after Refresh");
@@ -76,19 +77,17 @@ static partial class Program
         var title = Read(ui.NameEntry);
         var focus = Active(ui.FocusCheck);
         var (palette, mode, _) = ui.EditorControls;
-        var previous = ui.Appearance.Choice;
-        if (ui.Appearance.Contrast)
-            Check(!gtk_widget_get_sensitive(mode), "GTK editor honors desktop contrast");
-        else
-        {
-            gtk_button_clicked(mode);
-            Check(ui.Appearance.Choice != previous, "GTK editor switches color mode");
-        }
+        var library = ui.Appearance.Library;
+        var previous = library.Mode;
+        gtk_button_clicked(mode);
+        Check(library.Mode != previous, "GTK editor switches color mode");
         gtk_button_clicked(palette);
-        Check(!gtk_widget_get_mapped(editor.Widget) && gtk_widget_get_mapped(ui.ThemesDone) &&
+        Check(gtk_widget_get_mapped(editor.Widget) && gtk_widget_get_mapped(ui.ThemesDone) &&
             ui.HasUnsavedChanges, "GTK appearance keeps the draft protected from accidental close");
-        ui.Appearance.Choose(previous);
-        ui.Themes();
+        gtk_button_clicked(ui.Picker!.Cards[1].Variant);
+        gtk_button_clicked(ui.Picker.Cards[1].Button);
+        Check(library.Selected != null, "GTK editor applies a paired preview");
+        library.Switch(previous);
         gtk_button_clicked(ui.ThemesDone);
         Check(ui.Editor == editor && gtk_widget_get_mapped(editor.Widget) && gtk_widget_is_focus(palette) &&
             ui.HasUnsavedChanges && draft.SequenceEqual(editor.Result) && title == Read(ui.NameEntry) &&
@@ -124,6 +123,9 @@ static partial class Program
         try
         {
             await Render(ui, "gallery");
+            store.Appearance.Select(store.Appearance.Themes.Single(t => t.Name == "Sky" && t.Dark).Id);
+            await Render(ui, "gallery-dark");
+            store.Appearance.Switch(AppAppearance.System);
             Check(ui.Cards.Count == 9 && Position(0).X < Position(1).X && Position(0).Y == Position(2).Y &&
                 Position(3).Y > Position(0).Y, "GTK gallery lays out three workspaces side by side");
             Check(ui.HomeKey(0xff54, 0) && ui.Browser.Selected == ui.Layouts[3] &&
@@ -320,21 +322,7 @@ static partial class Program
                     Check(fake.Moves == 7 && fake.Launches == 0, "undo includes focus window");
                     var menu = ui.TrayMenu();
                     gtk_widget_destroy(menu);
-                    var file = Path.Combine(root.FullName, "sample.json");
-                    File.WriteAllText(file, SampleThemes()[1].Source.GetRawText());
-                    ui.Themes();
-                    await ui.ImportFiles([file]);
-                    var theme = store.Appearance.Themes.Single();
-                    ui.Appearance.Choose(new(Theme: theme));
-                    ui.Themes();
-                    await Render(ui, "themes");
-                    ui.Appearance.Choose(new(false));
-                    ui.Home();
-                    await Render(ui, "light");
-                    ui.Appearance.Choose(new(true));
-                    await Render(ui, "dark");
-                    ui.Appearance.Choose(new());
-                    Check(store.Appearance.Load() == new Appearance(), "system default restored");
+                    await TestPalettePicker(ui, root.FullName);
                     Check(!ui.Busy, "GTK commands finished");
                 }
                 catch (Exception e) { error = e; }
