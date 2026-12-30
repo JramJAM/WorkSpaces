@@ -85,6 +85,7 @@ public partial class ThemePicker : Window
     internal ThemePicker(MainWindow editor)
     {
         this.editor = editor;
+        Library.Reload();
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height;
         MaxWidth = SystemParameters.WorkArea.Width;

@@ -22,7 +22,7 @@ internal static class FileAccessPolicy
     // Atomic replacement would replace a symbolic link itself, unlike opening it for writing.
     internal static void RejectLink(string path)
     {
-        if (!OperatingSystem.IsWindows() && new FileInfo(path).LinkTarget != null)
+        if (new FileInfo(path).LinkTarget != null || new DirectoryInfo(path).LinkTarget != null)
             throw new IOException("Choose the actual file or folder instead of a symbolic link.");
     }
 

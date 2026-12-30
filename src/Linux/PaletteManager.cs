@@ -47,7 +47,7 @@ internal sealed partial class MainWindow
             Connect(Window, "delete-event", new Event((_, _, _) => busy ? 1 : 0));
             On(Window, "destroy", () => closed = true);
             Pack(layout, Label("Your themes", "palette-title"));
-            Pack(layout, Label("Add a JSON theme or collection. WorkSpaces skips existing IDs and leaves the original file unchanged."));
+            Pack(layout, Label("Imports go to User Themes.json. Removing a theme edits the file it belongs to."));
             var commands = Gtk.Box(false);
             AddButton = Button("Add themes…", async () =>
             {
@@ -62,7 +62,7 @@ internal sealed partial class MainWindow
             var list = Scroll(rows);
             gtk_scrolled_window_set_policy(list, 2, 1);
             Size(list, -1, 70);
-            Name(list, "Imported themes");
+            Name(list, "Color themes");
             Pack(layout, list, true);
             gtk_label_set_lines(Status, 3);
             gtk_label_set_ellipsize(Status, 3);
@@ -153,7 +153,7 @@ internal sealed partial class MainWindow
                 if (name != null)
                 {
                     gtk_file_chooser_set_current_name(dialog, ThemeExports.DefaultFileName(name));
-                    gtk_file_chooser_set_do_overwrite_confirmation(dialog, true);
+                    gtk_file_chooser_set_do_overwrite_confirmation(dialog, false);
                 }
                 if (owner.RunDialog(Window, dialog) != -3) return [];
                 var paths = new List<string>();
@@ -223,7 +223,7 @@ internal sealed partial class MainWindow
             gtk_dialog_add_button(dialog, "Remove", -3);
             gtk_dialog_set_default_response(dialog, -6);
             gtk_window_set_default_size(dialog, 420, -1);
-            var text = Label($"Remove {theme.Name} ({theme.Mode})?\n{theme.Id}\nThe original file stays unchanged." +
+            var text = Label($"Remove {theme.Name} ({theme.Mode})?\n{theme.Id}\nThis edits {library.OwnerName(theme.Id)}." +
                 (library.Selected == theme ? " WorkSpaces will use System Default." : ""));
             Margin(text, 16);
             Pack(gtk_dialog_get_content_area(dialog), text);

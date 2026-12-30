@@ -133,6 +133,7 @@ internal sealed partial class MainWindow
         {
             this.owner = owner;
             appearance = owner.Appearance;
+            Library.Reload();
             var layout = Gtk.Box(true, 14);
             Window = owner.ThemeDialog(owner.Window, "Color themes", layout);
             compact = Library.Themes.Count == 0;

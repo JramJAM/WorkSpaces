@@ -72,13 +72,15 @@ For GNOME 50 use a private nested test session with a dedicated D-Bus, home and 
 
 ## Color themes
 
-Both platforms compile `src/Palettes/`. The reader, validation, normalization, linked previews and file protection follow JAM Theme Builder. The app ships its own copy of `assets/JAM Themes.json` at `app/assets/JAM Themes.json`. The build and tests need no other checkout. When updating the built-in themes, verify the source bytes, preserve IDs and update the expected digest and pair counts in the tests.
+Both platforms compile `src/Palettes/`. The reader, validation, normalization, linked previews and file protection follow JAM Theme Builder. The app ships its own copy of `assets/JAM Themes.json` at `app/assets/JAM Themes.json`. The build and tests need no other checkout.
 
-The first access to appearance settings creates `palettes-v1/color-themes.json` in the private WorkSpaces profile. This separate directory marks the new library generation. The previous `themes.json` never enters this picker. Only the old manual light or dark setting can initialize the new preference. The new choice is stored separately in `palettes-v1/appearance.dat`. The library tracks offered IDs in `jamDefaultThemes` so clearing or partially removing defaults survives a restart. An unreadable library stays untouched. Never include a profile in a build.
+The portable file is the only source of defaults. The picker reads it alongside the profile’s independent `User Themes.json` on startup and whenever the picker opens. The latter is created by the first successful import. Legacy combined libraries are inactive. The separate preference remains in `palettes-v1/appearance.dat`. Never include a profile in a build.
 
-**Add themes…** validates a batch of standalone themes or collections up to 16 MiB in total before appending new IDs in file order. IDs match without regard to case. Imported theme metadata survives while collection metadata remains with its own file. A pair needs two reciprocal links and opposite modes. Separate exports keep both IDs so the variants can be rejoined. Combined exports put light first. Whole collections keep the saved order. Each saved or exported document gets one top-level `Source` field. The local list of offered IDs stays private.
+**Add themes…** validates a batch of standalone themes or collections up to 16 MiB in total. IDs match without regard to case. Imports skip unchanged defaults and existing personal IDs. A different personal record with a matching ID takes precedence. Removal edits only the owning file. Replacing the portable file changes the defaults immediately on the next read. Neither file is regenerated. A damaged file stays untouched while the other remains usable.
 
-Run both test programs to exercise the shared migration, import, export and file protection cases in `tests/PaletteTests.cs`. The GUI tests use disposable profiles. Check that previewing leaves the active selection and any editor draft alone, and that changing the applied appearance fades for 200 ms when animations are enabled and high contrast is off. Capture after the fade finishes.
+Pairs need reciprocal links and opposite modes, including across the two files. Separate exports retain each source’s metadata and both IDs. Combined exports put light first and use personal metadata where collection keys conflict. Each saved or exported document gets one top-level `Source` field.
+
+Run both test programs to exercise the shared storage, import, export and file protection cases in `tests/PaletteTests.cs`. On Windows, `dotnet run --project tests -c Release -- --themes` runs these checks and the theme manager in isolation. The GUI tests use disposable profiles. Check that previewing leaves the active selection and any editor draft alone, and that changing the applied appearance fades for 200 ms when animations are enabled and high contrast is off. Capture after the fade finishes.
 
 ## Windows release source and license
 

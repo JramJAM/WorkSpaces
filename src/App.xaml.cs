@@ -19,8 +19,7 @@ public partial class App : Application
             var sample = new MainWindow(store, new Desktop())
                 { IsEnabled = false, ShowActivated = false };
             sample.ContentRendered += (_, _) => Shutdown(sample.OpenThemes.IsVisible &&
-                sample.SwitchAppearance.IsVisible && store.Appearance.Themes.Count == 26 &&
-                store.Appearance.CreatePreviews(false).Count(p => p.Alternate != null) == 13 && AppLicense.Text.Length > 0 ? 0 : 1);
+                sample.SwitchAppearance.IsVisible && store.Appearance.CheckFreshProfile() && AppLicense.Text.Length > 0 ? 0 : 1);
             sample.Show();
             return;
         }

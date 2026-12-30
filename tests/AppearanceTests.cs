@@ -62,11 +62,11 @@ static partial class Program
         string? shot, Func<string, Window?, Task> capture)
     {
         await Until(() => !Fading(ui));
-        Check(picker.Cards.Count == 14 && picker.Cards[0].Preview == null && !picker.Cards[0].Toggle.IsVisible &&
+        Check(picker.Cards.Count == ui.Palettes.CreatePreviews(ui.IsDark).Count + 1 && picker.Cards[0].Preview == null && !picker.Cards[0].Toggle.IsVisible &&
               picker.Cards.Skip(1).All(c => c.Preview!.Current.Dark == ui.IsDark && c.Toggle.IsVisible && c.Toggle.Focusable) &&
               picker.Cards.Skip(1).Select(c => c.Preview!.Current.Name).SequenceEqual(
                   ui.Palettes.Themes.Where(t => t.Dark).Select(t => t.Name).Order(StringComparer.CurrentCultureIgnoreCase)),
-              "System Default and 13 alphabetical pairs open in the active mode");
+              "System Default and alphabetical pairs open in the active mode");
         var card = picker.Cards.Single(c => c.Preview?.Current.Name == "Apple");
         if (dark == null)
         {

@@ -24,6 +24,7 @@ static partial class Program
     {
         var appearance = ui.Appearance;
         var library = appearance.Library;
+        int countBefore = library.Themes.Count;
         var settings = gtk_settings_get_default();
         const string animations = "gtk-enable-animations", desktop = "gtk-theme-name";
         // GtkSettings overrides affect this test process only.
@@ -38,7 +39,7 @@ static partial class Program
             bool AllInMode(bool dark) => cards.Skip(1).All(c => c.Preview!.Current.Dark == dark);
             await Render(ui, "palette-defaults", picker.Window);
             Check(gtk_window_get_modal(picker.Window) && gtk_window_get_transient_for(picker.Window) == ui.Window &&
-                cards.Count == 14 && cards.Skip(1).All(c => c.Variant != 0) && Active(cards[0].Button) &&
+                cards.Count == library.CreatePreviews(appearance.Dark).Count + 1 && cards.Skip(1).All(c => c.Variant != 0) && Active(cards[0].Button) &&
                 gtk_widget_is_focus(cards[0].Button) && AllInMode(appearance.Dark), "GTK paired defaults and modal ownership");
             if (Environment.GetEnvironmentVariable("GTK_THEME") == null)
             {
@@ -67,7 +68,14 @@ static partial class Program
                 Marshal.PtrToStringUTF8(gtk_label_get_text(picker.Status))!.Contains("Sky (Dark)"), "GTK active check follows displayed variant only");
             Check(picker.Key(0xff1b) && ui.Picker == null && gtk_widget_is_focus(ui.PaletteControl), "GTK Escape restores toolbar focus");
             await Render(ui, "palette-home");
+            WriteCollection(library.PalettePath, SampleTheme("outside", "External"));
             ui.Themes();
+            Check(ui.Picker!.Cards.Any(c => c.Preview?.Current.Id == "outside") && library.Selected?.Name == "Sky",
+                "GTK picker rereads personal themes without disturbing the applied default");
+            gtk_button_clicked(ui.ThemesDone);
+            File.Delete(library.PalettePath);
+            ui.Themes();
+            Check(library.Themes.Count == countBefore, "GTK picker detects missing personal themes");
             picker = ui.Picker!;
             cards = picker.Cards;
             sky = cards.Single(c => c.Preview?.Current.Name == "Sky");
@@ -99,7 +107,7 @@ static partial class Program
             gtk_button_clicked(picker.Manage);
             var manager = picker.Manager!;
             Check(gtk_window_get_transient_for(manager.Window) == picker.Window && gtk_window_get_modal(manager.Window) &&
-                manager.RemoveButtons.Count == 26 && gtk_widget_get_sensitive(manager.ExportAll), "GTK manager exposes all variants");
+                manager.RemoveButtons.Count == countBefore && gtk_widget_get_sensitive(manager.ExportAll), "GTK manager exposes all variants");
             await Render(ui, "palette-manager", manager.Window);
             var path = Path.Combine(folder, "sample.json");
             var sample = ReadThemes(PaletteLibrary.DefaultPath)[0]!.DeepClone().AsObject();
@@ -109,9 +117,10 @@ static partial class Program
             File.WriteAllText(path, sample.ToJsonString());
             await manager.Import(path);
             await manager.Import(path);
-            Check(library.Themes.Count == 27 && cards.Single(c => c.Preview?.Current.Id == "test-garden").Variant == 0 &&
+            Check(library.Themes.Count == countBefore + 1 && cards.Single(c => c.Preview?.Current.Id == "test-garden").Variant == 0 &&
                 Marshal.PtrToStringUTF8(gtk_label_get_text(manager.Status))!.StartsWith("Skipped 1") &&
-                !appearance.IsFading && new PaletteLibrary(folder).Themes.Count == 27, "GTK unpaired import, duplicate suppression and reopen");
+                !appearance.IsFading && new PaletteLibrary(folder).Themes.Count == countBefore + 1, "GTK unpaired import, duplicate suppression and reopen");
+            library.Select("test-garden");
             int selected = library.Themes.ToList().IndexOf(library.Selected!);
             foreach (var response in new[] { -6, -3 })
             {

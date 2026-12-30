@@ -64,7 +64,7 @@ public partial class ThemeManager : Window
             request.Click += (_, _) =>
             {
                 pending = palette;
-                Prompt.Text = $"Remove “{palette.Name}” ({palette.Mode}) from your color themes?" +
+                Prompt.Text = $"Remove “{palette.Name}” ({palette.Mode}) from {library.OwnerName(palette.Id)}?" +
                     (palette == library.Selected ? " This will restore System Default." : "");
                 Prompt.ToolTip = Prompt.Text;
                 Confirm.Visibility = Visibility.Visible;
@@ -113,7 +113,7 @@ public partial class ThemeManager : Window
         var dialog = new SaveFileDialog
         {
             Title = palette == null ? "Export whole collection" : pair ? "Export light and dark together" : "Export theme",
-            Filter = "JSON files (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = true,
+            Filter = "JSON files (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = false,
             FileName = ThemeExports.DefaultFileName(name)
         };
         if (dialog.ShowDialog(this) != true) return;

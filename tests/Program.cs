@@ -461,6 +461,14 @@ static partial class Program
             int result = 0;
             try
             {
+                if (args is ["--themes"])
+                {
+                    Preferences(Path.Combine(root.FullName, "preferences"));
+                    ThemeFiles(Path.Combine(root.FullName, "library"));
+                    ManageThemes(Path.Combine(root.FullName, "manager"), new Fake { Open = [] },
+                        (_, _) => Task.Delay(300));
+                    return;
+                }
                 if (args is ["--screens", var output])
                 {
                     await Screens(app, Path.Combine(root.FullName, "ui"), output);
