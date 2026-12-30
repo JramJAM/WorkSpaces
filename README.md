@@ -32,7 +32,7 @@ Choose **Gallery** for large previews or **List** for a compact view. Select a n
 
 ### Arrange windows in the Visual Editor
 
-Click a preview or choose the pencil button (**Edit**) on its card. You can also choose **Visual Editor** and select a saved workspace. Check the windows to include and clear any you want to leave out.
+Click a preview or choose the pencil button (**Edit**) on its card. You can also choose **Visual Editor** and select a saved workspace. Check the windows to include and clear any you want to leave out. Use the arrow beside **Windows** to move the list to the other side of the diagram. In a narrow window, the arrow moves the list above or below it.
 
 ![Windows Visual Editor showing the three-window Research layout on Display 2, with Daybook selected and Snap to edges on](docs/screenshots/editor.png)
 
@@ -101,7 +101,7 @@ Choose the **Color themes** palette icon in the gallery or the Visual Editor. Yo
 2. Select the card to apply the version you see. The name at the bottom shows your choice. A check mark appears when the card shows the version you applied. Select **Done** to close the picker.
 3. Click the sun or moon **on the toolbar** to switch between the two versions of your chosen theme. For a theme with only one version, this switches from light to standard dark mode or from dark to standard light mode.
 
-![Apple Dark selected above miniature workspace layouts in the Color themes picker](docs/screenshots/themes.png)
+![Color themes showing miniature workspace layouts with Apple Dark selected](docs/screenshots/themes.png)
 
 With the keyboard, use **Tab** to reach a preview button and **Space** to switch its preview. With a card focused, use **Enter** or **Space** to apply it. The **arrow keys**, **Home** and **End** select and apply other cards. Press **Esc** to close the picker.
 
