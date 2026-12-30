@@ -54,6 +54,7 @@ static partial class Program
             Check(sky.Preview!.Current.Dark != appearance.Dark && Active(cards[0].Button) &&
                 gtk_widget_is_focus(sky.Variant) && library.Selected == null && !appearance.IsFading &&
                 new PaletteLibrary(folder).Selected == null, "GTK manual preview leaves focus and appearance unchanged");
+            await Render(ui, "workspace-preview", picker.Window);
             if (!sky.Preview.Current.Dark) gtk_button_clicked(sky.Variant);
             Focus(sky.Button);
             Check(picker.Key(0x20) && library.Selected is { Name: "Sky", Dark: true } && Active(sky.Button) &&

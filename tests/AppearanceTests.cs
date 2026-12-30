@@ -83,8 +83,12 @@ static partial class Program
             Check(ThemeFile.Roles.All(role => sample.Resources[role] is SolidColorBrush brush &&
                       brush.Color == (Color)ColorConverter.ConvertFromString(preview.Current.Color(role))) &&
                   sample.Child is Border border && border.Background == sample.Resources["appBackground"] &&
-                  All<AlbumCover>(sample).Count() == 1,
-                  $"preview resolves all forty roles and renders the {preview.Current.Mode} illustration");
+                  All<TextBlock>(sample).Select(t => t.Text).ToHashSet().SetEquals(
+                      ["Workspaces", "+  New workspace", "Workspace", "Apply", "2 windows", "Edit"]) &&
+                  All<Border>(sample).Count(b => b.Background == sample.Resources["primaryAction"]) == 2 &&
+                  All<Border>(sample).Any(b => b.Background == sample.Resources["graphicAccent"]) &&
+                  All<Border>(sample).Any(b => b.Background == sample.Resources["selectedBackground"]),
+                  $"preview resolves all forty roles and renders the {preview.Current.Mode} workspace miniature");
         }
         CheckSample();
         bool oldDark = preview.Current.Dark;

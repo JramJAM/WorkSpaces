@@ -165,9 +165,6 @@ public partial class ThemePicker : Window
             var sample = (FrameworkElement)((DataTemplate)FindResource("Sample")).LoadContent();
             foreach (string role in ThemeFile.Roles)
                 sample.Resources[role] = ColorBrush(palette.Color(role));
-            var cover = new AlbumCover();
-            cover.Update(palette.Swatch, palette.Color);
-            ((Border)sample.FindName("Landscape")).Child = cover;
             content.Children.Add(sample);
             var swatches = new UniformGrid { Rows = 1, Height = 15, Margin = new Thickness(-1, 9, -1, 6) };
             foreach (string key in ThemeFile.Swatches)

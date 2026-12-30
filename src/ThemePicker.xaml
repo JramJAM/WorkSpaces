@@ -6,57 +6,65 @@
  Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
  Title="Color themes — JAM WorkSpaces" Width="1056" Height="730" MinWidth="330" MinHeight="310" PreviewKeyDown="Navigate">
  <Window.Resources>
-  <!-- Only color resources enter the miniature. No account, file or editor data. -->
-  <DataTemplate x:Key="Sample">
-   <Viewbox Stretch="Uniform" IsHitTestVisible="False" TextElement.FontSize="10" TextOptions.TextFormattingMode="Ideal">
-    <Border Width="288" Height="116" CornerRadius="6" Background="{DynamicResource appBackground}"
-            BorderBrush="{DynamicResource controlBorder}" BorderThickness="1">
-     <DockPanel>
-      <Border DockPanel.Dock="Left" Background="{DynamicResource navigationBackground}" CornerRadius="5,0,0,5" Width="73">
-       <StackPanel Margin="5,7" TextElement.Foreground="{DynamicResource navigationText}">
-        <TextBlock Text="Gallery" FontWeight="Bold" FontSize="13" Margin="4,0,0,9"/>
-        <TextBlock Text="Library" Margin="5,0,0,6"/>
-        <Border Background="{DynamicResource selectedBackground}" CornerRadius="3" Padding="5,3">
-         <TextBlock Text="Albums" Foreground="{DynamicResource selectedForeground}" FontWeight="SemiBold"/>
-        </Border>
-        <TextBlock Text="Favorites" Margin="5,6,0,0"/>
-       </StackPanel>
-      </Border>
-      <DockPanel Margin="7,5">
-       <DockPanel DockPanel.Dock="Top" Margin="1,0,0,5">
-        <Border DockPanel.Dock="Right" Background="{DynamicResource successBackground}" CornerRadius="8" Padding="6,1">
-         <TextBlock Text="✓  Synced" Foreground="{DynamicResource successForeground}" FontSize="9"/>
-        </Border>
-        <TextBlock Text="Edit album" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource primaryText}"/>
-       </DockPanel>
-       <Border Background="{DynamicResource surface}" BorderThickness="1" BorderBrush="{DynamicResource decorativeBorder}"
-               CornerRadius="4" Padding="4">
-        <Grid>
-         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-         <Border x:Name="Landscape" Margin="0,0,6,0"/>
-         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <TextBlock Text="Album name" Foreground="{DynamicResource secondaryText}" FontWeight="SemiBold"/>
-          <Border Background="{DynamicResource inputBackground}" BorderBrush="{DynamicResource inputBorder}"
-                  BorderThickness="1" CornerRadius="3" Padding="4,2" Margin="0,3,0,7">
-           <TextBlock Text="Weekend away" Foreground="{DynamicResource inputText}"/>
-          </Border>
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-           <Border Background="{DynamicResource secondaryAction}" BorderBrush="{DynamicResource controlBorder}"
-                   BorderThickness="1" CornerRadius="3" Padding="5,2">
-            <TextBlock Text="Cancel" Foreground="{DynamicResource onSecondaryAction}"/>
-           </Border>
-           <Border Background="{DynamicResource primaryAction}" CornerRadius="3" Padding="7,3" Margin="4,0,0,0">
-            <TextBlock Text="Save" FontWeight="Bold" Foreground="{DynamicResource onPrimaryAction}"/>
-           </Border>
+    <!-- Illustrate palette roles without reading or displaying any workspace data. -->
+    <Style x:Key="ColorSample" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource decorativeBorder}"/>
+      <Setter Property="Background" Value="{DynamicResource surface}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="6"/>
+    </Style>
+    <DataTemplate x:Key="Sample">
+      <Viewbox IsHitTestVisible="False" Stretch="Uniform" TextOptions.TextFormattingMode="Ideal">
+        <Border Width="288" Height="116" Background="{DynamicResource appBackground}" CornerRadius="9"
+                BorderThickness="1" BorderBrush="{DynamicResource controlBorder}" Padding="8">
+          <StackPanel>
+            <DockPanel>
+              <Border DockPanel.Dock="Right" Background="{DynamicResource primaryAction}" CornerRadius="4" Padding="7,4">
+                <TextBlock Foreground="{DynamicResource onPrimaryAction}" FontSize="10" Text="+  New workspace"/>
+              </Border>
+              <TextBlock Text="Workspaces" Foreground="{DynamicResource primaryText}" FontSize="15"
+                         FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <UniformGrid Columns="2" Margin="0,7,0,0">
+              <Border Style="{StaticResource ColorSample}" Margin="0,0,4,0">
+                <StackPanel>
+                  <Border Background="{DynamicResource graphicAccent}" Height="29" CornerRadius="5" Padding="26,4">
+                    <UniformGrid Columns="2">
+                      <Border Background="{DynamicResource surface}" CornerRadius="2" Margin="1"/>
+                      <Border Background="{DynamicResource surface}" CornerRadius="2" Margin="1"/>
+                    </UniformGrid>
+                  </Border>
+                  <DockPanel Margin="0,5,0,0">
+                    <Border DockPanel.Dock="Right" CornerRadius="4" Background="{DynamicResource primaryAction}" Padding="7,3">
+                      <TextBlock Foreground="{DynamicResource onPrimaryAction}" FontSize="10" Text="Apply"/>
+                    </Border>
+                    <TextBlock Text="Workspace" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource primaryText}" FontSize="11"/>
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource ColorSample}" Margin="4,0,0,0">
+                <StackPanel>
+                  <Border Background="{DynamicResource selectedBackground}" Height="29" CornerRadius="5" Padding="26,4">
+                    <UniformGrid Rows="2">
+                      <Border Background="{DynamicResource selectedForeground}" CornerRadius="2" Margin="1"/>
+                      <Border Background="{DynamicResource selectedForeground}" CornerRadius="2" Margin="1"/>
+                    </UniformGrid>
+                  </Border>
+                  <DockPanel Margin="0,5,0,0">
+                    <Border DockPanel.Dock="Right" CornerRadius="4" Background="{DynamicResource secondaryAction}" Padding="7,3">
+                      <TextBlock Foreground="{DynamicResource onSecondaryAction}" FontSize="10" Text="Edit"/>
+                    </Border>
+                    <TextBlock Text="2 windows" VerticalAlignment="Center" Foreground="{DynamicResource secondaryText}" FontSize="10"/>
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
           </StackPanel>
-         </StackPanel>
-        </Grid>
-       </Border>
-      </DockPanel>
-     </DockPanel>
-    </Border>
-   </Viewbox>
-  </DataTemplate>
+        </Border>
+      </Viewbox>
+    </DataTemplate>
   <Style x:Key="Choice" TargetType="RadioButton">
    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
    <Setter Property="Template">
