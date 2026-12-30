@@ -81,7 +81,7 @@ For example, you can keep a **Research** layout for your laptop and another for 
 
 ### Rename or delete a workspace
 
-Open the workspace in the editor. Choose **Rename** or press **F2**, type a unique name and press **Enter**. Choose **Save** to keep it. Choose **Save** to keep the new name.
+Open the workspace in the editor. Choose **Rename** or press **F2**, type a unique name and press **Enter**. Choose **Save** to keep the new name.
 
 To remove the workspace, choose **Delete** and confirm. This removes **all its display arrangements** and leaves your apps open.
 
@@ -97,11 +97,11 @@ WorkSpaces starts with **System Default** and follows your desktop. The toolbar 
 
 Choose the **Color themes** palette icon in the gallery or the Visual Editor. You can try colors without losing a layout you’re editing.
 
-1. Pick one of the 13 themes. Each has a light and a dark version. Use the sun or moon **on the card** to preview the other version. Only that card changes.
+1. Look below **System Default** for the alphabetical list. Each card shows a miniature of WorkSpaces with side-by-side and stacked windows. The included themes have light and dark versions. Use the sun or moon **on the card** to preview the other version. Only that card changes.
 2. Select the card to apply the version you see. The name at the bottom shows your choice. A check mark appears when the card shows the version you applied. Select **Done** to close the picker.
 3. Click the sun or moon **on the toolbar** to switch between the two versions of your chosen theme. For a theme with only one version, this switches from light to standard dark mode or from dark to standard light mode.
 
-![Color themes with Apple Dark applied, paired previews and System Default at the top](docs/screenshots/themes.png)
+![Apple Dark selected above miniature workspace layouts in the Color themes picker](docs/screenshots/themes.png)
 
 With the keyboard, use **Tab** to reach a preview button and **Space** to switch its preview. With a card focused, use **Enter** or **Space** to apply it. The **arrow keys**, **Home** and **End** select and apply other cards. Press **Esc** to close the picker.
 
@@ -111,12 +111,18 @@ In **Color themes**, choose **Add/remove themes**. You’ll see light and dark v
 
 ![Your themes showing Add themes, Export all and separate actions for each version](docs/screenshots/manager.png)
 
-- **Add themes…** opens one or more JSON themes or collections from JAM Theme Builder. WorkSpaces copies new themes into your library and skips IDs you already have. Close the manager to choose a new card.
-- **Export…** beside a version lets you save just that version, both versions together in one file, or both separately in a folder. For separate files, choose a folder where neither file exists. Adding both files restores the link.
-- **Export all…** saves the whole collection in one JSON file.
-- **Remove…** asks before removing a version from WorkSpaces. Removing the active version restores System Default. To replace a theme, remove the versions you want to replace and add the updated file. Your original files stay intact.
+- **Add themes…** opens one or more JSON themes or collections from JAM Theme Builder. WorkSpaces saves your first new import in `User Themes.json` in your [settings folder](#find-your-saved-layouts). Close the manager to see the new cards.
+- **Export…** beside a version lets you save that version, both linked versions in one file, or both in separate files. Choose unused filenames or a folder where neither file exists. Adding both files restores the link.
+- **Export all…** saves all the themes in the list together in one JSON file.
+- **Remove…** tells you which file will change. Confirm to remove that version from the file. Removing the active version restores **System Default**.
 
-To bring back missing built-in themes, choose **Add themes…** and open `app/assets/JAM Themes.json` from your extracted download.
+**Where the colors come from**
+
+The file `app/assets/JAM Themes.json` in your extracted download supplies the installed themes. Your personal themes live separately in `User Themes.json`. WorkSpaces reads both files when it starts and whenever you reopen **Color themes**.
+
+Two themes can share a name. WorkSpaces uses the ID shown under the name to tell them apart and ignores capital letters in IDs. It skips unchanged installed themes and IDs already in your personal file. A different personal version with the same ID takes the place of the installed version in the list. Removing that personal version reveals the installed one again.
+
+To restore the original installed themes, copy `app/assets/JAM Themes.json` from a fresh download over the installed file. This replaces **all** installed colors and brings back removed defaults. Back up any edits to that file first. Your personal themes stay in place.
 
 ### Find your saved layouts
 
@@ -127,7 +133,7 @@ WorkSpaces works offline and sends no telemetry. Keep your settings folder priva
 | Windows | `%LOCALAPPDATA%\JAM WorkSpaces` or, for some older installations, `%LOCALAPPDATA%\JAM Workspace` |
 | Linux | `~/.config/jam-workspaces` or `$XDG_CONFIG_HOME/jam-workspaces` if set |
 
-Close WorkSpaces before copying this folder for safekeeping. Layouts are in `workspaces.json`. The `palettes-v1` folder contains your color collection in `color-themes.json` and your choice in `appearance.dat`.
+Close WorkSpaces before copying this folder for safekeeping. Layouts are in `workspaces.json`. Your choice of colors is in `palettes-v1/appearance.dat`. Include `User Themes.json` in your backup if you have imported themes.
 
 ## System Requirements
 
@@ -184,7 +190,7 @@ Exit the old copy, including its tray icon. If replacing the GNOME companion, di
 
 If you’re upgrading from the earlier Windows version, **Apply** replaces **Restore**. Older layouts start with Focus mode off.
 
-The first upgrade to the paired theme picker starts a new library with the 13 JAM themes. WorkSpaces leaves the old `themes.json` and `appearance.txt` files untouched. A previous custom selection returns to **System Default**. Standard light and dark choices carry over. Later upgrades keep the themes you add or remove and the selection you make.
+Each new download supplies its own installed themes. If you edited the old installation’s `app/assets/JAM Themes.json`, keep a copy before replacing it. Your personal `User Themes.json` stays in your settings folder. WorkSpaces ignores older combined libraries such as `themes.json` and `palettes-v1/color-themes.json` and leaves them untouched. Import any themes you want to keep from those files. If your selected theme is missing, WorkSpaces uses **System Default**.
 
 ## Troubleshooting
 
@@ -205,6 +211,10 @@ Select a checked window, then check the message below the layout menu. The chose
 ### GNOME doesn’t ask for permission
 
 Check `./app/wayland status` and your GNOME Shell version. Close WorkSpaces and try `GDK_BACKEND=wayland ./"JAM WorkSpaces"`. Keep GNOME’s version checks enabled. If extensions are blocked, use a compatible X11 session.
+
+### Colors are missing or a theme won’t save
+
+Close and reopen **Color themes** after replacing a file. A missing or damaged installed collection still lets you use and import personal themes. If neither file is available, you can still use **System Default** and the toolbar’s light and dark modes. WorkSpaces won’t recreate missing defaults. To remove a theme, you need permission to edit the file named in the confirmation and its folder.
 
 ### A setting won’t save or the layout file won’t open
 
