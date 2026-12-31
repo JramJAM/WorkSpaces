@@ -4,7 +4,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
 : "${WAYLAND_DISPLAY:?Use an isolated Wayland compositor}"
-dotnet build tests/Linux -c Release
+if [[ ${1:-} != --no-build ]]; then dotnet build tests/Linux -c Release; fi
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
 export HOME=$sandbox XDG_CONFIG_HOME=$sandbox/config XDG_CACHE_HOME=$sandbox/cache
@@ -12,7 +12,7 @@ export XDG_DATA_HOME=$sandbox/data GSETTINGS_BACKEND=memory GDK_BACKEND=wayland
 export JAM_WS_TEST_PANEL=1 NO_AT_BRIDGE=1
 unset DISPLAY
 ulimit -c 0
-timeout 40 dbus-run-session -- python3 - <<'PY'
+timeout 40 dbus-run-session -- "${JAM_WS_TEST_PYTHON:-python3}" - <<'PY'
 import subprocess
 import dbus
 import dbus.service

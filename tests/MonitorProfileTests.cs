@@ -29,6 +29,8 @@ static partial class Program
               "updating a profile leaves the other arrangement intact");
         Check(MonitorProfiles.Select(layout, [MainScreen, Left, Left with { Id = "third" }]).Windows.Single() == changed,
               "unseen setup selects closest saved profile");
+        Check(MonitorProfiles.Select(layout, []).Windows.Single() == changed,
+              "without a desktop use the latest arrangement even if it has more displays");
         var original = new MonitorProfile(null, [A, D]);
         var preview = MonitorProfiles.Preview(original, single);
         Check(preview[0].Screen == MainScreen && preview[0].Bounds == A.Map(single).Target &&

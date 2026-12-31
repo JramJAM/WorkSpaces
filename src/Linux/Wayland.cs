@@ -33,13 +33,48 @@ internal sealed partial class MainWindow
         return screen with { MonitorBounds = bounds };
     }
 
-    static bool IsGnomeSession()
+    [DllImport(Gdk)] static extern int gdk_display_get_n_monitors(nint display);
+
+    // Desktop names and session variables may be missing or refer to the parent
+    // session. Only offer pairing when Shell actually owns its session bus name.
+    Appeared? shellAppeared;
+    Vanished? shellVanished;
+    uint shellWatch;
+    bool shellAvailable;
+
+    void WatchShell()
     {
-        var session = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "";
-        return DisplayType == "GdkWaylandDisplay" && Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" &&
-            ((session.Length == 0 && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME"))) ||
-                session.Contains("GNOME", StringComparison.OrdinalIgnoreCase) ||
-                session.Contains("Zorin", StringComparison.OrdinalIgnoreCase));
+        shellAppeared = (_, _, _, _) => ShellChanged(true);
+        shellVanished = (_, _, _) => ShellChanged(false);
+        shellWatch = g_bus_watch_name(2, "org.gnome.Shell", 0, shellAppeared, shellVanished, 0, 0);
+    }
+
+    void StopShellWatch()
+    {
+        if (shellWatch != 0) g_bus_unwatch_name(shellWatch);
+        shellWatch = 0;
+    }
+
+    void ShellChanged(bool available)
+    {
+        if (Closed || shellAvailable == available) return;
+        shellAvailable = available;
+        if (!available && desktop is GnomeDesktop gnome)
+        {
+            gnome.Revoke();
+            AccessEnded();
+        }
+        RefreshHome();
+        UpdateIndicator();
+    }
+
+    void AccessEnded()
+    {
+        pending = null;
+        if (Editor == null) return;
+        RefreshDraft = null;
+        Enable(EditorControls.Refresh, false);
+        Tell("GNOME access ended. You can save this draft, then reconnect from the workspace list.");
     }
 
     // Keep X11 and native Wayland captures distinct. A unique executable
@@ -47,9 +82,24 @@ internal sealed partial class MainWindow
     bool Compatible(Layout item) => MonitorProfiles.All(item).All(profile =>
         profile.Windows.All(w => (w.Handle < 0) == (desktop is GnomeDesktop)));
 
-    string BackendHint => desktop is GnomeDesktop
-        ? "This layout needs X11. Reopen WorkSpaces without connecting to GNOME."
-        : "Connect to GNOME to use this Wayland layout.";
+    bool CanEdit(Layout item) => (nativeWayland && !supported) || Compatible(item);
+
+    string BackendHint(Layout item) => item.Windows[0].Handle < 0
+        ? "Connect to GNOME on Wayland to arrange these windows."
+        : nativeWayland ? "Use an X11 session or select XWayland if available to arrange these windows."
+        : limitation;
+
+    // Even probing DISPLAY can start XWayland. Keep that adapter dormant
+    // until the user explicitly requests access to legacy X11 clients.
+    void UseXWayland()
+    {
+        if (Busy || !HomeVisible || supported) return;
+        if (!Native.Supported) { Tell(Native.Notice); return; }
+        pending = null;
+        desktop = new Desktop();
+        fallbackSupported = true;
+        Home();
+    }
 
     void ConnectionBar()
     {
@@ -61,11 +111,14 @@ internal sealed partial class MainWindow
         }
         else
         {
-            var hint = desktop is GnomeDesktop ? "GNOME access ended." :
-                fallbackSupported ? "Only XWayland windows are available." : "Wayland window access is off.";
-            Pack(connection, Label(hint + " Enable the companion extension to arrange native windows.",
-                "dim-label"), true);
-            Pack(connection, Button("Connect to GNOME", RequestAccess));
+            string hint = supported ? "Only XWayland windows are available. Open apps before applying." :
+                desktop is GnomeDesktop ? "GNOME access ended. Reconnect to arrange windows." :
+                shellAvailable ? "Enable the companion extension to arrange native Wayland windows." :
+                "Saved layouts are editable. Native window control requires GNOME Shell and the companion.";
+            Pack(connection, Label(hint, "dim-label"), true);
+            if (!supported && Environment.GetEnvironmentVariable("DISPLAY")?.StartsWith(':') == true)
+                Pack(connection, Button("Use XWayland", UseXWayland));
+            if (shellAvailable) Pack(connection, Button("Connect to GNOME", RequestAccess));
         }
         Show(connection);
     }
@@ -124,6 +177,7 @@ internal sealed partial class MainWindow
             try { await Task.Run(gnome.Displays); }
             catch (InvalidOperationException) { /* ConnectionBar explains how to reconnect. */ }
             if (Closed || desktop != gnome) return;
+            if (gnome.Disconnected) AccessEnded();
         }
         RefreshHome();
     }

@@ -17,4 +17,8 @@ for file in WorkSpaces.Linux.dll WorkSpaces.Linux.deps.json WorkSpaces.Linux.run
 done
 command -v dotnet >/dev/null 2>&1 && dotnet --list-runtimes | grep -q '^Microsoft.NETCore.App 10\.' ||
     fail 'Install the .NET 10 runtime for Linux and try again.'
+# Prefer native GTK when both displays exist. Respect explicit GTK choices.
+if [ -z "${GDK_BACKEND:-}" ] && [ -n "${WAYLAND_DISPLAY:-}${WAYLAND_SOCKET:-}" ]; then
+    export GDK_BACKEND=wayland,x11
+fi
 exec dotnet "$here/app/WorkSpaces.Linux.dll" "$@"

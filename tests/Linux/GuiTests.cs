@@ -7,6 +7,10 @@ using static Jam.Gtk;
 
 static partial class Program
 {
+    // GTK draws its own title bar and shadows on Wayland. Test the usable
+    // content area in the same coordinates that gtk_window_resize requests.
+    [DllImport(LIB)] static extern nint gtk_bin_get_child(nint widget);
+    static nint Content(MainWindow ui) => gtk_bin_get_child(ui.Window);
     [DllImport(LIB)] static extern void gtk_entry_set_text(nint entry, string value);
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_width(nint widget);
     [DllImport(LIB)] static extern int gtk_widget_get_allocated_height(nint widget);
@@ -58,14 +62,14 @@ static partial class Program
         (int Left, int Right, int Center) Bounds(nint button)
         {
             Check(gtk_widget_get_mapped(button) && gtk_widget_get_can_focus(button), "GTK editor command is focusable");
-            Check(gtk_widget_translate_coordinates(button, ui.Window, 0, 0, out int x, out int y),
+            Check(gtk_widget_translate_coordinates(button, Content(ui), 0, 0, out int x, out int y),
                 "GTK editor command is part of this window");
             return (x, x + gtk_widget_get_allocated_width(button), y + gtk_widget_get_allocated_height(button) / 2);
         }
         var a = Bounds(refresh);
         var b = Bounds(mode);
         var c = Bounds(palette);
-        Check(a.Left >= 0 && a.Right < b.Left && b.Right < c.Left && c.Right <= gtk_widget_get_allocated_width(ui.Window) &&
+        Check(a.Left >= 0 && a.Right < b.Left && b.Right < c.Left && c.Right <= gtk_widget_get_allocated_width(Content(ui)) &&
             Math.Abs(a.Center - c.Center) <= 1 && Math.Abs(b.Center - c.Center) <= 1,
             "GTK palette and color mode sit together immediately after Refresh");
     }
@@ -106,7 +110,7 @@ static partial class Program
         var ui = new MainWindow(store, fake, true);
         (int X, int Y) Position(int i)
         {
-            if (!gtk_widget_translate_coordinates(ui.Cards[i].Card, ui.Window, 0, 0, out int x, out int y))
+            if (!gtk_widget_translate_coordinates(ui.Cards[i].Card, Content(ui), 0, 0, out int x, out int y))
                 throw new Exception("Gallery card not mapped");
             return (x, y);
         }
@@ -162,8 +166,8 @@ static partial class Program
             await Click(ui.DetailsButton);
             gtk_window_resize(ui.Window, 1024, 700);
             await Render(ui, "workspace-details-small");
-            Check(gtk_widget_get_allocated_width(ui.Window) <= 1024 && gtk_widget_get_allocated_height(ui.Window) <= 700 &&
-                gtk_widget_translate_coordinates(ui.PresetButtons[3], ui.Window, 0, 0, out int right, out int bottom) &&
+            Check(gtk_widget_get_allocated_width(Content(ui)) <= 1024 && gtk_widget_get_allocated_height(Content(ui)) <= 700 &&
+                gtk_widget_translate_coordinates(ui.PresetButtons[3], Content(ui), 0, 0, out int right, out int bottom) &&
                 right + gtk_widget_get_allocated_width(ui.PresetButtons[3]) <= 1024 &&
                 bottom + gtk_widget_get_allocated_height(ui.PresetButtons[3]) <= 700,
                 "GTK compact details fit beside the list");
@@ -188,7 +192,7 @@ static partial class Program
                 !ui.Editor.HasChanges, "GTK Edit uses the matching profile");
             await Render(ui, "gallery-editor");
             CheckEditorHeader(ui);
-            int width = gtk_widget_get_allocated_width(ui.Window), height = gtk_widget_get_allocated_height(ui.Window);
+            int width = gtk_widget_get_allocated_width(Content(ui)), height = gtk_widget_get_allocated_height(Content(ui));
             gtk_window_resize(ui.Window, 580, 560);
             await Render(ui, "editor-narrow");
             CheckEditorHeader(ui);
@@ -212,11 +216,11 @@ static partial class Program
             gtk_window_resize(ui.Window, 580, 560);
             await Render(ui, "gallery-narrow");
             Check(Position(0).X == Position(1).X && Position(0).Y < Position(1).Y &&
-                gtk_widget_get_allocated_width(ui.Cards[0].Card) < gtk_widget_get_allocated_width(ui.Window),
+                gtk_widget_get_allocated_width(ui.Cards[0].Card) < gtk_widget_get_allocated_width(Content(ui)),
                 "narrow GTK gallery reflows into one column");
             Check(ui.HomeKey('l', 0), "L reopens the list");
             await Render(ui, "workspace-details-narrow");
-            Check(gtk_widget_translate_coordinates(ui.PlacementButtons[0], ui.Window, 0, 0, out _, out int placementY) &&
+            Check(gtk_widget_translate_coordinates(ui.PlacementButtons[0], Content(ui), 0, 0, out _, out int placementY) &&
                 placementY > Position(0).Y + gtk_widget_get_allocated_height(ui.Cards[0].Card),
                 "GTK narrow details stack below the list");
             Check(ui.HomeKey(0xffbf, 0), "F2 starts rename from the list");
@@ -227,9 +231,79 @@ static partial class Program
         finally { gtk_widget_destroy(ui.Window); }
     }
 
+    static async Task SavedWaylandLayout(string folder)
+    {
+        var store = new Store(folder);
+        var first = D with { Handle = -4 };
+        var latest = first with { Bounds = new Box(120, 90, 600, 450) };
+        var layout = MonitorProfiles.Create("Planning", [first], false, [MainScreen]);
+        layout = MonitorProfiles.Save(layout, [latest], [MainScreen, Left]);
+        store.Save([layout, MonitorProfiles.Create("Legacy", [A], false, [Left])]);
+        var fake = new Fake();
+        var ui = new MainWindow(store, fake);
+        try
+        {
+            await Render(ui, "wayland-disconnected");
+            Check(ui.Cards.All(c => gtk_widget_get_sensitive(c.Edit) && !gtk_widget_get_sensitive(c.Apply) &&
+                !gtk_widget_get_sensitive(c.QuickUpdate)) && !ui.HomeKey('n', 4),
+                "Wayland allows saved edits without enabling live actions");
+            await ui.Run(ui.Layouts[1]);
+            await ui.QuickUpdate(ui.Layouts[1]);
+            Check(fake.Moves == 0 && fake.Launches == 0 && fake.Delay == 0, "no offline desktop operations");
+            await ui.Edit(ui.Layouts[0]);
+            Check(ui.RefreshDraft == null && !gtk_widget_get_sensitive(ui.EditorControls.Refresh) &&
+                ui.Editor!.Result.Single() == latest && ui.Editor.Nudge(10, 0), "offline editor uses saved geometry");
+            ui.SaveDraft!();
+            var saved = store.Load();
+            Check(saved[0].Windows.Single() == (latest with { Bounds = latest.Bounds with { X = 130 } }) &&
+                saved[0].Monitors!.SequenceEqual(layout.Monitors!) && saved[0].Profiles!.Single().Windows.Single() == first &&
+                saved[1].Windows.Single() == A, "offline edits preserve unused displays, other profiles and X11 windows");
+        }
+        finally { gtk_widget_destroy(ui.Window); }
+    }
+
+    static async Task ConnectedWaylandLayout(string folder)
+    {
+        var store = new Store(folder);
+        var desktop = GnomeTests.ApprovedDesktop();
+        var ui = new MainWindow(store, desktop);
+        try
+        {
+            var before = desktop.Scan();
+            await ui.Edit(null, true);
+            gtk_entry_set_text(ui.NameEntry, "Studio");
+            Check(ui.Editor!.Result.Length == 2 && ui.Editor.Nudge(10, 0), "GTK captures approved native windows");
+            ui.SaveDraft!();
+            var layout = ui.Layouts.Single();
+            await ui.Run(layout);
+            Check(desktop.Scan()[0].Bounds != before[0].Bounds, "GTK applies a native layout");
+            await ui.Run(layout);
+            Check(desktop.Scan().SequenceEqual(before), "GTK Undo restores native windows");
+            await ui.QuickUpdate(layout);
+            await ui.Edit(ui.Layouts.Single());
+            Check(ui.Editor!.Nudge(20, 0), "draft ready before access ends");
+            var draft = ui.Editor.Result;
+            desktop.Revoke();
+            await ui.RefreshDraft!();
+            Check(ui.RefreshDraft == null && !gtk_widget_get_sensitive(ui.EditorControls.Refresh) &&
+                ui.Editor.Result.SequenceEqual(draft), "losing access disables Refresh and preserves the draft");
+            ui.SaveDraft!();
+            // MonitorBounds describes the live GTK display and is never serialized.
+            var persisted = draft.Select(w => w with { Screen = w.Screen with { MonitorBounds = null } });
+            Check(store.Load().Single().Windows.SequenceEqual(persisted) && !gtk_widget_get_sensitive(ui.Cards.Single().Apply),
+                "draft remains savable after revocation and Apply stays disabled");
+        }
+        finally { gtk_widget_destroy(ui.Window); }
+    }
+
     static void Gui(bool dialogsOnly = false)
     {
         if (!gtk_init_check(0, 0)) throw new Exception("No GTK display");
+        if (Environment.GetEnvironmentVariable("GDK_BACKEND") == "wayland")
+            Check(MainWindow.DisplayType == "GdkWaylandDisplay" && Environment.GetEnvironmentVariable("DISPLAY") == null,
+                "native GTK Wayland without DISPLAY");
+        else if (Environment.GetEnvironmentVariable("GDK_BACKEND") == "x11")
+            Check(MainWindow.DisplayType == "GdkX11Display", "native GTK X11");
         SynchronizationContext.SetSynchronizationContext(new GtkContext());
         var root = Directory.CreateTempSubdirectory("jam-ws-gtk-");
         try
@@ -246,6 +320,11 @@ static partial class Program
                     await Render(ui, "empty");
                     await DialogTests(ui);
                     if (dialogsOnly) return;
+                    if (MainWindow.DisplayType == "GdkWaylandDisplay")
+                    {
+                        await SavedWaylandLayout(Path.Combine(root.FullName, "wayland"));
+                        await ConnectedWaylandLayout(Path.Combine(root.FullName, "gnome"));
+                    }
                     await GalleryTests(Path.Combine(root.FullName, "gallery"));
                     await EditorDesignTests(Path.Combine(root.FullName, "editor-design"));
                     if (Environment.GetEnvironmentVariable("JAM_WS_TEST_TRAY") == "1")

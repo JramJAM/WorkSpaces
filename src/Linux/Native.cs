@@ -7,7 +7,8 @@ namespace Jam;
 
 internal static partial class Native
 {
-    static bool Wayland => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) ||
+    static bool Wayland => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_SOCKET")) ||
+        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) ||
         Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland";
 
     internal static bool Supported

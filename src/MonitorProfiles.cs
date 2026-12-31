@@ -42,6 +42,7 @@ internal static class MonitorProfiles
 
     internal static MonitorProfile Select(Layout layout, Display[] displays)
     {
+        if (displays.Length == 0) return new(layout.Monitors, layout.Windows);
         var ids = Ids(displays);
         // Prefer an exact connected set, then the most shared displays and
         // fewest missing ones. In a tie keep the most recently saved profile.

@@ -9,9 +9,9 @@ internal sealed partial class MainWindow
 {
     readonly Store store;
     Desktop desktop;
-    readonly bool fallbackSupported;
+    bool fallbackSupported;
     bool supported => desktop is GnomeDesktop gnome ? gnome.Connected : fallbackSupported;
-    readonly bool offerWayland;
+    readonly bool nativeWayland;
     readonly nint connection = Gtk.Box(false);
     readonly string limitation;
     readonly nint root = Gtk.Box(true, 0);
@@ -37,10 +37,10 @@ internal sealed partial class MainWindow
     {
         this.store = store;
         this.desktop = desktop;
-        fallbackSupported = supported ?? Native.Supported;
-        offerWayland = application != 0 && IsGnomeSession();
+        nativeWayland = supported == null && DisplayType == "GdkWaylandDisplay";
+        fallbackSupported = supported ?? (!nativeWayland && Native.Supported);
         if (application != 0) gtk_application_add_window(application, Window);
-        limitation = supported == null ? Native.Notice : "";
+        limitation = supported == null && !nativeWayland ? Native.Notice : "";
         gtk_window_set_title(Window, "JAM WorkSpaces");
         gtk_window_set_default_size(Window, 1280, 800);
         IconLoaded = gtk_window_set_icon_from_file(Window, Icon, 0);
@@ -51,7 +51,7 @@ internal sealed partial class MainWindow
         Pack(root, pages, true);
         Pack(pages, page, true);
         Pack(root, connection);
-        if (!offerWayland && limitation.Length > 0) Pack(connection, Label(limitation, "dim-label"), true);
+        if (limitation.Length > 0) Pack(connection, Label(limitation, "dim-label"), true);
         var bar = Gtk.Box(false);
         Style(bar, "statusbar");
         Pack(bar, status, true);
@@ -91,10 +91,12 @@ internal sealed partial class MainWindow
         {
             Closed = true;
             operation?.Cancel();
+            StopShellWatch();
             StopTray();
         });
         On(gdk_screen_get_default(), "monitors-changed", RefreshMonitors);
         On(gdk_screen_get_default(), "size-changed", RefreshMonitors);
+        if (nativeWayland && application != 0) WatchShell();
         Show(Window);
         Load();
     }
@@ -153,7 +155,7 @@ internal sealed partial class MainWindow
         gtk_box_set_spacing(page, 14);
         Cards.Clear();
         UpdateIndicator();
-        if (offerWayland) Clear(connection);
+        if (nativeWayland) Clear(connection);
         if (!keepEditor)
         {
             Editor = null;
@@ -174,6 +176,7 @@ internal sealed partial class MainWindow
 
     Display[] Connected()
     {
+        if (!supported && nativeWayland) return [];
         try { return desktop is GnomeDesktop gnome ? gnome.CachedDisplays.Select(WithMonitorBounds).ToArray() : desktop.Displays(); }
         catch (Exception) { return []; }
     }
@@ -227,8 +230,12 @@ internal sealed partial class MainWindow
                 Enable(connection, true);
                 if (desktop is GnomeDesktop { Disconnected: true })
                 {
-                    if (HomeVisible) Home();
-                    Tell("GNOME access ended. Return to the list and reconnect before arranging windows.");
+                    AccessEnded();
+                    if (HomeVisible)
+                    {
+                        Home();
+                        Tell("GNOME access ended. Reconnect before arranging windows.");
+                    }
                 }
                 gtk_widget_hide(cancel);
                 if (HomeVisible)
@@ -245,7 +252,7 @@ internal sealed partial class MainWindow
 
     internal Task QuickUpdate(Layout item) => Work("Finding matching windows…", async token =>
     {
-        if (!Compatible(item)) { Tell(BackendHint); return; }
+        if (!supported || !Compatible(item)) { Tell(BackendHint(item)); return; }
         if (HomeVisible) SelectWorkspace(item);
         var displays = Connected();
         var profile = MonitorProfiles.Select(item, displays);
@@ -266,7 +273,7 @@ internal sealed partial class MainWindow
 
     internal Task Run(Layout item, bool force = false) => Work("Preparing workspace…", async token =>
     {
-        if (!Compatible(item)) { Tell(BackendHint); return; }
+        if (!supported || !Compatible(item)) { Tell(BackendHint(item)); return; }
         Browser.Selected = item;
         var undo = !force && pending?.Item == item ? pending?.Undo : null;
         var apply = undo == null ? new Restore(desktop) : null;

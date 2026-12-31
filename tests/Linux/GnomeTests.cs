@@ -106,6 +106,8 @@ internal static class GnomeTests
         }
     }
 
+    internal static GnomeDesktop ApprovedDesktop() => new Shell().Connect();
+
     internal static async Task Run()
     {
         var shell = new Shell();

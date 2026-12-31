@@ -38,9 +38,14 @@ internal sealed partial class MainWindow
     internal async Task Edit(Layout? original, bool captureAll = false, int windowIndex = -1,
         int preset = -1, bool rename = false)
     {
-        if (original != null && !Compatible(original)) { Tell(BackendHint); return; }
-        if (Busy || !Discard()) return;
+        if (original != null && !CanEdit(original)) { Tell(BackendHint(original)); return; }
+        if (Busy || (original == null && !supported) || !Discard()) return;
+        // Without a grant, edit only the geometry already in the saved profile.
+        // Preserve its full monitor ID set, including displays with no windows.
+        bool offline = nativeWayland && !supported;
         var displays = Connected();
+        var profile = original == null ? null : MonitorProfiles.Select(original, displays);
+        if (offline) displays = original!.Windows.Select(w => w.Screen).DistinctBy(d => d.Id).ToArray();
         if (!MonitorProfiles.Identifiable(displays))
         {
             Tell("Can't identify the connected displays. Check your connections and try again.");
@@ -48,13 +53,12 @@ internal sealed partial class MainWindow
         }
         bool SameSetup()
         {
-            if (MonitorProfiles.SameSetup(displays, Connected())) return true;
+            if (offline || MonitorProfiles.SameSetup(displays, Connected())) return true;
             Tell("Displays changed. Reconnect the original displays or reopen the editor.");
             return false;
         }
         void Cancel() { if (Discard()) Home(); }
 
-        var profile = original == null ? null : MonitorProfiles.Select(original, displays);
         if (original != null) Browser.Selected = original;
         ResetPage(Cancel);
         gtk_box_set_spacing(page, 12);
@@ -72,14 +76,17 @@ internal sealed partial class MainWindow
 
         SaveDraft = () =>
         {
-            if (Busy || !SameSetup()) return;
+            // A lost grant must not strand a draft. Its captured display set
+            // still describes the original profile and saving moves no windows.
+            if (Busy || (desktop is not GnomeDesktop { Disconnected: true } && !SameSetup())) return;
             var title = DraftName(original);
             if (title == null) { beginRename?.Invoke(); return; }
             var windows = editor.Result;
             if (windows.Length is < 1 or > 64) { Tell("Select between 1 and 64 windows."); return; }
             bool focus = Active(FocusCheck);
-            Save(original, original == null ? MonitorProfiles.Create(title, windows, focus, displays) :
-                MonitorProfiles.Save(original, windows, displays) with { Name = title, FocusMode = focus });
+            var layout = original == null ? MonitorProfiles.Create(title, windows, focus, displays) :
+                offline ? original with { Windows = windows } : MonitorProfiles.Save(original, windows, displays);
+            Save(original, layout with { Name = title, FocusMode = focus });
         };
 
         Task Refresh(bool capture) => Work("Finding open windows…", async token =>
@@ -99,8 +106,8 @@ internal sealed partial class MainWindow
                     : original == null ? "Choose windows to include and name the workspace."
                     : $"Saved on this device    │    {Count(displays.Length, "display")} connected");
         });
-        RefreshDraft = () => Refresh(true);
-        var refresh = IconButton("Refresh", "view-refresh-symbolic", () => _ = Refresh(true));
+        RefreshDraft = supported ? () => Refresh(true) : null;
+        var refresh = IconButton("Refresh", "view-refresh-symbolic", () => _ = RefreshDraft?.Invoke());
         Enable(refresh, supported);
         Tip(refresh, "Refresh open windows and replace matching positions and states with their current values.");
         Pack(actions, refresh);
@@ -136,6 +143,7 @@ internal sealed partial class MainWindow
         Pack(page, footer);
         Show(page);
         if (supported) await Refresh(false);
+        else if (offline) Tell("Editing saved positions only. Connect to the desktop to refresh or apply this layout.");
         if (Closed || Editor != editor) return;
         editor.OpenDraft(windowIndex, preset);
         if (original == null || rename) beginRename?.Invoke();

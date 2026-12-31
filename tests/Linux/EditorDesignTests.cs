@@ -39,9 +39,9 @@ static partial class Program
             gtk_window_resize(ui.Window, 1024, 700);
             await Render(ui, "editor-1024");
             CheckEditorHeader(ui);
-            Check(gtk_widget_get_allocated_width(ui.Window) <= 1024 &&
-                gtk_widget_get_allocated_height(ui.Window) <= 700 &&
-                gtk_widget_translate_coordinates(ui.FocusCheck, ui.Window, 0, 0, out int x, out int y) &&
+            Check(gtk_widget_get_allocated_width(Content(ui)) <= 1024 &&
+                gtk_widget_get_allocated_height(Content(ui)) <= 700 &&
+                gtk_widget_translate_coordinates(ui.FocusCheck, Content(ui), 0, 0, out int x, out int y) &&
                 x + gtk_widget_get_allocated_width(ui.FocusCheck) <= 1024 && y < 155,
                 "GTK compact editor fits with a 64-character workspace in the picker");
             Check(!ui.HasUnsavedChanges && ui.Editor!.InitialPreset() == 2 &&

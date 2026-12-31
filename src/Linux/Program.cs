@@ -54,24 +54,24 @@ internal static partial class Gtk
 
 internal static class Program
 {
+    const string ApplicationId = "io.github.JramJAM.WorkSpaces";
+    [DllImport(Glib)] static extern void g_set_prgname(string text);
     [DllImport(Glib)] static extern void g_set_application_name(string text);
 
     internal static int Main(string[] args)
     {
         if (!OperatingSystem.IsLinux()) return 1;
         if (args.Length != 0 && args is not ["--smoke-test"]) return 2;
+        // GTK 3 uses the program name for xdg_toplevel.set_app_id. Otherwise
+        // every framework-dependent .NET app appears to the compositor as dotnet.
+        g_set_prgname(ApplicationId);
         g_set_application_name("JAM WorkSpaces");
-        // XRes is needed only for X11 ownership checks. RandR is optional
-        // there, too. Neither should prevent the native Shell connection.
-        foreach (string library in new[] { LIB, "libxcb.so.1" })
+        if (!NativeLibrary.TryLoad(LIB, out var handle))
         {
-            if (!NativeLibrary.TryLoad(library, out var handle))
-            {
-                Console.Error.WriteLine($"Missing {library}. Install the prerequisites listed in app/README.md.");
-                return 1;
-            }
-            NativeLibrary.Free(handle);
+            Console.Error.WriteLine("GTK 3 is required. Install the prerequisites listed in app/README.md.");
+            return 1;
         }
+        NativeLibrary.Free(handle);
         if (!gtk_init_check(0, 0))
         {
             Console.Error.WriteLine("Open JAM WorkSpaces from a Linux graphical desktop.");
@@ -82,7 +82,7 @@ internal static class Program
 
         // GTK forwards repeat launches on the session bus. The profile lock
         // also protects sessions without a bus and concurrent desktops.
-        nint app = gtk_application_new("io.github.JramJAM.WorkSpaces", 0);
+        nint app = gtk_application_new(ApplicationId, 0);
         MainWindow? ui = null;
         FileStream? instance = null;
         int result = 0;
@@ -137,6 +137,7 @@ internal static class Program
                 await Task.Delay(250);
                 if (gtk_widget_get_mapped(ui.Window) && ui.IconLoaded && ui.HomeVisible && AppLicense.Text.Length > 0 &&
                     store.Appearance.CheckFreshProfile()) result = 0;
+                if (result == 0) Console.WriteLine($"GTK display: {MainWindow.DisplayType}");
                 gtk_widget_destroy(ui.Window);
             }
             Verify();

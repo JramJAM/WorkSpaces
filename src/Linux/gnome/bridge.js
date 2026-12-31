@@ -16,7 +16,8 @@ function reply(invocation, result) {
 function waylandSession() {
     // Newer Mutter no longer exports the X11/Wayland compositor switch.
     return typeof Meta.is_wayland_compositor === 'function'
-        ? Meta.is_wayland_compositor() : GLib.getenv('XDG_SESSION_TYPE') === 'wayland';
+        ? Meta.is_wayland_compositor() : GLib.getenv('XDG_SESSION_TYPE') === 'wayland' ||
+            Boolean(GLib.getenv('WAYLAND_DISPLAY') || GLib.getenv('WAYLAND_SOCKET'));
 }
 
 function activeSession() {
@@ -121,10 +122,10 @@ class WorkSpacesBridge {
     }
 
     ConnectAsync([code], invocation) {
-        if (this._owner && this._permitted(invocation)) {
-            reply(invocation, {ok: true});
-            return;
-        }
+        // The app may have lost a snapshot reply while Shell still holds
+        // its grant. A new pairing code always requires fresh approval.
+        if (this._owner && this._permitted(invocation))
+            this._revoke();
         if (!activeSession() || this._pending || this._owner || !/^[0-9]{6}$/.test(code)) {
             reply(invocation, DENIED);
             return;

@@ -53,10 +53,15 @@ internal sealed partial class GnomeDesktop : Desktop
     }
     readonly ConditionalWeakTable<Live, Source> sources = new();
 
-    InvalidOperationException Disconnect()
+    internal void Revoke()
     {
         session = Session.Closed;
         cached = [];
+    }
+
+    InvalidOperationException Disconnect()
+    {
+        Revoke();
         return new("GNOME window access ended. Reconnect to the JAM WorkSpaces extension.");
     }
 
@@ -90,8 +95,7 @@ internal sealed partial class GnomeDesktop : Desktop
 
     internal bool Release()
     {
-        session = Session.Closed;
-        cached = [];
+        Revoke();
         try { return Request<Reply>("Disconnect", "") is { Ok: true, Reason: null }; }
         catch (InvalidOperationException) { return false; }
     }

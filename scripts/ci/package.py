@@ -75,7 +75,14 @@ def main():
         run("tar", "-C", out, "-xzf", archive)
         command = ["xvfb-run", "-a", "dbus-run-session", "--", out / APP / APP]
     verify(out / APP, sha)
-    run(*command, "--smoke-test", cwd=out, timeout=60)
+    if WINDOWS:
+        run(*command, "--smoke-test", cwd=out, timeout=60)
+    else:
+        env = dict(os.environ, GDK_BACKEND="x11", XDG_SESSION_TYPE="x11", HOME=str(base))
+        for name in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DBUS_SESSION_BUS_ADDRESS"):
+            env.pop(name, None)
+        run(*command, "--smoke-test", cwd=out, timeout=60, env=env)
+        run("bash", Path("scripts/test-wayland.sh").resolve(), out / APP / APP, cwd=out, timeout=60)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
         print(f"Verified `{archive.name}`  \nSHA-256 `{digest}`", file=summary)

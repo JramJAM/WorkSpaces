@@ -62,6 +62,9 @@ internal sealed partial class X11Connection : IDisposable
     {
         string? display = Environment.GetEnvironmentVariable("DISPLAY");
         if (display is null || !display.StartsWith(':')) return;
+        // Only the optional X11 adapter needs a direct XCB connection.
+        if (!NativeLibrary.TryLoad(Xcb, out var library)) return;
+        NativeLibrary.Free(library);
         connection = xcb_connect(0, out int screen);
         if (connection == 0 || xcb_connection_has_error(connection) != 0) return;
         var roots = xcb_setup_roots_iterator(xcb_get_setup(connection));

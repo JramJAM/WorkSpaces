@@ -41,7 +41,7 @@ internal sealed partial class MainWindow
         if (TrayAvailable) Pack(footer, IconButton("Hide to tray", "go-bottom-symbolic", Hide, "flat"));
         Pack(page, footer);
         HomeVisible = true;
-        if (offerWayland) ConnectionBar();
+        if (nativeWayland) ConnectionBar();
         Show(page);
         RefreshRows();
         if (returnToTray && TrayAvailable) Hide();
@@ -143,7 +143,8 @@ internal sealed partial class MainWindow
         if (Busy) { gtk_widget_hide(footer); return; }
         gtk_widget_hide(status);
         Show(footer);
-        string note = message.Length > 0 ? message : "Saved on this device    │    " + Count(screens.Length, "display") + " connected";
+        int count = nativeWayland && !supported ? gdk_display_get_n_monitors(gdk_display_get_default()) : screens.Length;
+        string note = message.Length > 0 ? message : "Saved on this device    │    " + Count(count, "display") + " connected";
         Text(information, note);
         Tip(information, note);
         if (message.Length > 0 || rows.Length == 0) gtk_widget_hide(hints);
@@ -205,7 +206,7 @@ internal sealed partial class MainWindow
             Pack(intro, Label("Start with your windows in place", "heading"));
             Pack(intro, Label(supported
                 ? "Arrange your apps and choose New workspace. Pick the windows to remember and name your layout."
-                : offerWayland ? "Enable the companion extension, then connect to GNOME to capture Wayland windows."
+                : nativeWayland ? "To capture native windows, enable the WorkSpaces extension on GNOME Wayland and connect below."
                 : "Use an X11 desktop with a compatible window manager to capture and apply layouts."));
             if (supported) Pack(intro, Button("New workspace", () => _ = Edit(null), "suggested-action"));
         }
@@ -228,7 +229,7 @@ internal sealed partial class MainWindow
     void SelectWorkspace(Layout? item, bool focus = true)
     {
         Browser.Selected = item;
-        Enable(openEditor, item != null && Compatible(item));
+        Enable(openEditor, item != null && CanEdit(item));
         for (int i = 0; i < Cards.Count; i++)
         {
             bool selected = rows[i] == item;
@@ -280,7 +281,7 @@ internal sealed partial class MainWindow
         {
             var item = target < 0 ? selected : rows[target];
             if (supported && Compatible(item)) _ = Run(item);
-            else Tell(Compatible(item) ? limitation : BackendHint);
+            else Tell(BackendHint(item));
             return true;
         }
         int step = key switch

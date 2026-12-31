@@ -44,7 +44,7 @@ static partial class Program
             Check(owner == target && (left, top, width, height) == (0, 0, 8, 8),
                 "GTK event coordinates use the 8px target as their origin");
             Check(gtk_widget_get_allocated_width(target) == 8 && gtk_widget_get_allocated_height(target) == 8 &&
-                gtk_widget_translate_coordinates(target, ui.Window, 0, 0, out var x, out var y) && x == 0 && y == 0,
+                gtk_widget_translate_coordinates(target, Content(ui), 0, 0, out var x, out var y) && x == 0 && y == 0,
                 "GTK target stays at the client origin");
         }
 
@@ -61,7 +61,7 @@ static partial class Program
         ui.Themes();
         CheckTarget();
         gtk_button_clicked(ui.ThemesDone);
-        int originalWidth = gtk_widget_get_allocated_width(ui.Window), originalHeight = gtk_widget_get_allocated_height(ui.Window);
+        int originalWidth = gtk_widget_get_allocated_width(Content(ui)), originalHeight = gtk_widget_get_allocated_height(Content(ui));
         gtk_window_resize(ui.Window, 340, 520);
         await Task.Delay(200);
         CheckTarget();

@@ -128,7 +128,7 @@ internal sealed partial class MainWindow
         var profile = MonitorProfiles.Select(item, screens);
         var saved = profile.Windows;
         var placed = MonitorProfiles.Preview(profile, screens);
-        bool compatible = Compatible(item);
+        bool compatible = CanEdit(item);
         var body = Gtk.Box(true, 0);
         Style(body, "details-body");
         Pack(panel, body, true);
@@ -147,7 +147,7 @@ internal sealed partial class MainWindow
         Style(summary, "summary");
         string count = WorkspacePreview.Create(saved).DisplayCount(placed.DistinctBy(w => w.Screen.Id).Count());
         Pack(summary, Line($"{count} · {Count(1 + (item.Profiles?.Length ?? 0), "profile")}"), true);
-        Pack(summary, Label(compatible ? Setup(profile, screens) : BackendHint));
+        Pack(summary, Label(compatible ? Setup(profile, screens) : BackendHint(item)));
         Pack(body, summary);
         var placement = Gtk.Box(false);
         Size(placement, -1, 44);

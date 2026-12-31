@@ -130,18 +130,18 @@ internal sealed partial class MainWindow
         var picture = VisualEditor.Preview(windows, Array.IndexOf(Layouts, item), Appearance);
         var button = ContentButton(picture, $"Edit {item.Name} in the Visual Editor. " +
             WorkspacePreview.Create(windows).Description, () => _ = Edit(item), "landscape");
-        Enable(button, Compatible(item));
-        if (!Compatible(item)) Tip(button, BackendHint);
+        Enable(button, CanEdit(item));
+        if (!CanEdit(item)) Tip(button, BackendHint(item));
         return button;
     }
 
     static string Setup(MonitorProfile profile, Display[] screens) =>
-        profile.Monitors == null ? "Saved layout" :
+        screens.Length == 0 || profile.Monitors == null ? "Saved layout" :
         MonitorProfiles.Exact(profile, screens) ? "Current setup" : "⚠ Closest layout";
 
     nint WorkspaceCard(Layout item)
     {
-        bool list = Browser.List, compatible = Compatible(item);
+        bool list = Browser.List, compatible = supported && Compatible(item);
         var profile = MonitorProfiles.Select(item, screens);
         var windows = MonitorProfiles.Preview(profile, screens);
         var saved = WorkspacePreview.Create(profile.Windows);
@@ -157,7 +157,7 @@ internal sealed partial class MainWindow
             saved.DisplayCount(windows.DistinctBy(w => w.Screen.Id).Count());
         var profiles = Count(1 + (item.Profiles?.Length ?? 0), "profile");
         string setup = Setup(profile, screens);
-        if (!compatible) details += item.Windows[0].Handle < 0 ? " · Connect to GNOME" : " · X11 layout";
+        if (!compatible) details += item.Windows[0].Handle < 0 ? " · Wayland layout" : " · X11 layout";
         else if (setup.StartsWith('⚠'))
         {
             if (list) Pack(title, Label("⚠"));
@@ -186,9 +186,14 @@ internal sealed partial class MainWindow
         string command = undo ? "Undo" : "Apply";
         var apply = Button(command, () => _ = Run(item), "apply");
         Name(apply, command + " " + item.Name);
-        Enable(update, supported && compatible);
-        Enable(edit, compatible);
-        Enable(apply, supported && compatible);
+        Enable(update, compatible);
+        Enable(edit, CanEdit(item));
+        Enable(apply, compatible);
+        if (!compatible)
+        {
+            Tip(update, BackendHint(item));
+            Tip(apply, BackendHint(item));
+        }
         Pack(actions, update);
         Pack(actions, edit);
         Pack(actions, apply);

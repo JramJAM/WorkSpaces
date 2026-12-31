@@ -55,7 +55,7 @@ case "$1" in
         echo 'Installed for this account. Sign out and back in, then run ./app/wayland enable.'
         ;;
     enable)
-        [[ ${XDG_SESSION_TYPE:-} == wayland ]] || fail 'Sign in to GNOME on Wayland first.'
+        [[ ${XDG_SESSION_TYPE:-} == wayland || -n ${WAYLAND_DISPLAY:-} || -n ${WAYLAND_SOCKET:-} ]] || fail 'Sign in to GNOME on Wayland first.'
         verify_installation
         gnome-extensions enable "$uuid"
         gnome-extensions info "$uuid"

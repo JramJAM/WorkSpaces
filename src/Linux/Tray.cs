@@ -95,7 +95,7 @@ internal sealed partial class MainWindow
             return item;
         }
         Item(menu, "Open JAM WorkSpaces", () => { if (!Closed && !InDialog) Present(); });
-        var apply = Item(menu, "Apply workspace", null, Ready() && Layouts.Length > 0);
+        var apply = Item(menu, "Apply workspace", null, Ready() && Layouts.Any(Compatible));
         var submenu = gtk_menu_new();
         gtk_menu_item_set_submenu(apply, submenu);
         foreach (var item in Layouts)
