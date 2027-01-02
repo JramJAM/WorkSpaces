@@ -73,6 +73,7 @@ static partial class Program
                   "save persists the visual draft and returns tray capture to the background");
             Invoke(Command("Open JAM WorkSpaces"));
             desktop.Monitors = [MainScreen];
+            ui.UpdateLayout();
             Click("Quick Update Captured");
             await Until(() => ui.Rows.IsEnabled);
             var updated = store.Load().First();

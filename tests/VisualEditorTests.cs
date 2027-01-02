@@ -24,9 +24,19 @@ static partial class Program
         try
         {
             await Until(() => ui.Rows.Children.Count == 4);
+            await capture("workbench", ui);
+            var preview = All<Preview>(ui.Inspector).Single();
+            Check(preview.Background == ui.FindResource("SolidBackgroundFillColorBaseBrush") &&
+                preview.Foreground == ui.FindResource("TextFillColorPrimaryBrush"),
+                "the preview follows the active theme");
+            Check(ui.Navigation.IsVisible && ui.Rows.List && ui.Inspector.IsVisible &&
+                ui.Collection.ActualWidth < ui.Inspector.ActualWidth &&
+                All<Preview>(ui.Inspector).Single().ActualHeight > 250 &&
+                All<Button>(ui.Inspector).Any(b => AutomationProperties.GetName(b) == "Apply Research"),
+                "Workbench opens with a compact navigator, an expanded preview and selected workspace actions");
+            Invoke("Gallery");
             await capture("gallery", ui);
             double brandHeight = ui.BrandBar.ActualHeight;
-            double galleryTop = ui.Heading.TranslatePoint(new Point(), ui).Y;
             Check(ui.Rows.Columns == 3 && All<Preview>(ui.Rows).Select(p => p.Windows.Length).SequenceEqual([3, 3, 4, 3]) &&
                 ui.Rows.Children[3].TranslatePoint(new Point(), ui).Y > ui.Rows.Children[0].TranslatePoint(new Point(), ui).Y,
                 "four Gallery cards show the saved layouts even when every application is closed");
@@ -40,18 +50,23 @@ static partial class Program
             editor = await ReadyEditor(ui, 3, "Research");
             editor.QuickLayout.SelectedIndex = 2;
             await capture("gallery-editor", ui);
+            Invoke("Pop Out");
+            var canvas = Window.GetWindow(editor.Board);
+            await capture("workbench-canvas", canvas);
+            await capture("workbench-options", ui);
+            Check(UsesPalette(editor.Board, ui, dark: true) && !editor.HasChanges,
+                "detaching preserves the selected theme and the clean draft");
+            canvas.Close();
             CheckEditorHeading(ui, "Visual Editor");
-            double reclaimed = galleryTop - ui.Heading.TranslatePoint(new Point(), ui).Y;
-            Check(brandHeight > 0 && Math.Abs(reclaimed - brandHeight) < 6,
-                "editor uses the entire height of the hidden Gallery brand bar");
-            Console.WriteLine($"SIZE editor reclaimed {reclaimed:F1}, canvas height {editor.Board.ActualHeight:F1}");
+            Check(!ui.BrandBar.IsVisible && ui.Commands.IsVisible && ui.AppearanceTools.IsVisible,
+                "editing replaces the browsing toolbar and keeps the global menus");
             Check(editor.Result.SequenceEqual(MonitorProfiles.Select(samples[0], fake.Monitors).Windows) &&
                 fake.Launches == 0 && fake.Moves == 0 && !editor.HasChanges, "Edit uses the matching alternate profile without applying it");
             Invoke("Cancel");
             ui.UpdateLayout();
             Console.WriteLine($"SIZE gallery brand before {brandHeight:R}, after {ui.BrandBar.ActualHeight:R}");
-            Check(ui.BrandBar.IsVisible && ui.BrandBar.IsAncestorOf(ui.OpenThemes) &&
-                ui.BrandBar.IsAncestorOf(ui.SwitchAppearance) && Math.Abs(ui.BrandBar.ActualHeight - brandHeight) < 1,
+            Check(ui.BrandBar.IsVisible && ui.AppearanceTools.IsAncestorOf(ui.OpenThemes) &&
+                ui.AppearanceTools.IsAncestorOf(ui.SwitchAppearance) && Math.Abs(ui.BrandBar.ActualHeight - brandHeight) < 1,
                 "leaving the editor restores the original Gallery header and both appearance buttons");
             Invoke("List");
             ui.UpdateLayout();
@@ -105,13 +120,13 @@ static partial class Program
     {
         ui.UpdateLayout();
         Button Find(string action) => All<Button>(ui.HeadingTools).Single(b => AutomationProperties.GetName(b) == action);
-        Button[] tools = [Find("Refresh"), ui.SwitchAppearance, ui.OpenThemes, Find("Cancel"), Find("Save")];
+        Button[] tools = [Find("Refresh"), Find("Cancel"), Find("Save")];
         Rect Bounds(FrameworkElement e) => new(e.TranslatePoint(new Point(), ui), e.RenderSize);
         var buttons = tools.Select(Bounds).ToArray();
         var controls = Bounds(ui.EditorHeadingContent);
         var editor = (VisualEditor)ui.EditorHost.Content;
         Check(ui.Heading.Text == title && !ui.BrandBar.IsVisible && ui.Title == "JAM WorkSpaces" &&
-            ui.EditorBack.IsVisible && ui.EditorHeadingContent.IsAncestorOf(editor.WorkspaceControls) &&
+            ui.SwitchAppearance.IsVisible && ui.OpenThemes.IsVisible && ui.EditorBack.IsVisible && ui.EditorHeadingContent.IsAncestorOf(editor.WorkspaceControls) &&
             tools.All(b => b.IsVisible && b.Focusable && b.IsTabStop) &&
             buttons.All(r => r.Left >= 0 && r.Right <= ui.ClientArea.ActualWidth &&
                 (controls.Right <= r.Left || controls.Bottom <= r.Top)) &&
@@ -129,16 +144,16 @@ static partial class Program
         var apply = Find("Apply Art studio");
         var update = Find("Quick Update Art studio");
         var edit = Find("Edit Art studio");
-        var preview = Find("Open Art studio in Visual Editor");
+        var preview = Find("Edit layout preview");
         Rect Bounds(Button button) => new(button.TranslatePoint(new Point(), ui), button.RenderSize);
         var top = Bounds(create);
         var above = Bounds(open);
         Check(top.Right <= above.Left && top.Bottom <= ui.Scroll.TranslatePoint(new Point(), ui).Y &&
-              !above.IntersectsWith(Bounds(ui.OpenThemes)), "editor shortcut and New workspace are above the gallery");
-        bool narrow = ui.Width == ui.MinWidth;
-        Check(ui.Rows.Columns == (narrow ? 1 : 3) && Bounds(preview).Height >= 98 &&
-              Hit(preview, 50, 40) && Hit(apply, 5, apply.ActualHeight - 5),
-              "Gallery previews and first card actions stay accessible at minimum width");
+              !above.IntersectsWith(Bounds(ui.OpenThemes)), "editor shortcut and New workspace are above the navigator");
+        Check(ui.Rows.Columns == 1 && Bounds(preview).Height >= 195 &&
+              (ui.Width == ui.MinWidth ? ui.Divider.ResizeDirection == GridResizeDirection.Rows :
+               ui.Divider.ResizeDirection == GridResizeDirection.Columns && Hit(preview, 50, 40)),
+              "Workbench adapts from side-by-side to stacked views");
         apply.BringIntoView();
         ui.UpdateLayout();
         var hit = Bounds(apply);
@@ -148,7 +163,9 @@ static partial class Program
         bool Hit(Button button, double x, double y)
         {
             var target = ui.InputHitTest(button.TranslatePoint(new Point(x, y), ui));
-            return target == button || target is DependencyObject child && button.IsAncestorOf(child);
+            bool accepted = target == button || target is DependencyObject child && button.IsAncestorOf(child);
+            if (!accepted) Console.WriteLine($"Miss {AutomationProperties.GetName(button)} {x},{y} {Bounds(button)} {target}");
+            return accepted;
         }
         Check(Hit(apply, 5, 5) && Hit(apply, hit.Width - 5, hit.Height - 5) &&
               Hit(apply, hit.Width / 2, hit.Height / 2) && Hit(update, 8, 8) && Hit(edit, 8, 8) && Hit(open, 8, 8),
@@ -197,16 +214,21 @@ static partial class Program
                   "a fresh session opens the first saved layout and lists both workspaces");
             first.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             first.UpdateLayout();
-            Check(first.Inspector.TranslatePoint(new Point(first.Inspector.ActualWidth, 0), first).X <
-                  first.Board.TranslatePoint(new Point(), first).X && !first.HasChanges &&
-                  AutomationProperties.GetName(first.MoveSidebar) == "Move Windows panel to the right",
-                  "moving Windows to the left updates the accessible action without marking the draft changed");
+            Check(first.Inspector.TranslatePoint(new Point(), first).X >
+                  first.Board.TranslatePoint(new Point(first.Board.ActualWidth, 0), first).X && !first.HasChanges &&
+                  AutomationProperties.GetName(first.MoveSidebar) == "Move Windows panel to the left",
+                  "moving Windows to the right updates the accessible action without marking the draft changed");
+            Click("Pop Out");
+            var firstCanvas = Window.GetWindow(first.Board);
+            Check(firstCanvas.Owner == ui && firstCanvas.IsVisible && !first.HasChanges,
+                  "detaching the canvas does not mark the draft changed");
             first.WorkspacePicker.IsDropDownOpen = true;
             await Until(() => first.WorkspacePicker.ItemContainerGenerator.ContainerFromIndex(1)
                 is ComboBoxItem { IsVisible: true });
             first.WorkspacePicker.SelectedIndex = 1;
             var next = await ReadyEditor(ui, 2, "Planning");
-            Check(Grid.GetColumn(next.Inspector) == 0, "the next workspace retains the panel side");
+            Check(Grid.GetColumn(next.Inspector) == 2 && !firstCanvas.IsVisible && Window.GetWindow(next.Board) == ui,
+                  "the next workspace retains the panel side and closes the previous draft's canvas");
             next.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(!first.WorkspacePicker.IsDropDownOpen && next != first && next.FocusMode.IsChecked == true && next.Result.SequenceEqual([D]) &&
                   questions.Count == 0, "switching a clean draft replaces its settings and canvas without prompting");
@@ -238,8 +260,10 @@ static partial class Program
             Check(next.WorkspaceName.Text == "Agenda" && store.Load().Last().Name == "Planning",
                   "canceling a second rename restores the prior draft without saving");
             Click("Done renaming");
+            Click("Pop Out");
+            var planningCanvas = Window.GetWindow(next.Board);
             next.WorkspacePicker.SelectedIndex = 0;
-            Check(questions.Single().Contains("Discard") && ui.EditorHost.Content == next &&
+            Check(planningCanvas.IsVisible && questions.Single().Contains("Discard") && ui.EditorHost.Content == next &&
                   next.WorkspacePicker.SelectedIndex == 1 && next.Result.SequenceEqual([D]),
                   "declining to discard a pending rename restores the selection and keeps the draft");
             Click("Rename workspace");
@@ -249,7 +273,7 @@ static partial class Program
             discard = true;
             next.WorkspacePicker.SelectedIndex = 0;
             var restored = await ReadyEditor(ui, 2, "Studio");
-            Check(questions.Count == 2 && restored.Result.SequenceEqual([A]) && restored.FocusMode.IsChecked == false &&
+            Check(!planningCanvas.IsVisible && questions.Count == 2 && restored.Result.SequenceEqual([A]) && restored.FocusMode.IsChecked == false &&
                   store.Load().Last() is { Name: "Planning", Windows: [var saved] } && saved == D &&
                   desktop.Moves == 0 && desktop.Launches == 0 && desktop.Focused.Count == 0,
                   "confirmed switching discards edits without saving or applying either workspace");
@@ -258,9 +282,11 @@ static partial class Program
             next.FocusMode.IsChecked = false;
             Click("Rename workspace");
             next.WorkspaceName.Text = "Agenda";
+            Click("Pop Out");
+            var saveCanvas = Window.GetWindow(next.Board);
             Click("Save");
             var layouts = store.Load();
-            Check(layouts.First() is { Name: "Studio", Windows: [var studio] } && studio == A &&
+            Check(!saveCanvas.IsVisible && layouts.First() is { Name: "Studio", Windows: [var studio] } && studio == A &&
                   layouts.Last() is { Name: "Agenda", FocusMode: false, Windows: [var agenda] } && agenda == D,
                   "Save after switching changes only the selected workspace");
         }
@@ -284,9 +310,11 @@ static partial class Program
             await Until(() => ui.Heading.Text == "Workspaces");
             Click("Open Visual Editor");
             var editor = await ReadyEditor(ui, 2, "Studio");
+            Click("Pop Out");
+            var canvas = Window.GetWindow(editor.Board);
             editor.State.SelectedIndex = 1;
             Click("Cancel");
-            Check(questions.Single().Contains("Discard") && editor.Result.Single().Maximized &&
+            Check(canvas.IsVisible && questions.Single().Contains("Discard") && editor.Result.Single().Maximized &&
                   ui.EditorHost.Content == editor, "declining discard preserves a visual-only change");
             Click("Rename workspace");
             editor.WorkspaceName.Text = "Draft";
@@ -296,7 +324,7 @@ static partial class Program
             answer = true;
             Click("Cancel");
             var saved = store.Load().Single();
-            Check(questions.Count == 2 && ui.Heading.Text == "Workspaces" && saved.Name == "Studio" &&
+            Check(!canvas.IsVisible && questions.Count == 2 && ui.Heading.Text == "Workspaces" && saved.Name == "Studio" &&
                   !saved.FocusMode && saved.Windows.Single() == A && desktop.Moves == 0 && desktop.Launches == 0,
                   "confirmed Cancel discards all edits together without touching apps");
             ui.UpdateLayout();
@@ -311,6 +339,66 @@ static partial class Program
             Check(store.Load().Length == 0 && ui.Heading.Text == "Workspaces", "confirmed Delete returns to the list");
         }
         finally { answer = true; ui.Close(); }
+    }
+
+    static async Task CanvasWindowTests(VisualEditor editor, Window host, Live[] source)
+    {
+        void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Press(Key key)
+        {
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor.Board), 0, key)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            editor.Board.RaiseEvent(args);
+            Check(args.Handled, $"detached canvas handles {key}");
+        }
+
+        Check(editor.PopOut.IsVisible && editor.PopOut.IsTabStop && editor.PopLabel.Text == "Pop Out" &&
+              AutomationProperties.GetName(editor.PopOut) == "Pop Out", "the canvas offers a labeled Pop Out button");
+        var tile = editor.Board.Children.OfType<ContentControl>().First();
+        Click(editor.PopOut);
+        var canvas = Window.GetWindow(editor.Board);
+        await Until(() => canvas.IsVisible && editor.Board.ActualWidth > 0);
+        Check(canvas.Owner == host && canvas.ResizeMode == ResizeMode.CanResize && editor.DetachedNotice.IsVisible &&
+              editor.Monitor.IsEnabled && Window.GetWindow(editor.Monitor) == host && !editor.HasChanges &&
+              editor.Board.Children.Contains(tile) && editor.Result.SequenceEqual(source),
+              "Pop Out moves the same live board to a resizable window while the host remains editable");
+        canvas.Width = 680;
+        canvas.Height = 450;
+        canvas.UpdateLayout();
+        Check(editor.Board.ActualWidth <= 680 && editor.Board.ActualHeight <= 450 &&
+              editor.Result.SequenceEqual(source), "resizing the separate canvas preserves the draft");
+        editor.LayoutArea.IsEnabled = false;
+        Check(!editor.Board.IsEnabled, "a refresh also locks editing in the detached canvas");
+        editor.LayoutArea.IsEnabled = true;
+        editor.State.SelectedIndex = 1;
+        canvas.UpdateLayout();
+        Check(editor.Result[0].Maximized && editor.Board.Children.Contains(tile) &&
+              tile.Width > editor.Board.ActualWidth * .4, "window state in the host updates the detached preview");
+        Click(editor.Reset);
+        Press(Key.Right);
+        var changed = editor.Result[0];
+        Check(changed.Bounds.X == source[0].Bounds.X + 10 && editor.Details.Text.Contains("X 10") &&
+              editor.Reset.IsEnabled, "arrow edits in the separate canvas update the main properties");
+        editor.BeginDrag(new(50, 50), false);
+        editor.DragToPoint(new(80, 50), true);
+        Press(Key.Escape);
+        Check(editor.Result[0] == changed && canvas.IsVisible, "Escape during a drag rolls back only that gesture");
+        canvas.Close();
+        host.UpdateLayout();
+        Check(Window.GetWindow(editor.Board) == host && editor.Result[0] == changed &&
+              !editor.DetachedNotice.IsVisible && editor.PopLabel.Text == "Pop Out",
+              "closing the separate window returns the edited board to the host");
+        Click(editor.PopOut);
+        Click(editor.DockButton);
+        Check(Window.GetWindow(editor.Board) == host && editor.Result[0] == changed, "Dock in the host retains the draft");
+        Click(editor.PopOut);
+        Click(editor.PopOut);
+        Check(Window.GetWindow(editor.Board) == host && editor.Result[0] == changed, "Dock on the canvas retains the draft");
+        Click(editor.PopOut);
+        Press(Key.Escape);
+        Check(Window.GetWindow(editor.Board) == host && editor.Result[0] == changed, "Escape without a drag docks the canvas");
+        Click(editor.Reset);
+        Check(editor.Result.SequenceEqual(source), "the redocked canvas can still reset the edited window");
     }
 
     static async Task VisualEditorTests(MainWindow owner)
@@ -356,18 +444,19 @@ static partial class Program
             Check(editor.Result.SequenceEqual(source) && editor.Board.ActualHeight > 0 &&
                   Tiles() == source.Length,
                 "visual editor shows every selected member without changing the input");
-            Check(editor.Inspector.TranslatePoint(new Point(), editor).X >
-                  editor.Board.TranslatePoint(new Point(editor.Board.ActualWidth, 0), editor).X &&
+            Check(editor.Inspector.TranslatePoint(new Point(editor.Inspector.ActualWidth, 0), editor).X <
+                  editor.Board.TranslatePoint(new Point(), editor).X &&
                   editor.FocusMode.TranslatePoint(new Point(), editor).Y < editor.Board.TranslatePoint(new Point(), editor).Y &&
                   editor.ActiveName.Text == A.Name && editor.Details.Text.Contains("800 × 960 · X 0 Y 0") &&
                   editor.ActiveIcon.Content is FrameworkElement,
-                  "wide editor shows the windows panel on the right and the active window's size and display-relative coordinates");
+                  "wide editor shows the windows panel on the left and the active window's size and display-relative coordinates");
             var tile = editor.Board.Children.OfType<ContentControl>().First();
             Check(tile.InputHitTest(new Point(tile.ActualWidth - 12, tile.ActualHeight - 12))
                   is Border { Name: "Grip" }, "selected miniature has a reachable corner resize grip");
             Check(Rows().Select(row => row.IsChecked).SequenceEqual([true, true, true, false, false]) &&
                   AutomationProperties.GetName(Rows()[1]).Contains("Saved position only"),
                   "saved windows stay checked even if closed, with additional open windows available");
+            await CanvasWindowTests(editor, host, source);
             All<Button>(editor.WindowsList).ElementAt(1).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(editor.State.SelectedIndex == 2 && editor.Monitor.SelectedIndex == 1,
                   "selecting a sidebar name activates its canvas controls");
@@ -393,14 +482,14 @@ static partial class Program
             var draft = editor.Result[2];
             editor.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             host.UpdateLayout();
-            Check(editor.Inspector.TranslatePoint(new Point(0, editor.Inspector.ActualHeight), editor).Y <
-                  editor.Board.TranslatePoint(new Point(), editor).Y && editor.Result[2] == draft &&
+            Check(editor.Inspector.TranslatePoint(new Point(), editor).Y >
+                  editor.Board.TranslatePoint(new Point(0, editor.Board.ActualHeight), editor).Y && editor.Result[2] == draft &&
                   editor.ActiveName.Text == draft.Name && Tiles() == 3 &&
-                  AutomationProperties.GetName(editor.MoveSidebar) == "Move Windows panel to the bottom",
-                  "stacked Windows panel moves above the canvas and keeps the active draft");
+                  AutomationProperties.GetName(editor.MoveSidebar) == "Move Windows panel to the top",
+                  "stacked Windows panel moves below the canvas and keeps the active draft");
             editor.MoveSidebar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             host.UpdateLayout();
-            Check(Grid.GetRow(editor.Inspector) == 2, "stacked Windows panel moves back below the canvas");
+            Check(Grid.GetRow(editor.Inspector) == 0, "stacked Windows panel moves back above the canvas");
             Rows()[2].IsChecked = false;
             Check(Tiles() == 2 && editor.Result.SequenceEqual([A, minimized]),
                   "unchecking the active window removes just its tile");
@@ -443,8 +532,12 @@ static partial class Program
             editor.SetWindows([], [], false);
             Check(Rows().Length == 0 && Tiles() == 0 && editor.Result.Length == 0,
                   "an empty scan leaves no stale windows");
+            editor.PopOut.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var emptyCanvas = Window.GetWindow(editor.Board);
+            host.Close();
+            Check(!emptyCanvas.IsVisible, "closing the owner closes even an empty detached canvas");
         }
-        finally { host.Close(); }
+        finally { if (host.IsVisible) host.Close(); }
         Check(source.SequenceEqual([A, minimized, C]), "closing visual editor leaves the input unchanged");
     }
 }

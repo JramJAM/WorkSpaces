@@ -9,7 +9,7 @@ namespace Jam;
 
 internal sealed partial class VisualEditor
 {
-    readonly record struct Tile(int Index, Live Item, Rect Bounds);
+    readonly record struct Tile(int Index, Live Item, Rect Bounds, Box Placement);
     Rect[] BoardFrames => Frames(board, displays);
     bool SnapEnabled => G.Active(snap);
     Rect? vertical, horizontal;
@@ -19,13 +19,17 @@ internal sealed partial class VisualEditor
     Rect[] Frames(nint widget, Display[] screens)
     {
         gtk_widget_get_allocation(widget, out var size);
-        return Geometry.Frames(screens, new Size(size.Width, size.Height), labelSpace);
+        int inset = Math.Clamp(size.Width / 36, 6, 36);
+        return Geometry.Frames(screens, new Size(size.Width - 2 * inset, size.Height), labelSpace)
+            .Select(r => r with { X = r.X + inset }).ToArray();
     }
 
-    static Rect Bounds(Live item, Display[] screens, Rect[] frames)
+    Tile WindowTile(int i, Rect[] frames)
     {
-        var display = Geometry.Screen(item, screens);
-        return Geometry.Preview(item, display, frames[Array.IndexOf(screens, display)]);
+        var item = choices[i].Item;
+        var display = Geometry.Screen(item, displays);
+        var bounds = Geometry.Preview(item, display, frames[Array.IndexOf(displays, display)]);
+        return new(i, item, bounds, Geometry.Visible(item, display));
     }
 
     IEnumerable<Tile> Tiles(Rect[] frames)
@@ -33,8 +37,8 @@ internal sealed partial class VisualEditor
         // Paint the selection last and hit-test in the opposite order.
         for (int i = 0; i < choices.Count; i++)
             if (i != index && choices[i].Included)
-                yield return new(i, choices[i].Item, Bounds(choices[i].Item, displays, frames));
-        if (Current != null) yield return new(index, Current.Item, Bounds(Current.Item, displays, frames));
+                yield return WindowTile(i, frames);
+        if (Current != null) yield return WindowTile(index, frames);
     }
 
     nint MakeBoard()
@@ -214,16 +218,21 @@ internal sealed partial class VisualEditor
             captionHeight = height + 8;
             gtk_widget_get_allocation(widget, out var size);
             var r = new Rect(1, 1, Math.Max(1, size.Width - 2), Math.Max(1, size.Height - 2));
-            Shape(r, 5);
-            Ink(text, .026);
+            Ink(surface);
+            cairo_paint(cr);
+            Shape(r, 0);
+            Ink(text, .055);
             cairo_fill(cr);
             Ink(text, .15);
             for (int y = 9; y < size.Height - 6; y += 16)
-                for (int x = 9; x < size.Width - 6; x += 16)
+            {
+                cairo_rectangle(cr, 0, y, y % 64 == 9 ? 10 : 6, 1.5);
+                for (int x = 16; x < size.Width - 6; x += 16)
                     cairo_rectangle(cr, x, y, 1.5, 1.5);
+            }
             cairo_fill(cr);
             bool focus = gtk_widget_has_focus(widget) != 0;
-            Outline(r, 5, focus ? accent : text, focus ? 1 : .15, focus ? 2 : 1);
+            if (focus) Outline(r, 0, accent, 1, 2);
             return captionHeight;
         }
 
@@ -273,11 +282,11 @@ internal sealed partial class VisualEditor
             }
         }
 
-        internal void Window(Tile tile, bool active)
+        internal void Window(Tile tile, bool active, bool resizeGrip = true)
         {
             var r = tile.Bounds;
             cairo_save(cr);
-            Shape(r, 5);
+            Shape(r, 2);
             cairo_clip(cr);
             Ink(surface);
             cairo_paint(cr);
@@ -287,17 +296,50 @@ internal sealed partial class VisualEditor
                 cairo_paint(cr);
             }
             var item = tile.Item;
-            var suffix = item.Minimized ? " · Minimized" : item.Maximized ? " · Maximized" : "";
-            var title = r.Width < 64 ? WorkspacePreview.Initials(item.Name) : $"{item.Name}{suffix}";
-            Ink(active ? accent : text, active ? 1 : .12);
+            var state = item.Minimized ? "Minimized" : item.Maximized ? "Maximized" : "";
+            var titleColor = active ? onAccent : text;
+            Ink(active ? accent : text, active ? 1 : .06);
             cairo_rectangle(cr, r.X, r.Y, r.Width, captionHeight);
             cairo_fill(cr);
-            if (r.Width > 20 && r.Height > 12)
-                Label(title, r.X + 6, r.Y + 3, r.Width - 12, active ? onAccent : text, false);
-            if (r.Width >= 54 && r.Height >= captionHeight + 48)
-                AppMark(item, r.X + r.Width / 2, r.Y + (r.Height + captionHeight) / 2, 26);
-            Outline(r, 5, active ? accent : text, active ? 1 : .75, active ? 4 : 2);
-            if (r.Height >= captionHeight + 14 && r.Width >= 26)
+
+            // Keep the name on compact tiles. Larger panes have room for the
+            // selected state above the app icon, name and actual work-area size.
+            if (r.Width >= 90 && r.Height >= captionHeight * 3 + 36)
+            {
+                Ink(titleColor);
+                double top = Math.Round(r.Y + (captionHeight - 10) / 2);
+                cairo_set_line_width(cr, 1);
+                cairo_rectangle(cr, r.X + 9, top, 11, 10);
+                cairo_rectangle(cr, r.X + 9, top, 11, 3);
+                cairo_rectangle(cr, r.X + 9, top + 3, 4, 7);
+                cairo_stroke(cr);
+                if (active || state != "")
+                    Label(active ? "Selected" : state, r.X + 28, r.Y + 4, r.Width - 34, titleColor, false);
+                else
+                {
+                    cairo_rectangle(cr, r.Right - 16, top + 1, 8, 8);
+                    cairo_stroke(cr);
+                }
+                double center = r.X + r.Width / 2;
+                int size = r.Height >= captionHeight * 3 + 54 ? 32 : 22;
+                double y = r.Y + (r.Height + captionHeight - size - 2 * captionHeight) / 2;
+                AppMark(item, center, y + size / 2d, size);
+                var name = active && state != "" ? $"{item.Name} · {state}" : item.Name;
+                Label(name, r.X + 5, y + size + 6, r.Width - 10, text, true);
+                Label($"{tile.Placement.W} × {tile.Placement.H}", r.X + 5, y + size + captionHeight + 5,
+                    r.Width - 10, text, true);
+            }
+            else
+            {
+                string name = r.Width < 64 ? WorkspacePreview.Initials(item.Name) : item.Name;
+                if (state != "") name += $" · {state}";
+                if (r.Width > 20 && r.Height > 12)
+                    Label(name, r.X + 6, r.Y + 3, r.Width - 12, titleColor, false);
+                if (r.Width >= 46 && r.Height >= captionHeight + 36)
+                    AppMark(item, r.X + r.Width / 2, r.Y + (r.Height + captionHeight) / 2, 22);
+            }
+            Outline(r, 2, active ? accent : text, active ? 1 : .75, active ? 4 : 2);
+            if (resizeGrip && r.Height >= captionHeight + 14 && r.Width >= 26)
             {
                 Ink(active ? accent : text);
                 cairo_set_line_width(cr, 1.2);

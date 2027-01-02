@@ -125,9 +125,9 @@ internal sealed partial class MainWindow
         return title;
     }
 
-    nint Preview(Layout item, Live[] windows)
+    nint Preview(Layout item, Live[] windows, bool detailed = false)
     {
-        var picture = VisualEditor.Preview(windows, Array.IndexOf(Layouts, item), Appearance);
+        var picture = VisualEditor.Preview(windows, detailed: detailed);
         var button = ContentButton(picture, $"Edit {item.Name} in the Visual Editor. " +
             WorkspacePreview.Create(windows).Description, () => _ = Edit(item), "landscape");
         Enable(button, CanEdit(item));
@@ -168,7 +168,8 @@ internal sealed partial class MainWindow
         Pack(info, summary);
         var description = $"{item.Name}, {details}, {setup}, Focus mode {(item.FocusMode ? "on" : "off")}";
         Name(card, description);
-        var body = list ? ListColumns(info, item, profile.Windows, setup, profiles) : info;
+        var body = Workbench ? NavigatorRow(info, profile.Windows) :
+            list ? ListColumns(info, item, profile.Windows, setup, profiles) : info;
         var select = ContentButton(body, $"Select {description}", () => SelectWorkspace(item));
         Style(select, "select-workspace");
         SelectButtons.Add(select);
@@ -176,15 +177,22 @@ internal sealed partial class MainWindow
         var preview = list ? select : Preview(item, profile.Windows);
         if (!list) Pack(card, preview, true);
         var actions = Gtk.Box(false, 3);
-        var update = Symbol("Quick Update", "view-refresh-symbolic", () => _ = QuickUpdate(item));
+        var update = Workbench
+            ? IconButton("Quick Update", "view-refresh-symbolic", () => _ = QuickUpdate(item), "flat")
+            : Symbol("Quick Update", "view-refresh-symbolic", () => _ = QuickUpdate(item));
         Name(update, "Quick Update " + item.Name);
         Tip(update, "Quick Update · Save matching positions and states");
-        var edit = Symbol("Edit", "document-edit-symbolic", () => _ = Edit(item));
+        var edit = Workbench
+            ? IconButton("Edit", "document-edit-symbolic", () => _ = Edit(item))
+            : Symbol("Edit", "document-edit-symbolic", () => _ = Edit(item));
         Name(edit, "Edit " + item.Name);
         Tip(edit, "Edit " + item.Name + " in Visual Editor");
         bool undo = pending?.Item == item;
         string command = undo ? "Undo" : "Apply";
-        var apply = Button(command, () => _ = Run(item), "apply");
+        var apply = Workbench
+            ? IconButton(command, undo ? "edit-undo-symbolic" : "media-playback-start-symbolic", () => _ = Run(item), "apply")
+            : Button(command, () => _ = Run(item), "apply");
+        Tip(apply, command + " " + item.Name + " · Enter");
         Name(apply, command + " " + item.Name);
         Enable(update, compatible);
         Enable(edit, CanEdit(item));
@@ -200,7 +208,8 @@ internal sealed partial class MainWindow
         if (list)
         {
             Pack(caption, select, true);
-            Pack(caption, actions);
+            if (Workbench) gtk_stack_add_named(actionStack, actions, Cards.Count.ToString());
+            else Pack(caption, actions);
         }
         else
         {

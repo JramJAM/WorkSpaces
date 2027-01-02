@@ -24,7 +24,13 @@ internal sealed partial class MainWindow
             if (Editor?.CancelGesture() != true) cancelRename();
             return true;
         }
-        if ((modifiers & (1 | 8 | 0x1c000000)) != 0) return false;
+        if ((modifiers & (8 | 0x1c000000)) != 0) return false;
+        if ((modifiers & 1) != 0)
+        {
+            if ((modifiers & 4) == 0 || key is not ('p' or 'P') || Editor == null || Busy) return false;
+            Editor.ToggleCanvas();
+            return true;
+        }
         if ((modifiers & 4) != 0)
         {
             if (key is not ('s' or 'S')) return false;
@@ -61,13 +67,42 @@ internal sealed partial class MainWindow
 
         if (original != null) Browser.Selected = original;
         ResetPage(Cancel);
-        gtk_box_set_spacing(page, 12);
+        gtk_box_set_spacing(page, 0);
         Style(page, "editing");
+        var (bar, mode, palette) = WorkbenchMenu();
+        var workspace = Menu(bar, "_Workspace");
+        MenuItem(workspace, "_Save     Ctrl+S", () => SaveDraft?.Invoke());
+        MenuItem(workspace, "_Cancel editing     Esc", Cancel);
+        MenuItem(workspace, "E_xit", RequestClose);
+        var edit = Menu(bar, "_Edit");
+        MenuItem(edit, "_Rename     F2", () => beginRename?.Invoke());
+        MenuItem(edit, "Reset _window", () => Editor?.ResetWindow());
+        var view = Menu(bar, "_View");
+        MenuItem(view, "_Pop Out or dock canvas     Ctrl+Shift+P", () => Editor?.ToggleCanvas());
+        MenuItem(view, "Color _themes", Themes);
+        var help = Menu(bar, "_Help");
+        MenuItem(help, "_Keyboard shortcuts", () => Message(Window,
+            "Arrows    Move the selected window on the canvas\nShift+Arrows    Resize\n" +
+            "Ctrl+Arrows    Adjust by one pixel\nCtrl+Drag    Bypass snapping\nCtrl+Shift+P    Pop Out or dock canvas\n" +
+            "F2    Rename workspace\nCtrl+S    Save\nEsc    Cancel a drag, dock the detached canvas or cancel editing", false));
+        MenuItem(help, "_License", ShowLicense);
         var actions = EditorHeading(original, Cancel);
         FocusCheck = Check("Focus mode", original?.FocusMode ?? false, _ => { });
         Tip(FocusCheck, "Minimize other windows when applying this layout.");
         Name(FocusCheck, "Focus mode, minimize other windows when applying");
-        var editor = Editor = new VisualEditor(displays, FocusCheck);
+        nint delete = 0;
+        if (original != null)
+        {
+            delete = IconButton("Delete", "user-trash-symbolic", () =>
+            {
+                if (Confirm($"Delete “{original.Name}” and all its arrangements? Apps will stay open."))
+                    Save(original, null);
+            }, "flat");
+            Style(delete, "editor-delete");
+            Name(delete, "Delete workspace");
+            Tip(delete, "Delete this workspace and all its display arrangements.");
+        }
+        var editor = Editor = new VisualEditor(this, displays, FocusCheck, delete);
         Pack(page, editor.Widget, true);
         dirty = () => editor.HasChanges || Read(NameEntry) != (original?.Name ?? "") ||
             Active(FocusCheck) != (original?.FocusMode ?? false);
@@ -111,36 +146,13 @@ internal sealed partial class MainWindow
         Enable(refresh, supported);
         Tip(refresh, "Refresh open windows and replace matching positions and states with their current values.");
         Pack(actions, refresh);
-        var palette = PaletteButton();
-        var mode = Appearance.ToggleButton();
-        Style(mode, "flat");
-        Pack(actions, mode);
-        Pack(actions, palette);
         EditorControls = (palette, mode, refresh);
-        var cancelEdit = Button("Cancel", Cancel, "flat");
+        var cancelEdit = Button("Cancel", Cancel);
         Tip(cancelEdit, "Cancel editing · Esc");
         Pack(actions, cancelEdit);
         var save = IconButton("Save", "document-save-symbolic", SaveDraft, "suggested-action");
         Tip(save, "Save workspace · Ctrl+S");
         Pack(actions, save);
-        var footer = Gtk.Box(false);
-        Style(footer, "editor-footer");
-        if (original != null)
-        {
-            var delete = IconButton("Delete", "user-trash-symbolic", () =>
-            {
-                if (Confirm($"Delete “{original.Name}” and all its arrangements? Apps will stay open."))
-                    Save(original, null);
-            }, "flat");
-            Style(delete, "editor-delete");
-            Tip(delete, "Delete this workspace and all its display arrangements.");
-            Pack(footer, delete);
-        }
-        Pack(footer, Label(""), true);
-        if (gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), "input-keyboard-symbolic"))
-            Pack(footer, gtk_image_new_from_icon_name("input-keyboard-symbolic", 1));
-        Pack(footer, Label("Arrows move · Shift resizes · Ctrl uses 1 px · Esc cancels", "dim-label"));
-        Pack(page, footer);
         Show(page);
         if (supported) await Refresh(false);
         else if (offline) Tell("Editing saved positions only. Connect to the desktop to refresh or apply this layout.");

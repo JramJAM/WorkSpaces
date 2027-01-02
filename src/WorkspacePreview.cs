@@ -57,14 +57,6 @@ internal sealed record WorkspacePreview(Rect[] Frames, Rect[] Tiles, Live[] Wind
         return words.Length == 1 ? First(words[0]) : First(words[0]) + First(words[^1]);
     }
 
-    static readonly string[] tints = ["#8548A5", "#116F82", "#B23C59", "#2658BA", "#5546BF", "#A24920", "#10705D", "#A13867"];
-    internal static string Tint(string name)
-    {
-        uint color = 0;
-        foreach (char c in name) color = unchecked(color * 31 + c);
-        return tints[color % tints.Length];
-    }
-
     internal string DisplayCount(int current)
     {
         static string Count(int n) => n == 1 ? "1 display" : $"{n} displays";

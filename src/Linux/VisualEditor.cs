@@ -26,8 +26,10 @@ internal sealed partial class VisualEditor
     readonly nint monitor, state, reset, snap, arrange;
     int presetIndex;
     internal nint QuickLayout { get; }
+    internal nint DisplayChoice => monitor;
+    internal nint PositionLabel => details;
     internal nint MoveSidebar { get; }
-    static bool sidebarFirst; // Session preference shared by successive workspace editors.
+    static bool sidebarFirst = true; // Session preference shared by successive workspace editors.
     Live[] baseline = [];
     int index = -1;
     bool updating, reveal;
@@ -36,41 +38,56 @@ internal sealed partial class VisualEditor
     internal Live[] Result => choices.Where(c => c.Included).Select(c => c.Item).ToArray();
     internal bool HasChanges => !baseline.SequenceEqual(Result);
 
-    internal VisualEditor(Display[] displays, nint focusCheck)
+    internal VisualEditor(MainWindow owner, Display[] displays, nint focusCheck, nint delete)
     {
         this.displays = displays;
-        var columns = G.Box(false, 12);
+        var columns = G.Box(false, 0);
         Widget = G.Scroll(columns);
         G.Style(columns, "editor-body");
-        var panel = G.Box(true, 10);
+        var panel = G.Box(true, 0);
         G.Pack(columns, panel, true);
 
-        var presets = G.Box(false);
+        var presets = G.Box(false, 10);
+        G.Style(presets, "editor-toolbar");
         var commands = G.Box(false);
         QuickLayout = G.Combo(Presets.Select(p => p.Label), 0, i => { presetIndex = i; UpdatePreset(); });
+        LimitCaption(QuickLayout, 22);
         AddPresetDiagrams(QuickLayout);
         G.Name(QuickLayout, "Layout preset");
         G.Pack(commands, QuickLayout);
         arrange = G.Button("Arrange", () => Arrange(presetIndex));
         G.Pack(commands, arrange);
-        G.Pack(presets, commands, true);
-        var options = G.Box(false, 14);
+        G.Pack(presets, commands);
+        var options = G.Box(false, 12);
         snap = G.Check("Snap to edges", true, _ => { });
         G.Tip(snap, "Hold Ctrl while dragging to temporarily disable snapping.");
-        G.Pack(options, snap);
+        G.Pack(options, snap, true);
         G.Pack(options, focusCheck);
-        G.Pack(presets, options);
+        if (delete != 0) G.Pack(options, delete);
+        G.Pack(presets, options, true);
         G.Pack(panel, presets);
         G.StackWhen(panel, presets, width =>
         {
             gtk_widget_get_preferred_width(commands, out _, out int a);
             gtk_widget_get_preferred_width(options, out _, out int b);
-            return width < a + b + 8;
+            return width < a + b + 42;
         });
 
         board = MakeBoard();
         G.Style(board, "editor-board");
-        G.Pack(panel, board, true);
+        AddCanvas(panel, owner);
+        var headingRow = G.Box(false, 12);
+        G.Style(headingRow, "property-heading");
+        G.Pack(headingRow, G.Label("Window properties", "section"), true);
+        G.Pack(headingRow, G.Label("Changes stay in this draft until saved.", "dim-label"));
+        G.Pack(panel, headingRow);
+
+        var controls = G.Box(false, 14);
+        G.Style(controls, "properties");
+        G.Pack(panel, controls);
+        var tools = G.Box(false, 12);
+        G.Pack(controls, tools, true);
+        var selected = Field(tools, "Selected window");
         var placement = G.Box(false);
         G.Style(activeName, "section");
         mark = gtk_drawing_area_new();
@@ -83,14 +100,8 @@ internal sealed partial class VisualEditor
         }));
         G.Pack(placement, mark);
         G.Pack(placement, activeName);
-        G.Style(details, "coordinates");
-        G.Pack(placement, details, true);
-        G.Pack(panel, placement);
-        var controls = G.Box(false, 10);
-        G.Pack(panel, controls);
-        var tools = G.Box(false, 10);
-        gtk_box_set_homogeneous(tools, true);
-        G.Pack(controls, tools, true);
+        G.gtk_widget_set_valign(placement, 3);
+        G.Pack(selected, placement, true);
         monitor = Combo(tools, "Display", displays.Select((d, i) =>
             d.Label.Length > 15 ? $"Display {i + 1}" : d.Label), i =>
         {
@@ -102,14 +113,24 @@ internal sealed partial class VisualEditor
             if (!updating && Current != null && i >= 0)
                 Change(Current.Item with { Maximized = i is 1 or 3, Minimized = i >= 2, NormalPlacement = null });
         });
+        var position = G.Box(false, 10);
+        G.Pack(controls, position, true);
+        G.Style(details, "coordinates");
+        G.Pack(Field(position, "Position & size"), details, true);
         reset = G.Button("Reset window", ResetWindow);
         G.gtk_widget_set_valign(reset, 2);
         G.Tip(reset, "Undo all edits to this window.");
-        G.Pack(controls, reset);
-        G.StackWhen(panel, tools, width => width < 540);
+        G.Pack(position, reset);
+        G.StackWhen(panel, controls, width => width < 775);
+        G.StackWhen(panel, tools, width => width < 490);
+        var footer = G.Box(false, 8);
+        G.Style(footer, "editor-footer");
+        if (G.gtk_icon_theme_has_icon(G.gtk_icon_theme_get_default(), "input-keyboard-symbolic"))
+            G.Pack(footer, G.gtk_image_new_from_icon_name("input-keyboard-symbolic", 1));
+        G.Pack(footer, G.Label("Arrows move    Shift resizes    Ctrl adjusts by 1 px    Esc cancels", "dim-label"));
+        G.Pack(panel, footer);
 
         var sidebar = G.Box(true, 0);
-        G.Style(sidebar, "card");
         G.Style(sidebar, "editor-windows");
         var heading = G.Box(false, 4);
         G.Style(heading, "window-heading");
@@ -127,6 +148,8 @@ internal sealed partial class VisualEditor
         G.Pack(heading, MoveSidebar);
         void UpdateArrow()
         {
+            G.Style(sidebar, "first", sidebarFirst);
+            G.Style(sidebar, "stacked", stacked);
             var (arrow, direction) = stacked
                 ? (sidebarFirst ? ("↓", "bottom") : ("↑", "top"))
                 : (sidebarFirst ? ("→", "right") : ("←", "left"));
@@ -138,7 +161,7 @@ internal sealed partial class VisualEditor
         UpdateArrow();
         G.Pack(sidebar, heading);
         list = G.Scroll(rows);
-        G.Size(list, 194, 150);
+        G.Size(list, 202, 150);
         gtk_scrolled_window_set_policy(list, 2, 1);
         G.Name(list, "Available windows");
         G.Pack(sidebar, list, true);
@@ -148,7 +171,7 @@ internal sealed partial class VisualEditor
         G.StackWhen(Widget, columns, width => width < 810);
         G.OnResize(Widget, (width, _) =>
         {
-            G.Size(list, Math.Clamp((int)(width * .21) - 10, 194, 336), 150);
+            G.Size(list, Math.Clamp((int)(width * .205), 202, 336), 150);
             if (stacked == (width < 810)) return;
             stacked = width < 810;
             UpdateArrow();
@@ -168,11 +191,17 @@ internal sealed partial class VisualEditor
         if (apply) Arrange(preset);
     }
 
-    static nint Combo(nint parent, string caption, IEnumerable<string> options, Action<int> changed)
+    static nint Field(nint parent, string caption)
     {
         var box = G.Box(true, 4);
         G.Pack(parent, box, true);
         G.Pack(box, G.Label(caption, "editor-field"));
+        return box;
+    }
+
+    static nint Combo(nint parent, string caption, IEnumerable<string> options, Action<int> changed)
+    {
+        var box = Field(parent, caption);
         var combo = G.Combo(options, -1, changed);
         G.Name(combo, caption);
         LimitCaption(combo, 18);
@@ -205,7 +234,11 @@ internal sealed partial class VisualEditor
             AddWindow(capture && current != null ? current : saved, current, true);
         }
         foreach (var window in open.Where(w => !paired.Contains(w)))
+        {
+            if (choices.Count == selected.Length && selected.Length != 0)
+                G.Pack(rows, G.Label("Other open windows", "other-windows"));
             AddWindow(window, window, false);
+        }
         G.Show(rows);
         SelectWindow(Math.Min(active, selected.Length - 1));
         UpdateCount();
@@ -299,7 +332,7 @@ internal sealed partial class VisualEditor
         Highlight(Current, true);
         reveal = Current != null;
         RevealSelection();
-        G.Text(activeName, Current?.Item.Name ?? "");
+        G.Text(activeName, Current?.Item.Name ?? "None");
         G.Tip(activeName, Current?.Item.Name ?? "");
         gtk_widget_queue_draw(mark);
         gtk_widget_set_can_focus(board, Current == null ? 0 : 1);
@@ -336,6 +369,11 @@ internal sealed partial class VisualEditor
             G.Tip(monitor, screen.Label);
             G.Tip(state, item.StateLabel);
         }
+        var title = item == null ? "Select windows to arrange" :
+            $"{item.Name}    │    {screen!.Label}" + (screen.Primary ? " · Primary" : "");
+        G.Text(canvasTitle, title);
+        G.Tip(canvasTitle, title);
+        if (detachedTitle != 0) G.Text(detachedTitle, title);
         G.Text(details, description);
         G.Name(board, item == null ? description : $"Arrange {item.Name}, {screen!.Label}, {description}. Arrows move, Shift resizes.");
         gtk_widget_queue_draw(board);
@@ -368,7 +406,6 @@ internal sealed partial class VisualEditor
     [DllImport(G.LIB)] static extern void gtk_scrolled_window_set_policy(nint scroll, int horizontal, int vertical);
     [DllImport(G.LIB)] static extern nint gtk_scrolled_window_get_vadjustment(nint scroll);
     [DllImport(G.LIB)] static extern void gtk_adjustment_clamp_page(nint adjustment, double lower, double upper);
-    [DllImport(G.LIB)] static extern void gtk_box_set_homogeneous(nint box, bool homogeneous);
     [DllImport(G.LIB)] static extern void gtk_box_reorder_child(nint box, nint child, int position);
     [DllImport(G.LIB)] static extern void gtk_button_set_label(nint button, string label);
     [DllImport(G.LIB)] static extern void gtk_widget_get_preferred_width(nint widget, out int minimum, out int natural);

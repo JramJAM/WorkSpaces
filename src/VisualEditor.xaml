@@ -29,11 +29,22 @@
           <Border Name="Tint" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" CornerRadius="3"/>
           <Border Name="Caption" Background="{DynamicResource ControlFillColorSecondaryBrush}"
                   VerticalAlignment="Top" CornerRadius="3,3,0,0" Padding="6,3">
-            <TextBlock Name="Title" Text="{Binding}" FontSize="{DynamicResource EditorCaptionSize}"
-                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <DockPanel Name="Title" TextElement.FontSize="{DynamicResource EditorCaptionSize}"
+                       TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+              <TextBlock Name="Glyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                         Text="&#xE737;" VerticalAlignment="Center" Margin="2,0,6,0"/>
+              <TextBlock Name="Status" Text="&#xE739;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                         VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
           </Border>
-          <ContentPresenter IsHitTestVisible="False"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,16,0,0"/>
+          <StackPanel Name="TileInfo" IsHitTestVisible="False" VerticalAlignment="Center" Margin="6,17,6,0">
+            <ContentPresenter HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,5,0,2"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Dimensions}" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                       FontFamily="Consolas" FontSize="{DynamicResource EditorCaptionSize}"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
           <Border Name="Grip" Width="22" Height="22" VerticalAlignment="Bottom" HorizontalAlignment="Right"
                   Background="Transparent" Cursor="SizeNWSE" ToolTip="Drag to resize">
             <Path Name="Diagonal" Data="M8,8 L17,17 M8,12 V8 H12 M13,17 H17 V13"
@@ -51,15 +62,23 @@
           <Setter TargetName="Tile" Property="BorderThickness" Value="2"/>
           <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}"/>
           <Setter TargetName="Caption" Property="Background" Value="{DynamicResource AccentButtonBackground}"/>
-          <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+          <Setter TargetName="Title" Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+          <Setter TargetName="Status" Property="FontFamily" Value="Segoe UI"/>
+          <Setter TargetName="Status" Property="Text" Value="Selected"/>
           <Setter TargetName="Diagonal" Property="Stroke" Value="{DynamicResource AccentButtonBackground}"/>
         </Trigger>
+        <DataTrigger Binding="{Binding Roomy}" Value="False">
+          <Setter TargetName="TileInfo" Property="Visibility" Value="Collapsed"/>
+          <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/>
+          <Setter TargetName="Status" Property="FontFamily" Value="Segoe UI"/>
+          <Setter TargetName="Status" Property="TextAlignment" Value="Left"/>
+          <Setter TargetName="Status" Property="Text" Value="{Binding Name}"/>
+        </DataTrigger>
       </ControlTemplate.Triggers>
     </ControlTemplate>
     <Style x:Key="WindowRow" TargetType="Border">
       <Setter Property="BorderThickness" Value="3,0,0,0"/>
-      <Setter Property="CornerRadius" Value="4"/>
-      <Setter Property="Padding" Value="6,0,2,1"/>
+      <Setter Property="Padding" Value="10,6,6,6"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Style.Triggers>
@@ -137,10 +156,7 @@
       </ComboBox>
       <Button Name="Rename" Grid.Column="2" Visibility="Collapsed" Margin="6,0,0,0"
               Style="{DynamicResource FlatButton}" ToolTip="Rename workspace (F2)" AutomationProperties.Name="Rename workspace">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center"/>
-          <TextBlock Name="RenameLabel" Text="Rename" Margin="6,0,0,0"/>
-        </StackPanel>
+        <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center"/>
       </Button>
       <Grid Grid.Column="1">
         <TextBox Name="WorkspaceName" MaxLength="64" AutomationProperties.Name="Workspace name"
@@ -170,44 +186,37 @@
                 Margin="4,0,0,0" MinWidth="32" Padding="4" ToolTip="Cancel rename" AutomationProperties.Name="Cancel rename"/>
       </StackPanel>
     </Grid>
-    <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Margin="0,0,0,11"/>
-    <Border DockPanel.Dock="Bottom" Margin="0,12,0,0" BorderThickness="0,1,0,0"
-            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,7,0,0">
-      <DockPanel Name="EditorFooter" MinHeight="30">
-        <TextBlock Name="KeyboardHelp" Style="{StaticResource CaptionText}" HorizontalAlignment="Right"
-                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
-          <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE765;"/>
-          <Run Text=" Arrows move · Shift resizes · Ctrl uses 1 px · Esc cancels"/>
-        </TextBlock>
-      </DockPanel>
-    </Border>
+    <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
     <ScrollViewer Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <Grid Name="LayoutArea" MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Name="LeftSidebar" Width="0"/>
+          <ColumnDefinition Name="LeftSidebar" Width="240"/>
           <ColumnDefinition/>
-          <ColumnDefinition Name="RightSidebar" Width="240"/>
+          <ColumnDefinition Name="RightSidebar" Width="0"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
           <RowDefinition Name="TopSidebar" Height="0"/>
           <RowDefinition/>
           <RowDefinition Name="BottomSidebar" Height="0"/>
         </Grid.RowDefinitions>
-        <Border Name="Inspector" Grid.Row="1" Grid.Column="2" Margin="12,0,0,0" CornerRadius="5"
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="6,0,6,6">
+        <Border Name="Inspector" Grid.Row="1" Grid.Column="0"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
               <RowDefinition/>
             </Grid.RowDefinitions>
-            <DockPanel Margin="6,0" MinHeight="38">
-              <Button Name="MoveSidebar" DockPanel.Dock="Right" Margin="5,0,0,0" Padding="3,0"
-                      MinWidth="28" MinHeight="28" VerticalAlignment="Center" Style="{DynamicResource FlatButton}"
-                      FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-              <TextBlock Name="Count" DockPanel.Dock="Right" AutomationProperties.LiveSetting="Polite" Style="{StaticResource CaptionText}"/>
-              <TextBlock Text="Windows" FontWeight="SemiBold" FontSize="{DynamicResource EditorHeadingSize}"
-                         VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            </DockPanel>
+            <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+              <DockPanel Margin="14,0,8,0" MinHeight="44">
+                <Button Name="MoveSidebar" DockPanel.Dock="Right" Margin="5,0,0,0" Padding="3,0"
+                        MinWidth="28" MinHeight="28" VerticalAlignment="Center" Style="{DynamicResource FlatButton}"
+                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                <TextBlock Name="Count" DockPanel.Dock="Right" AutomationProperties.LiveSetting="Polite" Style="{StaticResource CaptionText}"/>
+                <TextBlock Text="Windows" FontWeight="SemiBold" FontSize="{DynamicResource EditorHeadingSize}"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+            </Border>
             <Canvas Grid.Row="1" Name="Sidebar">
               <ScrollViewer Name="WindowScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                             Height="{Binding ActualHeight, ElementName=Sidebar}" Width="{Binding ActualWidth, ElementName=Sidebar}"
@@ -217,14 +226,14 @@
             </Canvas>
           </Grid>
         </Border>
-        <Grid Grid.Row="1" Grid.Column="1" Name="EditArea">
+        <Grid Grid.Row="1" Grid.Column="1" Name="EditArea" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition MinHeight="166"/>
+            <RowDefinition MinHeight="214"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <Grid Margin="0,0,0,10">
+          <Grid Margin="12,7">
             <Grid.ColumnDefinitions>
               <ColumnDefinition/>
               <ColumnDefinition Width="Auto"/>
@@ -243,78 +252,143 @@
                         AutomationProperties.HelpText="{Binding Text, ElementName=PresetHint}"/>
             </DockPanel>
             <TextBlock Name="PresetHint" Visibility="Collapsed"/>
-            <StackPanel Name="Options" Orientation="Horizontal" Grid.Column="1" VerticalAlignment="Center">
+            <WrapPanel Name="Options" Grid.Column="1" VerticalAlignment="Center">
               <CheckBox Name="Snap" Content="Snap to edges" IsChecked="True" VerticalContentAlignment="Center"
                         Padding="6,0,0,0" MinHeight="30" MinWidth="0"
                         ToolTip="Hold Ctrl while dragging to temporarily disable snapping."/>
-              <Border Width="1" Height="18" Margin="12,0" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
-              <CheckBox Name="FocusMode" Content="Focus mode" VerticalContentAlignment="Center"
+              <CheckBox Name="FocusMode" Margin="16,0,0,0" Content="Focus mode" VerticalContentAlignment="Center"
                         Padding="6,0,0,0" MinHeight="30" MinWidth="0"
                         ToolTip="Minimize other windows on Apply" AutomationProperties.Name="Focus mode, minimize other windows when applying"/>
-            </StackPanel>
+              <DockPanel Name="EditorFooter" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </WrapPanel>
           </Grid>
-          <Border Grid.Row="1" CornerRadius="5" BorderThickness="1">
-            <Border.Style>
-              <Style TargetType="Border">
-                <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
-                <Style.Triggers>
-                  <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                    <Setter Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
-                  </Trigger>
-                </Style.Triggers>
-              </Style>
-            </Border.Style>
-            <Canvas Name="Board" ClipToBounds="True" Background="{StaticResource DotGrid}" Focusable="True"
-                    KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Monitor previews"
-                    AutomationProperties.HelpText="Drag a window to move it or its bottom-right corner to resize. Arrows move, Shift plus arrows resize. Hold Ctrl for one pixel or drag without snapping."/>
-          </Border>
-          <WrapPanel Grid.Row="2" Margin="0,10,0,8">
-            <ContentControl Name="ActiveIcon" Focusable="False" IsTabStop="False" VerticalAlignment="Center"/>
-            <TextBlock Name="ActiveName" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
-                       VerticalAlignment="Center" Margin="8,0"/>
-            <TextBlock Name="Details" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                       FontFamily="Consolas" Style="{StaticResource CaptionText}"/>
-          </WrapPanel>
-          <Grid Grid.Row="3" Name="Tools">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition/>
-              <ColumnDefinition/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto"/>
-              <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-            <StackPanel Margin="0,0,5,0">
-              <TextBlock Text="Display" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
-              <ComboBox Name="Monitor" AutomationProperties.Name="Display" MinHeight="30" Padding="11,4"/>
+          <Grid Name="CanvasDock" Grid.Row="1" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+            <StackPanel Name="DetachedNotice" Visibility="Collapsed" VerticalAlignment="Center" Margin="12">
+              <TextBlock Text="The canvas is open in a separate window." TextAlignment="Center"
+                         TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,10"/>
+              <WrapPanel HorizontalAlignment="Center">
+                <Button Name="ShowCanvas" Content="Show canvas" Margin="4" Click="ShowCanvas_Click"/>
+                <Button Name="DockButton" Content="Dock" Margin="4" Click="DockButton_Click"
+                        ToolTip="Return the canvas to the Visual Editor"/>
+              </WrapPanel>
             </StackPanel>
-            <StackPanel Grid.Column="1" Margin="5,0,0,0">
-              <TextBlock Text="Window state" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
-              <ComboBox Name="State" AutomationProperties.Name="Window state" MinHeight="30" Padding="11,4">
-                <ComboBoxItem Content="Normal"/>
-                <ComboBoxItem Content="Maximized"/>
-                <ComboBoxItem Content="Minimized"/>
-                <ComboBoxItem Content="Minimized (opens maximized)"/>
-              </ComboBox>
-            </StackPanel>
-            <Button Name="Reset" Grid.Column="2" VerticalAlignment="Bottom" AutomationProperties.Name="Reset window"
-                    ToolTip="Undo all edits to this window">
-              <StackPanel Orientation="Horizontal">
-                <StackPanel.Style>
-                  <Style TargetType="StackPanel">
+            <Grid Name="CanvasSurface" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                  SizeChanged="CanvasSurface_SizeChanged">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition MinHeight="166"/>
+              </Grid.RowDefinitions>
+              <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                <DockPanel Margin="14,6,12,6" MinHeight="32">
+                  <Button Name="PopOut" DockPanel.Dock="Right" Click="PopOut_Click" Margin="10,0,0,0"
+                          Padding="10,4" ToolTip="Open this canvas in a movable window (Ctrl+Shift+P)"
+                          AutomationProperties.Name="Pop Out" AutomationProperties.AcceleratorKey="Ctrl+Shift+P">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Name="PopGlyph" Text="&#xE8A7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                 VerticalAlignment="Center" Margin="0,0,7,0"/>
+                      <TextBlock Name="PopLabel" Text="Pop Out" FontWeight="SemiBold"/>
+                    </StackPanel>
+                  </Button>
+                  <TextBlock Name="DraftLabel" DockPanel.Dock="Right" Text="Draft only"
+                             Style="{StaticResource CaptionText}" Margin="12,0,0,0"/>
+                  <TextBlock Name="CanvasTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                             ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+                    <Run Name="CanvasName" FontWeight="SemiBold"/><Run Name="CanvasDisplay"
+                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                  </TextBlock>
+                </DockPanel>
+              </Border>
+              <Border Grid.Row="1" BorderThickness="1">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
                     <Style.Triggers>
-                      <Trigger Property="IsEnabled" Value="False">
-                        <Setter Property="Opacity" Value=".45"/>
+                      <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
                       </Trigger>
                     </Style.Triggers>
                   </Style>
-                </StackPanel.Style>
-                <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center"/>
-                <TextBlock Text="Reset window" Margin="6,0,0,0"/>
-              </StackPanel>
-            </Button>
+                </Border.Style>
+                <Canvas Name="Board" ClipToBounds="True" Background="{StaticResource DotGrid}" Focusable="True"
+                        KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="Monitor previews"
+                        AutomationProperties.HelpText="Drag a window to move it or its bottom-right corner to resize. Arrows move, Shift plus arrows resize. Hold Ctrl for one pixel or drag without snapping."/>
+              </Border>
+            </Grid>
           </Grid>
+          <Border Grid.Row="2" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                  BorderThickness="0,1" Padding="14,8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="Window properties" FontWeight="SemiBold" Margin="0,0,12,0"/>
+              <TextBlock Text="Changes stay in this draft until saved." HorizontalAlignment="Right"
+                         Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+          </Border>
+          <DockPanel Grid.Row="3">
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="0,1,0,0" Padding="14,8">
+              <TextBlock Name="KeyboardHelp" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis"
+                         ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+                <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE765;"/>
+                <Run Text=" Arrows move · Shift resizes · Ctrl uses 1 px · Esc cancels"/>
+              </TextBlock>
+            </Border>
+            <Grid Name="Tools" Margin="14,10,14,12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Name="SelectedColumn" Width="1.1*"/>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="1.25*"/>
+                <ColumnDefinition Name="PositionColumn" Width="1.5*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <StackPanel Name="SelectedWindow" Margin="0,0,12,0">
+                <TextBlock Text="Selected window" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+                <DockPanel MinHeight="30">
+                  <ContentControl Name="ActiveIcon" Focusable="False" IsTabStop="False" VerticalAlignment="Center"/>
+                  <TextBlock Name="ActiveName" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                             ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </DockPanel>
+              </StackPanel>
+              <StackPanel Name="Position" Grid.Column="3" Margin="12,0,0,0">
+                <TextBlock Text="Position &amp; size" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+                <TextBlock Name="Details" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           Padding="0,6,0,0" FontFamily="Consolas" FontSize="{DynamicResource EditorCaptionSize}"/>
+              </StackPanel>
+              <StackPanel Name="DisplayTools" Grid.Column="1" Margin="0,0,5,0">
+                <TextBlock Text="Display" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+                <ComboBox Name="Monitor" AutomationProperties.Name="Display" MinHeight="30" Padding="11,4"/>
+              </StackPanel>
+              <StackPanel Name="StateTools" Grid.Column="2" Margin="5,0,0,0">
+                <TextBlock Text="Window state" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+                <ComboBox Name="State" AutomationProperties.Name="Window state" MinHeight="30" Padding="11,4">
+                  <ComboBoxItem Content="Normal"/>
+                  <ComboBoxItem Content="Maximized"/>
+                  <ComboBoxItem Content="Minimized"/>
+                  <ComboBoxItem Content="Minimized (opens maximized)"/>
+                </ComboBox>
+              </StackPanel>
+              <Button Name="Reset" Grid.Column="4" VerticalAlignment="Bottom" AutomationProperties.Name="Reset window"
+                      ToolTip="Undo all edits to this window">
+                <StackPanel Orientation="Horizontal">
+                  <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                      <Style.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                          <Setter Property="Opacity" Value=".45"/>
+                        </Trigger>
+                      </Style.Triggers>
+                    </Style>
+                  </StackPanel.Style>
+                  <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center"/>
+                  <TextBlock Text="Reset window" Margin="6,0,0,0"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+          </DockPanel>
         </Grid>
       </Grid>
     </ScrollViewer>

@@ -24,7 +24,15 @@ internal partial class VisualEditor
             AddWindow(capture && current != null ? current : saved, current, true);
         }
         foreach (var window in open.Where(w => !paired.Contains(w)))
+        {
+            if (selected.Length > 0 && choices.Count == selected.Length)
+                WindowsList.Children.Add(new TextBlock
+                {
+                    Text = "Other open windows", Style = (Style)FindResource("CaptionText"),
+                    Margin = new(14, 16, 8, 8), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap
+                });
             AddWindow(window, window, false);
+        }
 
         DrawMonitors();
         SelectWindow(Math.Min(active, selected.Length - 1));
@@ -43,7 +51,7 @@ internal partial class VisualEditor
         {
             if (choice.Included) SelectWindow(i);
             else choice.Check.IsChecked = true;
-            Board.Focus();
+            if (canvasWindow == null) Board.Focus();
         };
         choice.Check.Checked += (_, _) =>
         {
@@ -101,7 +109,7 @@ internal partial class VisualEditor
             description.Margin = new(0, 1, 0, 0);
             info.Children.Add(description);
             var caption = new DockPanel();
-            caption.Children.Add(AppIcons.Badge(item, 21));
+            caption.Children.Add(AppIcons.Badge(item, 26));
             caption.Children.Add(info);
             Activate = new() { Content = caption, Style = (Style)editor.FindResource("WindowName") };
             var panel = new DockPanel();

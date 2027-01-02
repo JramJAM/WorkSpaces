@@ -262,12 +262,24 @@ internal sealed class AppearanceController
         """;
 
     const string HomeStyles = """
+        .workbench-bar { padding: 3px 12px; border-bottom: 1px solid alpha(currentColor,.16); }
+        .workbench-bar .section { margin-right: 8px; }
+        menubar.workbench-menu { background: transparent; color: inherit; box-shadow: none; }
+        menubar.workbench-menu > menuitem { padding: 5px 9px; }
         .page.home { padding: 0; font-size: 93%; }
         .home viewport, .home flowbox { background-color: transparent; }
         .home .home-bar { padding: 9px 12px; border-bottom: 1px solid alpha(currentColor,.14);
             background-color: alpha(currentColor,.035); }
         .home .home-heading { padding: 7px 12px; }
-        .home .home-heading .heading { font-size: 133%; }
+        .home .home-heading .heading { font-size: 117%; }
+        .home .navigator .home-heading, .home .workspace-header { padding: 9px 12px;
+            border-bottom: 1px solid alpha(currentColor,.15); }
+        .home .navigator .workspace-row { min-height: 66px; padding: 0 12px; }
+        .home .navigator .workspace-row.picked drawingarea { color: @theme_selected_bg_color; }
+        .home .navigator .setup { min-height: 40px; padding: 0 12px; border-top: 1px solid alpha(currentColor,.15); }
+        .home .workspace-header .heading { font-size: 138%; }
+        .home .workspace-header .focus-mode { font-size: 99%; }
+        .home .workspace-header button.apply { padding: 2px 16px; }
         .home .collection { margin: 0 12px 12px; }
         .home .home-footer { padding: 1px 12px; min-height: 30px; font-size: 90%;
             border-top: 1px solid alpha(currentColor,.13); }
@@ -279,9 +291,10 @@ internal sealed class AppearanceController
         .home button.active-view { background-color: alpha(currentColor,.07);
             box-shadow: inset 0 -2px @theme_selected_bg_color; }
         .home .gallery flowboxchild { padding: 0; }
-        .home .workspace, .home .details-panel, .home .workspace-list {
+        .home .workspace, .home .workspace-list {
             border: 1px solid alpha(currentColor,.16); border-radius: 6px; }
-        .home .workspace, .home .details-panel { background-color: alpha(currentColor,.045); }
+        .home .workspace { background-color: alpha(currentColor,.045); }
+        .home .details-panel .landscape drawingarea { font-size: 99%; }
         .home .workspace.picked { border-color: @theme_selected_bg_color;
             box-shadow: inset 0 0 0 1px @theme_selected_bg_color; }
         .home .workspace .caption { padding: 4px 9px 4px 12px; min-height: 50px; }
@@ -295,7 +308,7 @@ internal sealed class AppearanceController
         .home .focus-mode { font-size: 88%; font-weight: bold; }
         .home button.select-workspace { padding: 0; border: none; }
         .home button.select-workspace:focus { outline-offset: -1px; }
-        .home .meta, .home .summary, .home .details-note, .home .table-heading {
+        .home .meta, .home .summary, .home .table-heading {
             font-size: 89%; }
         .home .table-heading { background-color: alpha(currentColor,.045); min-height: 30px; }
         .home .table-heading, .home .workspace-row { padding: 0 10px;
@@ -309,23 +322,16 @@ internal sealed class AppearanceController
             background-size: 3px 38px, 1px 100%; background-repeat: no-repeat; background-position: center; }
         .home paned.vertical > separator.wide { background-size: 38px 3px, 100% 1px; }
         .home paned > separator.wide:hover { background-color: alpha(@theme_selected_bg_color,.15); }
-        .home .details-body { padding: 0 11px; }
-        .home .summary { min-height: 33px; border-bottom: 1px solid alpha(currentColor,.14); }
-        .home .placement { border: 1px solid alpha(currentColor,.10); border-radius: 4px; }
-        .home .placement-row { padding: 5px 9px; min-height: 35px; border-radius: 0;
+        .home .summary { min-height: 36px; padding: 0 13px; }
+        .home .arrangement { padding: 5px 12px; border-bottom: 1px solid alpha(currentColor,.14); }
+        .home .placement-row { padding: 3px 9px; min-height: 30px; border-radius: 0;
             border-bottom: 1px solid alpha(currentColor,.12); }
         .home .placement-row .digits { font-family: monospace; font-size: 90%; }
-        .home .application-name, .home .arrange-label { font-weight: bold; font-size: 96%; }
-        .home .arrange-label { padding: 10px 0 6px; }
-        .home .preset { padding: 4px 1px; min-height: 41px; }
-        .home .details-note { margin-top: 10px; min-height: 32px;
-            border-top: 1px solid alpha(currentColor,.14); }
-        .home .compact .placement-row { min-height: 31px; padding: 3px 7px; }
-        .home .compact .details-note { margin-top: 6px; min-height: 28px; }
-        .home .compact .arrange-label { padding: 6px 0 4px; }
+        .home .application-name { font-size: 96%; }
+        .home button.preset { padding: 2px 3px; }
+        .home .compact .placement-row { min-height: 26px; padding: 2px 9px; }
         .home .compact .summary { min-height: 29px; }
-        .home .compact .preset { min-height: 36px; }
-        .home .compact .details-body { padding: 0 9px; }
+        .home .compact .workspace-header { padding: 5px 9px; }
         """;
 
     const string PaletteLayout = """

@@ -17,10 +17,18 @@ public partial class MainWindow
     ComboBox filters = null!;
     TextBlock? shortcuts;
     int docking;
-    double sideShare = .59, topShare = .52;
+    double sideShare = .21, topShare = .38;
 
     void InitializeBrowser()
     {
+        Navigation.SizeChanged += (_, _) =>
+        {
+            bool inline = Navigation.ActualWidth >= Math.Max(450, FontSize * 22);
+            Grid.SetRow(Filters, inline ? 0 : 1);
+            Grid.SetColumn(Filters, inline ? 1 : 0);
+            Filters.Width = inline ? Math.Min(Navigation.ActualWidth * .54, FontSize * 19) : double.NaN;
+            NavigatorTitle.Margin = inline ? new(0, 0, 14, 0) : new(0, 0, 0, 9);
+        };
         EditorBack.Click += (_, _) => { if (active == null) back?.Invoke(); };
         Scroll.SizeChanged += (_, _) =>
         {
@@ -34,9 +42,9 @@ public partial class MainWindow
             if (onList) RefreshCollection();
         };
         SizeChanged += (_, _) => ScaleBrowser();
-        BrowseArea.SizeChanged += (_, _) =>
+        BrowseArea.SizeChanged += (_, _) => UpdateDocking();
+        Inspector.SizeChanged += (_, _) =>
         {
-            UpdateDocking();
             if (detailsDiagram != null) detailsDiagram.Height = DiagramHeight;
         };
         ScaleBrowser();
@@ -48,7 +56,7 @@ public partial class MainWindow
         Resources["GalleryTitleSize"] = FontSize * 1.12;
         Resources["GalleryCaptionSize"] = FontSize * .91;
         double width = Math.Max(ActualWidth, MinWidth) - 40;
-        bool editor = BrandBar.Visibility == Visibility.Collapsed;
+        bool editor = EditorBack.Visibility == Visibility.Visible;
         bool compact = width < 62 * FontSize;
         bool stacked = width < (editor ? 74 : 49) * FontSize;
         Grid.SetRow(HeadingTools, stacked ? 1 : 0);
@@ -56,29 +64,25 @@ public partial class MainWindow
         Grid.SetColumnSpan(HeadingLeft, stacked ? 2 : 1);
         Grid.SetColumnSpan(HeadingTools, stacked ? 2 : 1);
         HeadingTools.Margin = stacked ? new(0, 5, 0, 0) : new(0);
-        Grid.SetRow(BrandTools, compact ? 1 : 0);
-        Grid.SetColumn(BrandTools, compact ? 0 : 1);
-        Grid.SetColumnSpan(BrandTools, compact ? 2 : 1);
-        BrandTools.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-        BrandTools.Margin = compact && onList ? new(0, 6, 0, 0) : new(0);
-        SearchBox.Width = compact ? Math.Max(150, width - 90) : Math.Clamp(width - FontSize * 45, 165, 282);
+        Grid.SetRow(SearchBox, compact ? 1 : 0);
+        Grid.SetColumn(SearchBox, compact ? 0 : 1);
+        Grid.SetColumnSpan(SearchBox, compact ? 3 : 1);
+        SearchBox.Margin = compact ? new(4, 4, 4, 0) : new(6, 0, 6, 0);
+        SearchBox.Width = compact ? double.NaN : Math.Clamp(width - FontSize * 42, 145, 282);
         if (shortcuts != null) shortcuts.Visibility = width > FontSize * 66 ? Visibility.Visible : Visibility.Collapsed;
         if (onList)
         {
-            bool iconsOnly = width < FontSize * 36;
+            bool iconsOnly = width < FontSize * 38;
             foreach (var button in new[] { galleryView, listView, detailsView })
                 ((StackPanel)button.Content).Children[1].Visibility = iconsOnly ? Visibility.Collapsed : Visibility.Visible;
-            if (width < 30 * FontSize) HeadingLeft.Visibility = Visibility.Collapsed;
-            else HeadingLeft.Visibility = Visibility.Visible;
         }
-        else HeadingLeft.Visibility = Visibility.Visible;
         UpdateDocking();
     }
 
     void UpdateDocking()
     {
         bool show = onList && browser.List && browser.Details && visible.Length > 0;
-        SetDocking(!show ? 0 : BrowseArea.ActualWidth >= Math.Max(912, FontSize * 67) ? 1 : 2);
+        SetDocking(!show ? 0 : BrowseArea.ActualWidth >= Math.Max(810, FontSize * 61) ? 1 : 2);
     }
 
     void SetDocking(int mode)
@@ -91,9 +95,10 @@ public partial class MainWindow
         if (docking == 2 && CollectionHeight.Height.IsStar && InspectorHeight.Height.IsStar)
             topShare = CollectionHeight.Height.Value / (CollectionHeight.Height.Value + InspectorHeight.Height.Value);
         docking = mode;
+        CurrentSetup.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
         bool side = mode == 1, below = mode == 2;
-        CollectionWidth.MinWidth = side ? 510 : 0;
-        InspectorWidth.MinWidth = side ? 370 : 0;
+        CollectionWidth.MinWidth = side ? Math.Min(FontSize * 17, BrowseArea.ActualWidth * .36) : 0;
+        InspectorWidth.MinWidth = side ? 515 : 0;
         CollectionWidth.Width = new(side ? sideShare : 1, GridUnitType.Star);
         InspectorWidth.Width = side ? new(1 - sideShare, GridUnitType.Star) : new(0);
         CollectionHeight.MinHeight = InspectorHeight.MinHeight = below ? 65 : 0;
@@ -103,7 +108,7 @@ public partial class MainWindow
         Grid.SetRow(Inspector, below ? 2 : 0);
         Grid.SetColumn(Divider, side ? 1 : 0);
         Grid.SetRow(Divider, below ? 1 : 0);
-        Divider.Width = side ? 12 : double.NaN;
+        Divider.Width = side ? 8 : double.NaN;
         Divider.Height = below ? 12 : double.NaN;
         Divider.ResizeDirection = side ? GridResizeDirection.Columns : GridResizeDirection.Rows;
         Divider.Visibility = Inspector.Visibility = mode == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -119,17 +124,17 @@ public partial class MainWindow
         Page("Workspaces", "");
         monitors = Connected();
         if (selected != null) browser.Selected = selected;
-        LayoutCount.Visibility = SearchBox.Visibility = Visibility.Visible;
+        BrandBar.Visibility = SearchBox.Visibility = Visibility.Visible;
+        DisplayCount.Text = Count(monitors.Length, "display");
         var create = ToolButton("\uE710", "New workspace", "New workspace (Ctrl+N)", () => Edit(null));
-        create.SetResourceReference(StyleProperty, "AccentButtonStyle");
+        create.FontWeight = FontWeights.SemiBold;
         AutomationProperties.SetName(create, "+  New workspace");
         HomeTools.Children.Add(create);
-        openEditor = ToolButton("\uECA5", "Visual Editor", "Open selected workspace (Ctrl+E)",
+        openEditor = ToolButton("\uECA5", "", "Open selected workspace (Ctrl+E)",
             () => { if (browser.Selected is { } current) Edit(current); });
-        openEditor.ClearValue(StyleProperty);
-        openEditor.Margin = new(8, 0, 0, 0);
+
+        openEditor.Margin = new(6, 0, 0, 0);
         AutomationProperties.SetName(openEditor, "Open Visual Editor");
-        HomeTools.Children.Add(openEditor);
 
         filters = new ComboBox
         {
@@ -143,7 +148,6 @@ public partial class MainWindow
             browser.Filter = filters.SelectedIndex;
             RefreshCollection();
         };
-        Actions.Children.Add(filters);
         var menu = new ContextMenu();
         string[] orders = ["Saved order", "Name A–Z", "Name Z–A"];
         var sort = ToolButton("\uE8CB", "", "Sort workspaces", () => menu.IsOpen = true);
@@ -162,14 +166,17 @@ public partial class MainWindow
             };
             menu.Items.Add(option);
         }
-        Actions.Children.Add(sort);
         galleryView = ToolButton("\uE80A", "Gallery", "Gallery (G)", () => ChangeView(false));
         listView = ToolButton("\uEA37", "List", "List (L)", () => ChangeView(true));
         detailsView = ToolButton("\uE8A0", "Details", "Toggle details (F4)", () => ChangeView(true, true));
-        Actions.Children.Add(galleryView);
-        Actions.Children.Add(listView);
-        Actions.Children.Add(detailsView);
+        HomeTools.Children.Add(listView);
+        HomeTools.Children.Add(galleryView);
+        BrandTools.Children.Add(detailsView);
+        BrandTools.Children.Add(openEditor);
+        Right(Filters, sort);
+        Filters.Children.Add(filters);
         onList = true;
+        BuildMenus();
         StatusLine(monitors, true);
         ScaleBrowser();
         RefreshCollection();
@@ -180,6 +187,7 @@ public partial class MainWindow
     void StatusLine(Display[] screens, bool home)
     {
         shortcuts = null;
+        Right(Footer, ToolButton("", "License", "View license", ShowLicense));
         if (home && tray?.Available == true)
             Right(Footer, ToolButton("\uE7F4", "Hide to tray", "Use the tray icon to apply, undo or capture a workspace.", Hide));
         if (home && layouts.Length > 0)
@@ -187,7 +195,7 @@ public partial class MainWindow
             shortcuts = Caption("");
             Right(Footer, shortcuts);
         }
-        var status = Caption("Saved on this PC    |    " + Count(screens.Length, "display") + " connected");
+        var status = Caption(Count(screens.Length, "display") + " connected");
         status.TextWrapping = TextWrapping.NoWrap;
         status.TextTrimming = TextTrimming.CharacterEllipsis;
         Footer.Children.Add(status);
@@ -209,7 +217,7 @@ public partial class MainWindow
         cards.Clear();
         Rows.Gallery = !browser.List && visible.Length > 0;
         Rows.List = browser.List && visible.Length > 0;
-        LayoutCount.Text = visible.Length == layouts.Length ? $"{layouts.Length}" : $"{visible.Length} of {layouts.Length}";
+        WorkspaceCount.Text = visible.Length == layouts.Length ? $"{layouts.Length}" : $"{visible.Length} of {layouts.Length}";
         void Mark(Button button, bool selected)
         {
             if (selected) button.SetResourceReference(BackgroundProperty, "ControlFillColorDefaultBrush");
@@ -223,7 +231,11 @@ public partial class MainWindow
         Mark(listView, browser.List);
         Mark(detailsView, browser.List && browser.Details);
         UpdateDocking();
-        ListHeading.Content = Rows.List ? ListHeader() : null;
+        TitleRow.Visibility = Visibility.Collapsed;
+        Navigation.Visibility = Visibility.Visible;
+        CurrentSetup.Visibility = docking == 1 ? Visibility.Visible : Visibility.Collapsed;
+        Collection.Margin = Rows.Gallery ? new(10, 0, 10, 6) : new(0);
+        ListHeading.Content = Rows.List && docking == 0 ? ListHeader() : null;
         if (visible.Length == 0)
         {
             bool empty = layouts.Length == 0;
@@ -236,7 +248,7 @@ public partial class MainWindow
             else intro.Children.Add(Command("Clear filters", () => { filters.SelectedIndex = 0; Search.Clear(); }));
             Rows.Children.Add(Card(intro));
         }
-        foreach (var item in visible) Rows.Children.Add(WorkspaceCard(item, Array.IndexOf(layouts, item)));
+        foreach (var item in visible) Rows.Children.Add(WorkspaceCard(item));
         Scroll.ScrollToHome();
         ShowSelection();
     }

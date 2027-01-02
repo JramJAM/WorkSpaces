@@ -22,11 +22,11 @@ internal static class AppIcons
             Child = new TextBlock
             {
                 Text = WorkspacePreview.Initials(item.Name), FontSize = size * .43, FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Brushes.White
-            },
-            Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(WorkspacePreview.Tint(item.Name)))
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            }
         };
+        badge.SetResourceReference(Border.BackgroundProperty, "AccentButtonBackground");
+        ((TextBlock)badge.Child).SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
         badge.Loaded += Loaded;
         async void Loaded(object sender, RoutedEventArgs args)
         {

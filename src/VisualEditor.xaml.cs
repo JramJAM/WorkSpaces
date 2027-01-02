@@ -24,7 +24,7 @@ internal partial class VisualEditor : UserControl
     readonly Dictionary<Display, TextBlock> emptyDisplays = [];
 
     readonly Layout? original;
-    static bool sidebarFirst; // Session preference shared by successive workspace editors.
+    static bool sidebarFirst = true; // Session preference shared by successive workspace editors.
     bool layoutChanged;
     internal bool HasChanges => layoutChanged || WorkspaceName.Text != (original?.Name ?? "") ||
         FocusMode.IsChecked != (original?.FocusMode ?? false);
@@ -65,6 +65,8 @@ internal partial class VisualEditor : UserControl
         LayoutArea.SizeChanged += (_, _) => Reflow();
         EditArea.SizeChanged += (_, _) => ReflowTools();
         Board.SizeChanged += (_, _) => DrawMonitors();
+        IsVisibleChanged += (_, _) => { if (!IsVisible) DockCanvas(); };
+        Unloaded += (_, _) => DockCanvas();
         Board.MouseLeftButtonDown += (_, _) => Board.Focus();
         Board.MouseMove += (_, e) =>
         {
@@ -90,6 +92,10 @@ internal partial class VisualEditor : UserControl
             Rename.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
             SaveDraft?.Invoke();
+        else if (e.Key == Key.P && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            if (!e.IsRepeat && LayoutArea.IsEnabled) ToggleCanvas();
+        }
         else return;
         e.Handled = true;
     }
@@ -104,13 +110,12 @@ internal partial class VisualEditor : UserControl
 
     void Reflow()
     {
-        Resources["EditorCaptionSize"] = Math.Max(12, FontSize * .9);
+        Resources["EditorCaptionSize"] = CanvasSurface.Resources["EditorCaptionSize"] = Math.Max(12, FontSize * .9);
         Resources["EditorHeadingSize"] = FontSize * 1.15;
-        var width = LayoutArea.ActualWidth + 24;
+        var width = LayoutArea.ActualWidth;
         NameColumn.Width = new(Math.Clamp(width * .18, 110, 270));
-        RenameLabel.Visibility = width < FontSize * 22 ? Visibility.Collapsed : Visibility.Visible;
         bool stacked = LayoutArea.ActualWidth < FontSize * 46;
-        double listWidth = stacked ? 0 : 12 + Math.Max(FontSize * 15, Math.Min(width * .21, 350));
+        double listWidth = stacked ? 0 : Math.Max(FontSize * 16, Math.Min(width * .205, 350));
         LeftSidebar.Width = new(sidebarFirst ? listWidth : 0);
         RightSidebar.Width = new(sidebarFirst ? 0 : listWidth);
         // Leave enough of the editor visible to reach the outer scroll bar below the window list.
@@ -120,9 +125,9 @@ internal partial class VisualEditor : UserControl
         int side = sidebarFirst ? 0 : 2;
         Grid.SetColumn(Inspector, stacked ? 1 : side);
         Grid.SetRow(Inspector, stacked ? side : 1);
-        Inspector.Margin = stacked
-            ? (sidebarFirst ? new Thickness(0, 0, 0, 10) : new Thickness(0, 10, 0, 0))
-            : (sidebarFirst ? new Thickness(0, 0, 12, 0) : new Thickness(12, 0, 0, 0));
+        Inspector.BorderThickness = stacked
+            ? (sidebarFirst ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0))
+            : (sidebarFirst ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0));
         var (glyph, direction) = stacked
             ? (sidebarFirst ? ("\uE74B", "bottom") : ("\uE74A", "top"))
             : (sidebarFirst ? ("\uE72A", "right") : ("\uE72B", "left"));
@@ -134,15 +139,25 @@ internal partial class VisualEditor : UserControl
 
     void ReflowTools()
     {
-        bool wrap = EditArea.ActualWidth < FontSize * 43;
+        bool wrap = EditArea.ActualWidth < FontSize * 54;
         Grid.SetRow(Options, wrap ? 1 : 0);
         Grid.SetColumn(Options, wrap ? 0 : 1);
         Options.Margin = wrap ? new(0, 5, 0, 0) : new(10, 0, 0, 0);
-        bool compact = EditArea.ActualWidth < FontSize * 35;
-        Grid.SetRow(Reset, compact ? 1 : 0);
-        Grid.SetColumn(Reset, compact ? 0 : 2);
+        bool stacked = EditArea.ActualWidth < FontSize * 59;
+        SelectedColumn.Width = stacked ? new(0) : new(1.1, GridUnitType.Star);
+        PositionColumn.Width = stacked ? new(0) : new(1.5, GridUnitType.Star);
+        Grid.SetColumn(SelectedWindow, stacked ? 1 : 0);
+        Grid.SetColumn(Position, stacked ? 2 : 3);
+        Position.Margin = new(stacked ? 5 : 12, 0, 0, 0);
+        Grid.SetRow(DisplayTools, stacked ? 1 : 0);
+        Grid.SetRow(StateTools, stacked ? 1 : 0);
+        DisplayTools.Margin = new(0, stacked ? 8 : 0, 5, 0);
+        StateTools.Margin = new(5, stacked ? 8 : 0, 0, 0);
+        bool compact = EditArea.ActualWidth < FontSize * 38;
+        Grid.SetRow(Reset, compact ? 2 : stacked ? 1 : 0);
+        Grid.SetColumn(Reset, compact ? 1 : 4);
         Grid.SetColumnSpan(Reset, compact ? 2 : 1);
-        Reset.Margin = compact ? new(0, 8, 0, 0) : new(10, 0, 0, 0);
+        Reset.Margin = compact ? new(0, 8, 0, 0) : new(12, 0, 0, 0);
     }
 
     void UpdatePreset()
@@ -200,7 +215,7 @@ internal partial class VisualEditor : UserControl
         var tile = new ContentControl
         {
             Template = (ControlTemplate)FindResource("WindowTile"),
-            Content = AppIcons.Badge(item, 26),
+            Content = AppIcons.Badge(item, 30),
             Focusable = false, IsTabStop = false
         };
         tile.MouseLeftButtonDown += (_, e) =>
@@ -285,9 +300,12 @@ internal partial class VisualEditor : UserControl
         var screen = Geometry.Screen(item, displays);
         var tile = choices[i].Tile;
         var bounds = Geometry.Preview(item, screen, frames[Array.IndexOf(displays, screen)]);
-        tile.DataContext = item.Name;
-        ((FrameworkElement)tile.Content).Visibility = bounds.Height < 78 || bounds.Width < 36
-            ? Visibility.Collapsed : Visibility.Visible;
+        var box = Geometry.Visible(item, screen);
+        tile.DataContext = new
+        {
+            item.Name, Dimensions = $"{box.W} × {box.H}",
+            Roomy = bounds.Height >= 63 + FontSize * 4 && bounds.Width >= FontSize * 7
+        };
         tile.ToolTip = $"{item.Name}  ·  {item.Position}";
         AutomationProperties.SetName(tile, tile.ToolTip.ToString());
         Locate(tile, bounds);
@@ -306,6 +324,8 @@ internal partial class VisualEditor : UserControl
             Monitor.SelectedIndex = State.SelectedIndex = -1;
             ActiveIcon.Content = null;
             ActiveName.Text = "";
+            CanvasName.Text = "Layout preview";
+            CanvasDisplay.Text = "";
             Details.Text = "Check a window to add it to the layout.";
             AutomationProperties.SetName(Board, Details.Text);
             return;
@@ -345,6 +365,8 @@ internal partial class VisualEditor : UserControl
         Reset.IsEnabled = item != Current?.Original;
         UpdatePreset();
         var fallback = screen.Id != item.Screen.Id ? $"Saved display disconnected. Preview on {screen.Label}  ·  " : "";
+        CanvasName.Text = item.Name;
+        CanvasDisplay.Text = $"    |    {screen.Label}" + (screen.Primary ? " · Primary" : "");
         Details.Text = $"{fallback}{box.W} × {box.H} · X {box.X - screen.Work.X} Y {box.Y - screen.Work.Y}";
         AutomationProperties.SetName(Board, $"{item.Name}, {screen.Label}, {item.StateLabel}, {Details.Text}");
     }

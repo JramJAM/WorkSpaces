@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         Closing += (_, e) => e.Cancel = !Discard();
         PreviewKeyDown += (_, e) =>
         {
+            if (Commands.IsKeyboardFocusWithin || e.OriginalSource is MenuItem) return;
             // A held key must not undo a just-applied layout or re-enter an editor.
             if (e.IsRepeat && e.Key is Key.Enter or Key.F2 or Key.F4 or Key.Escape)
             {
@@ -182,30 +183,29 @@ public partial class MainWindow : Window
     void Page(string title, string hint, bool editing = false)
     {
         onList = false;
-        BrandBar.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        BrandBar.Visibility = Visibility.Collapsed;
+        TitleRow.Visibility = Visibility.Visible;
+        Filters.Children.Clear();
+        BrandTools.Children.Clear();
+        Commands.Items.Clear();
+        Navigation.Visibility = CurrentSetup.Visibility = Visibility.Collapsed;
         EditorBack.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
-        SearchBox.Visibility = LayoutCount.Visibility = Visibility.Collapsed;
+        SearchBox.Visibility = Visibility.Collapsed;
         BrowseArea.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
-        TitleRow.Margin = editing ? new(0, 10, 0, 12) : new(0, 8, 0, 8);
-        Bottom.Margin = editing ? new(0, 6, 0, 0) : new(0, 10, 0, 0);
+        TitleRow.Margin = new(0, 5, 0, 5);
+        Bottom.Margin = new(0);
         EditorHeadingContent.Children.Clear();
         EditorActions.Children.Clear();
         ListHeading.Content = InspectorScroll.Content = null;
         cards.Clear();
         SetDocking(0);
-        // Keep the same controls and handlers when switching between pages.
-        var tools = editing ? HeadingTools : BrandTools;
-        if (AppearanceTools.Parent != tools)
-        {
-            ((Panel)AppearanceTools.Parent).Children.Remove(AppearanceTools);
-            tools.Children.Insert(editing ? 1 : tools.Children.Count, AppearanceTools);
-        }
         Heading.Text = title;
         Hint.Text = hint;
         Hint.Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         HomeTools.Children.Clear();
         Rows.List = Rows.Gallery = false;
         Actions.Children.Clear();
+        (EditorHost.Content as VisualEditor)?.DockCanvas();
         EditorHost.Content = null;
         EditorHost.Visibility = Visibility.Collapsed;
         Scroll.Visibility = Visibility.Visible;
@@ -214,6 +214,7 @@ public partial class MainWindow : Window
         Footer.LastChildFill = true;
         Tell("");
         if (editing) StatusLine(Connected(), false);
+        Collection.Margin = new(12, 0, 12, 0);
         ScaleBrowser();
         back = null;
         Scroll.ScrollToHome();
@@ -291,7 +292,7 @@ public partial class MainWindow : Window
         browser.Selected = item;
         ShowSelection();
         using var cancel = active = new();
-        SearchBox.IsEnabled = Inspector.IsEnabled = HomeTools.IsEnabled =
+        SearchBox.IsEnabled = Inspector.IsEnabled = HomeTools.IsEnabled = Filters.IsEnabled = BrandTools.IsEnabled = Commands.IsEnabled =
             Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = false;
         Tell("Finding matching windows… Press Esc to cancel.");
         try
@@ -327,7 +328,7 @@ public partial class MainWindow : Window
         finally
         {
             active = null;
-            SearchBox.IsEnabled = Inspector.IsEnabled = HomeTools.IsEnabled =
+            SearchBox.IsEnabled = Inspector.IsEnabled = HomeTools.IsEnabled = Filters.IsEnabled = BrandTools.IsEnabled = Commands.IsEnabled =
                 Actions.IsEnabled = Rows.IsEnabled = Footer.IsEnabled = true;
         }
     }

@@ -34,6 +34,8 @@ static partial class Program
     {
         MonitorFitTests();
         var browser = new WorkspaceBrowser();
+        Check(browser.List && browser.Details, "the workbench opens with navigation and details");
+        browser.List = false;
         var samples = GallerySamples();
         Display[] screens = [MainScreen, Left];
         browser.Search = "  TEam chat ";

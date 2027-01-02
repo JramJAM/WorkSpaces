@@ -33,16 +33,14 @@ internal sealed partial class VisualEditor
         return area;
     }
 
-    internal static nint Preview(Live[] windows, int index, AppearanceController appearance, bool miniature = false)
+    internal static nint Preview(Live[] windows, bool miniature = false, bool detailed = false)
     {
         var area = gtk_drawing_area_new();
-        G.Size(area, -1, miniature ? 35 : 98);
-        var art = GalleryArt.For(index);
+        G.Size(area, -1, miniature ? 35 : detailed ? 158 : 98);
         G.Connect(area, "draw", new G.Event((widget, cr, _) =>
         {
             gtk_widget_get_allocation(widget, out var size);
-            var layout = WorkspacePreview.Create(windows, size.Width, size.Height);
-            new Painter(widget, cr).Gallery(layout, size, appearance.Contrast ? null : art, miniature);
+            new Painter(widget, cr).Gallery(windows, size, miniature, detailed);
             return 1;
         }));
         return area;
@@ -68,58 +66,47 @@ internal sealed partial class VisualEditor
             }
         }
 
-        internal void Gallery(WorkspacePreview layout, Allocation size, GalleryArt? art, bool miniature)
+        internal void Gallery(Live[] windows, Allocation size, bool miniature, bool detailed)
         {
-            cairo_save(cr);
-            Shape(new(0, 0, size.Width, size.Height), miniature ? 3 : 4);
-            cairo_clip(cr);
-            if (art != null) Landscape(art, size.Width, size.Height);
+            // Use the same GTK colors, grid, display labels and app marks as the editor.
+            int space = detailed ? Panel() : 0;
+            var layout = WorkspacePreview.Create(windows, size.Width, Math.Max(1, size.Height - space));
             if (miniature)
             {
                 foreach (var (zone, _) in layout.Stacks)
                 {
-                    Shape(zone, 2);
-                    Ink(art == null ? surface : new(.08, .09, .14, .76));
+                    Shape(zone, 1);
+                    Ink(text, .7);
                     cairo_fill(cr);
-                    Outline(zone, 2, art == null ? text : new(1, 1, 1, .8), 1, .9);
                 }
-                cairo_restore(cr);
                 return;
             }
-            foreach (var r in layout.Frames)
+            if (detailed)
             {
-                var bezel = new Rect(r.X - 2, r.Y - 2, r.Width + 4, r.Height + 4);
-                if (art != null)
-                {
-                    Shape(bezel with { Y = bezel.Y + 3 }, 6);
-                    Ink(new(0, 0, 0, .22));
-                    cairo_fill(cr);
-                }
-                Shape(bezel, 6);
-                Ink(art == null ? surface : new(.073, .077, .16, .83));
-                cairo_fill(cr);
-                Outline(bezel, 6, art == null ? text : new(1, 1, 1, .72), 1, 1.5);
+                var displays = windows.Select(w => w.Screen).DistinctBy(d => d.Id).ToArray();
+                var captions = VisualEditorGeometry.Captions(layout.Frames, size.Width);
+                for (int i = 0; i < displays.Length; i++)
+                    Screen(layout.Frames[i], captions[i], displays[i], true);
             }
-            foreach (var (tile, items) in layout.Stacks) Thumbnail(tile, items);
-            cairo_restore(cr);
-        }
-
-        void Landscape(GalleryArt art, int width, int height)
-        {
-            var gradient = cairo_pattern_create_linear(0, 0, width * .9, height * .8);
-            void Stop(double position, Color c) => cairo_pattern_add_color_stop_rgb(gradient, position, c.R, c.G, c.B);
-            Stop(0, Hex(art.Start));
-            Stop(.53, Hex(art.Middle));
-            Stop(1, Hex(art.End));
-            cairo_set_source(cr, gradient);
-            cairo_pattern_destroy(gradient);
-            cairo_paint(cr);
-            foreach (var layer in art.Layers)
+            else
             {
-                foreach (var p in layer.Points) cairo_line_to(cr, width * p.X, height * p.Y);
-                cairo_close_path(cr);
-                Ink(Hex(layer.Color), layer.Opacity);
-                cairo_fill(cr);
+                foreach (var r in layout.Frames)
+                {
+                    var bezel = new Rect(r.X - 2, r.Y - 2, r.Width + 4, r.Height + 4);
+                    Shape(bezel, 4);
+                    Ink(text, .09);
+                    cairo_fill(cr);
+                    Outline(bezel, 4, text, .55, 1);
+                }
+            }
+            foreach (var (tile, items) in layout.Stacks)
+            {
+                if (detailed && items.Length == 1)
+                {
+                    var item = items[0];
+                    Window(new Tile(-1, item, tile, VisualEditorGeometry.Visible(item, item.Screen)), false, resizeGrip: false);
+                }
+                else Thumbnail(tile, items);
             }
         }
 
@@ -195,7 +182,7 @@ internal sealed partial class VisualEditor
             }
 
             Shape(new(x - size / 2d, y - size / 2d, size, size), size * .27);
-            Ink(Hex(WorkspacePreview.Tint(item.Name)));
+            Ink(accent);
             cairo_fill(cr);
             var layout = gtk_widget_create_pango_layout(widget, WorkspacePreview.Initials(item.Name));
             pango_layout_get_pixel_size(layout, out int w, out int h);
@@ -203,7 +190,7 @@ internal sealed partial class VisualEditor
             cairo_save(cr);
             cairo_scale(cr, fit, fit);
             cairo_move_to(cr, x / fit - w / 2d, y / fit - h / 2d);
-            Ink(new(1, 1, 1, 1));
+            Ink(onAccent);
             pango_cairo_show_layout(cr, layout);
             G.g_object_unref(layout);
             cairo_restore(cr);
@@ -215,8 +202,4 @@ internal sealed partial class VisualEditor
     [DllImport(Gdk)] static extern void gdk_cairo_set_source_pixbuf(nint cr, nint pixbuf, double x, double y);
     [DllImport(Cairo)] static extern void cairo_scale(nint cr, double x, double y);
     [DllImport(Cairo)] static extern void cairo_set_dash(nint cr, double[] dashes, int count, double offset);
-    [DllImport(Cairo)] static extern nint cairo_pattern_create_linear(double x, double y, double right, double bottom);
-    [DllImport(Cairo)] static extern void cairo_pattern_add_color_stop_rgb(nint pattern, double position, double r, double g, double b);
-    [DllImport(Cairo)] static extern void cairo_pattern_destroy(nint pattern);
-    [DllImport(Cairo)] static extern void cairo_set_source(nint cr, nint pattern);
 }

@@ -15,7 +15,8 @@ internal sealed partial class MainWindow
     Display[] screens = [];
     nint openEditor, countLabel, collection, panel, footer, information, hints;
     int columns = 3;
-    double detailsWidth = .41;
+    bool Workbench => Browser.List && Browser.Details;
+    int DisplayCount => nativeWayland && !supported ? gdk_display_get_n_monitors(gdk_display_get_default()) : screens.Length;
 
     internal void Home()
     {
@@ -23,11 +24,17 @@ internal sealed partial class MainWindow
         Style(page, "home");
         gtk_box_set_spacing(page, 0);
         screens = Connected();
+        Split = panel = 0;
+        HomeMenu();
         HomeToolbar();
-        HomeHeading();
         collection = Gtk.Box(true, 0);
-        Style(collection, "collection");
-        Pack(page, collection, true);
+        if (Workbench) Pack(page, WorkbenchView(), true);
+        else
+        {
+            HomeHeading(page);
+            Style(collection, "collection");
+            Pack(page, collection, true);
+        }
         footer = Gtk.Box(false, 14);
         Style(footer, "home-footer");
         information = Line("");
@@ -52,15 +59,18 @@ internal sealed partial class MainWindow
     {
         var bar = Gtk.Box(false, 8);
         Style(bar, "home-bar");
-        var commands = Gtk.Box(false, 8);
-        var create = IconButton("New workspace", "list-add-symbolic", () => _ = Edit(null), "suggested-action");
+        var commands = Gtk.Box(false, 6);
+        var create = IconButton("New workspace", "list-add-symbolic", () => _ = Edit(null), "flat");
         Enable(create, supported);
         Tip(create, "New workspace · Ctrl+N");
         Pack(commands, create);
-        openEditor = IconButton("Visual Editor", "view-dual-symbolic", () => _ = Edit(Browser.Selected));
-        Tip(openEditor, "Open Visual Editor · Ctrl+E");
-        Pack(commands, openEditor);
-        Pack(bar, commands, true);
+        GalleryButton = IconButton("Gallery", "view-grid-symbolic", () => View(false), "flat");
+        ListButton = IconButton("List", "view-list-symbolic", () => View(true), "flat");
+        Tip(GalleryButton, "Gallery view · G");
+        Tip(ListButton, "List view · L");
+        Pack(commands, ListButton);
+        Pack(commands, GalleryButton);
+        Pack(bar, commands);
 
         var tools = Gtk.Box(false, 5);
         SearchEntry = gtk_search_entry_new();
@@ -69,7 +79,8 @@ internal sealed partial class MainWindow
         gtk_entry_set_text(SearchEntry, Browser.Search);
         Name(SearchEntry, search);
         Tip(SearchEntry, search + " · Ctrl+F");
-        Size(SearchEntry, 242, -1);
+        Size(SearchEntry, 265, -1);
+        gtk_widget_set_halign(SearchEntry, 3);
         gtk_widget_set_valign(SearchEntry, 3);
         On(SearchEntry, "changed", () =>
         {
@@ -78,23 +89,22 @@ internal sealed partial class MainWindow
             RefreshRows(false);
         });
         Pack(tools, SearchEntry, true);
-        var toggle = Appearance.ToggleButton();
-        Style(toggle, "flat");
-        Pack(tools, toggle);
-        Pack(tools, PaletteButton());
-        Pack(bar, tools);
+        DetailsButton = IconButton("Details", "sidebar-show-right-symbolic", ToggleDetails, "flat");
+        Pack(tools, DetailsButton);
+        Pack(tools, MoreCommands());
+        Pack(bar, tools, true);
         ResponsiveBar(bar, commands, tools);
     }
 
-    void HomeHeading()
+    void HomeHeading(nint parent)
     {
-        var row = Gtk.Box(false, 6);
+        var row = Gtk.Box(Workbench, 6);
         Style(row, "home-heading");
         var title = Gtk.Box(false);
-        Pack(title, Label("Workspaces", "heading"));
+        Pack(title, Label("Workspaces", "heading"), true);
         countLabel = Label("", "dim-label");
         Pack(title, countLabel);
-        Pack(row, title, true);
+        Pack(row, title, !Workbench);
         var tools = Gtk.Box(false, 4);
         FilterChoice = Combo(["All workspaces", "Focus mode", "One display", "Two displays"], Browser.Filter, index =>
         {
@@ -103,23 +113,15 @@ internal sealed partial class MainWindow
         });
         Name(FilterChoice, "Filter workspaces");
         gtk_widget_set_valign(FilterChoice, 3);
-        Pack(tools, FilterChoice);
+        Pack(tools, FilterChoice, Workbench);
         SortButton = Button("", () =>
         {
             Browser.Sort = (Browser.Sort + 1) % 3;
             RefreshRows(false);
         }, "flat");
         Pack(tools, SortButton);
-        GalleryButton = IconButton("Gallery", "view-grid-symbolic", () => View(false), "flat");
-        ListButton = IconButton("List", "view-list-symbolic", () => View(true), "flat");
-        DetailsButton = IconButton("Details", "sidebar-show-right-symbolic", ToggleDetails, "flat");
-        Tip(GalleryButton, "Gallery view · G");
-        Tip(ListButton, "List view · L");
-        Pack(tools, GalleryButton);
-        Pack(tools, ListButton);
-        Pack(tools, DetailsButton);
         Pack(row, tools);
-        ResponsiveBar(row, title, tools);
+        Pack(parent, row);
     }
 
     void ResponsiveBar(nint bar, nint left, nint right)
@@ -143,8 +145,7 @@ internal sealed partial class MainWindow
         if (Busy) { gtk_widget_hide(footer); return; }
         gtk_widget_hide(status);
         Show(footer);
-        int count = nativeWayland && !supported ? gdk_display_get_n_monitors(gdk_display_get_default()) : screens.Length;
-        string note = message.Length > 0 ? message : "Saved on this device    │    " + Count(count, "display") + " connected";
+        string note = message.Length > 0 ? message : Count(DisplayCount, "display") + " connected";
         Text(information, note);
         Tip(information, note);
         if (message.Length > 0 || rows.Length == 0) gtk_widget_hide(hints);
@@ -156,13 +157,13 @@ internal sealed partial class MainWindow
     void ToggleDetails()
     {
         Browser.ToggleDetails();
-        RefreshRows();
+        Home();
     }
 
     void View(bool list)
     {
         Browser.List = list;
-        RefreshRows();
+        Home();
     }
 
     void RefreshRows(bool focus = true)
@@ -187,8 +188,8 @@ internal sealed partial class MainWindow
         SelectButtons.Clear();
         PlacementButtons.Clear();
         PresetButtons.Clear();
-        Split = panel = 0;
-        if (rows.Length == 0) Pack(collection, EmptyHome(), true);
+        if (Workbench) RefreshNavigator();
+        else if (rows.Length == 0) Pack(collection, EmptyHome(), true);
         else if (Browser.List) Pack(collection, ListView(), true);
         else Pack(collection, Gallery(), true);
         Show(collection);
@@ -229,7 +230,7 @@ internal sealed partial class MainWindow
     void SelectWorkspace(Layout? item, bool focus = true)
     {
         Browser.Selected = item;
-        Enable(openEditor, item != null && CanEdit(item));
+        UpdateHomeMenu(item);
         for (int i = 0; i < Cards.Count; i++)
         {
             bool selected = rows[i] == item;
@@ -237,7 +238,7 @@ internal sealed partial class MainWindow
             Style(Cards[i].Apply, "suggested-action", selected || pending?.Item == rows[i]);
             if (selected && focus) Focus(SelectButtons[i]);
         }
-        if (panel != 0 && item != null) Details(item);
+        if (Workbench && item != null) Details(item);
         HomeStatus("");
     }
 

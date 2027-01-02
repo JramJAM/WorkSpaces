@@ -9,7 +9,7 @@ internal sealed class WorkspaceBrowser
     internal string Search { get; set; } = "";
     internal int Filter { get; set; } // All, Focus mode, one display, two displays
     internal int Sort { get; set; } // Saved order, A–Z, Z–A
-    internal bool List { get; set; }
+    internal bool List { get; set; } = true;
     internal bool Details { get; set; } = true;
     internal Layout? Selected { get; set; }
 

@@ -81,7 +81,7 @@ public partial class MainWindow
         }
 
         void EnableEditing(bool enabled) =>
-            Actions.IsEnabled = EditorActions.IsEnabled = EditorBack.IsEnabled = editor.WorkspacePicker.IsEnabled =
+            Commands.IsEnabled = Actions.IsEnabled = EditorActions.IsEnabled = EditorBack.IsEnabled = editor.WorkspacePicker.IsEnabled =
             editor.LayoutArea.IsEnabled = editor.EditorFooter.IsEnabled = Footer.IsEnabled = enabled;
 
         async Task Refresh(Live[] selected, bool capture = true)
@@ -117,6 +117,7 @@ public partial class MainWindow
             async () => await Refresh(editor.Result));
         refresh.ClearValue(StyleProperty);
         Actions.Children.Add(refresh);
+        BuildMenus(refresh);
         await Refresh(profile?.Windows ?? [], false);
         if (closed || EditorHost.Content != editor) return;
         if (windowIndex >= 0 && windowIndex < editor.Result.Length) editor.SelectWindow(windowIndex);

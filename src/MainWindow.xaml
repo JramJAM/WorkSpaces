@@ -71,22 +71,8 @@
  </Window.Resources>
  <Grid>
  <DockPanel Name="ClientArea" Background="Transparent">
- <Border Name="BrandBar" DockPanel.Dock="Top" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="12,8">
-  <Grid>
-   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <StackPanel Name="HomeTools" Orientation="Horizontal" VerticalAlignment="Center"/>
-   <StackPanel Name="BrandTools" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-    <Grid Name="SearchBox" Width="270" Margin="6,0,12,0" Visibility="Collapsed">
-     <TextBox Name="Search" MinHeight="30" Padding="26,3,6,3" VerticalContentAlignment="Center"
-              AutomationProperties.Name="Find workspace or app" ToolTip="Find workspace or app (Ctrl+F)"/>
-     <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Margin="8,0,0,0"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False"/>
-     <TextBlock Name="SearchHint" Text="Find workspace or app" TextTrimming="CharacterEllipsis" Margin="29,0,8,0"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False"/>
-    </Grid>
-    <StackPanel Name="AppearanceTools" Orientation="Horizontal">
+ <DockPanel Name="MenuBar" DockPanel.Dock="Top" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" LastChildFill="False">
+    <StackPanel Name="AppearanceTools" DockPanel.Dock="Right" Margin="0,1,10,1" Orientation="Horizontal">
      <Button Name="SwitchAppearance"
               Width="32" Height="30" Style="{StaticResource FlatButton}" Padding="0" VerticalAlignment="Center"
               ToolTipService.ShowOnDisabled="True">
@@ -123,6 +109,24 @@
       </Viewbox>
      </Button>
     </StackPanel>
+  <Menu Name="Commands" Background="Transparent" VerticalAlignment="Center" Margin="12,0"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+ </DockPanel>
+ <Border Name="BrandBar" DockPanel.Dock="Top" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1" Padding="8,5">
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <StackPanel Name="HomeTools" Orientation="Horizontal" VerticalAlignment="Center"/>
+    <Grid Name="SearchBox" Grid.Column="1" Width="270" Margin="6,0,12,0" Visibility="Collapsed">
+     <TextBox Name="Search" MinHeight="30" Padding="26,3,6,3" VerticalContentAlignment="Center"
+              AutomationProperties.Name="Find workspace or app" ToolTip="Find workspace or app (Ctrl+F)"/>
+     <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Margin="8,0,0,0"
+                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+     <TextBlock Name="SearchHint" Text="Find workspace or app" TextTrimming="CharacterEllipsis" Margin="29,0,8,0"
+                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    </Grid>
+   <StackPanel Name="BrandTools" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
    </StackPanel>
   </Grid>
  </Border>
@@ -140,8 +144,6 @@
             Margin="0,0,6,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE72B;"
             AutomationProperties.Name="Back to workspaces" ToolTip="Back to workspaces (Esc)"/>
     <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-    <TextBlock x:Name="LayoutCount" Margin="8,0,0,0" VerticalAlignment="Center"
-               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
     <StackPanel Name="EditorHeadingContent" Orientation="Horizontal" VerticalAlignment="Center"/>
    </StackPanel>
    <StackPanel Name="HeadingTools" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
@@ -151,7 +153,7 @@
    <TextBlock x:Name="Hint" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,4,0,0" TextWrapping="Wrap"
               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
   </Grid>
-  <Grid Grid.Row="1" Name="BrowseArea">
+  <Grid Grid.Row="1" Name="BrowseArea" Margin="-12,0">
    <Grid.ColumnDefinitions>
     <ColumnDefinition Name="CollectionWidth"/>
     <ColumnDefinition Width="Auto"/>
@@ -163,6 +165,22 @@
     <RowDefinition Name="InspectorHeight" Height="0"/>
    </Grid.RowDefinitions>
    <DockPanel Name="Collection">
+    <Grid Name="Navigation" DockPanel.Dock="Top" Visibility="Collapsed" Margin="12,8,8,6">
+     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel Name="NavigatorTitle" Margin="0,0,0,9">
+      <TextBlock Name="WorkspaceCount" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+      <TextBlock Text="Workspaces" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <DockPanel Name="Filters"/>
+    </Grid>
+    <Border Name="CurrentSetup" DockPanel.Dock="Bottom" Visibility="Collapsed" Padding="12,9" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+     <DockPanel>
+      <TextBlock Name="DisplayCount" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+      <TextBlock Text="Current setup" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+     </DockPanel>
+    </Border>
     <ContentControl DockPanel.Dock="Top" Name="ListHeading" Focusable="False" HorizontalContentAlignment="Stretch"/>
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
      <local:GalleryPanel x:Name="Rows"/>
@@ -187,13 +205,13 @@
      </ControlTemplate>
     </GridSplitter.Template>
    </GridSplitter>
-   <Border Name="Inspector" Grid.Column="2" Visibility="Collapsed" CornerRadius="5" Padding="10,0"
+   <Border Name="Inspector" Grid.Column="2" Visibility="Collapsed" Padding="12,0"
            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
-    <ScrollViewer Name="InspectorScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"/>
+    <ScrollViewer Name="InspectorScroll" Padding="0,0,12,0" Margin="0,0,-10,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"/>
    </Border>
   </Grid>
-  <ContentControl Grid.Row="1" Name="EditorHost" Visibility="Collapsed" Focusable="False"
+  <ContentControl Grid.Row="1" Name="EditorHost" Margin="-12,0" Visibility="Collapsed" Focusable="False"
                   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <StackPanel Grid.Row="2" Name="Bottom" Margin="0,10,0,0">
    <TextBlock x:Name="Notice" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>

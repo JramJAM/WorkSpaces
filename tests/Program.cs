@@ -215,6 +215,8 @@ static partial class Program
         CheckHomeTargets(ui);
         ui.Width = homeWidth;
         ui.Height = homeHeight;
+        Invoke("Gallery");
+        ui.UpdateLayout();
         Check(All<Button>(ui).Single(b => AutomationProperties.GetName(b) == "Open Visual Editor").IsEnabled &&
               All<Button>(ui.Rows).Count(b => AutomationProperties.GetName(b).StartsWith("Edit ")) == 2,
               "each card has Edit alongside the global editor shortcut");
@@ -369,7 +371,7 @@ static partial class Program
         desktop.Open = [A, B, C, D];
         bool HasButton(string label) => All<Button>(ui).Any(b => AutomationProperties.GetName(b) == label);
         bool OnList() => ui.Heading.Text == "Workspaces" && !HasButton("Done") &&
-            !All<Button>(ui.Footer).Any() && !HasButton("Undo Restore");
+            !All<Button>(ui.Footer).Any(b => AutomationProperties.GetName(b) != "License") && !HasButton("Undo Restore");
         Check(OnList() && HasButton("Apply Studio") && HasButton("Apply Planning"),
               "each workspace starts with Apply and the footer has no Undo");
         Invoke("Apply Studio");

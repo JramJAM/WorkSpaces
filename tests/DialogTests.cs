@@ -20,7 +20,7 @@ static partial class Program
             {
                 ui.Width = width;
                 ui.UpdateLayout();
-                Check(ui.ClientArea.InputHitTest(new Point(0, 0)) == ui.BrandBar &&
+                Check(ui.ClientArea.InputHitTest(new Point(0, 0)) == ui.MenuBar &&
                       !ui.ClientArea.Focusable && ui.ClientArea.ToolTip == null && ui.ClientArea.Cursor == null,
                       "client corner stays clear at width " + width);
             }

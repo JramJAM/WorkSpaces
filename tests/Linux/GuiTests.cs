@@ -69,9 +69,10 @@ static partial class Program
         var a = Bounds(refresh);
         var b = Bounds(mode);
         var c = Bounds(palette);
-        Check(a.Left >= 0 && a.Right < b.Left && b.Right < c.Left && c.Right <= gtk_widget_get_allocated_width(Content(ui)) &&
-            Math.Abs(a.Center - c.Center) <= 1 && Math.Abs(b.Center - c.Center) <= 1,
-            "GTK palette and color mode sit together immediately after Refresh");
+        int width = gtk_widget_get_allocated_width(Content(ui));
+        Check(a.Left >= 0 && a.Right <= width && b.Left >= 0 && b.Right < c.Left && c.Right <= width &&
+            a.Center > b.Center && Math.Abs(b.Center - c.Center) <= 1,
+            "GTK editor places mode and palette on the menu bar above the workspace commands");
     }
 
     static void EditorAppearance(MainWindow ui)
@@ -126,6 +127,21 @@ static partial class Program
         }
         try
         {
+            await Render(ui, "workbench");
+            Check(ui.Browser.List && ui.Browser.Details && ui.Split != 0 && ui.Cards.Count == samples.Length &&
+                gtk_widget_get_mapped(ui.DetailsPreview) && gtk_widget_get_allocated_height(ui.DetailsPreview) >= 240 &&
+                gtk_widget_get_mapped(ui.Cards[0].Apply) && !gtk_widget_get_mapped(ui.Cards[1].Apply) &&
+                gtk_paned_get_position(ui.Split) < gtk_widget_get_allocated_width(Content(ui)) / 3,
+                "GTK opens with a compact navigator, expanded preview and selected workspace actions");
+            await Click(ui.SelectButtons[1]);
+            Check(ui.Browser.Selected == ui.Layouts[1] && gtk_widget_get_mapped(ui.Cards[1].Apply) &&
+                !gtk_widget_get_mapped(ui.Cards[0].Apply) && fake.Moves == 0 && fake.Launches == 0,
+                "GTK switching workspace switches commands without moving windows");
+            await Click(ui.SelectButtons[0]);
+            store.Appearance.Select(store.Appearance.Themes.Single(t => t.Name == "Sky" && t.Dark).Id);
+            await Render(ui, "workbench-dark");
+            store.Appearance.Switch(AppAppearance.System);
+            await Click(ui.GalleryButton);
             await Render(ui, "gallery");
             store.Appearance.Select(store.Appearance.Themes.Single(t => t.Name == "Sky" && t.Dark).Id);
             await Render(ui, "gallery-dark");
